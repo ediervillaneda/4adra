@@ -37,6 +37,7 @@ Presenta una evolución por etapas. El roadmap orienta la priorización, pero no
 - Membresías, roles Owner/Administrator/Member/ReadOnly e invitaciones.
 - Gastos de un pagador con repartos Equal, ExactAmount, Percentage y Shares.
 - Balance por grupo, soft delete, auditoría y recálculo idempotente.
+- Salir de un grupo, remover a un miembro y archivar un grupo solo con los balances correspondientes en cero.
 - Sugerencias de liquidación con estrategia predeterminada.
 - PWA (PC y celular): crear/listar gastos, ver balances y grupos.
 
@@ -62,6 +63,9 @@ Presenta una evolución por etapas. El roadmap orienta la priorización, pero no
 - Adjuntos de recibos, comentarios e historial visible.
 - Notificaciones de invitaciones, gastos, cambios y liquidaciones.
 - Filtros, búsqueda, categorías configurables y dashboard de grupo.
+- Balance global por persona: cuánto debo y me deben en todos mis grupos, separado por moneda y sin conversión implícita.
+- Reparto predeterminado por grupo (por ejemplo, 60/40), que precarga el formulario y se puede cambiar en cada gasto; modificarlo no altera gastos existentes.
+- Gastos recurrentes a partir de una regla confirmada por un miembro: como máximo un gasto por regla y fecha (también ante reintentos), auditado; cambiar o detener la regla no altera los gastos ya creados.
 - Estado offline limitado en clientes con sincronización segura y resolución explícita de conflictos.
 - Accesibilidad, localización, formatos regionales y mejora de rendimiento.
 

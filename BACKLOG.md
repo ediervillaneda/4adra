@@ -27,7 +27,11 @@ Decisiones caras:
 9. [ ] Como miembro, quiero eliminar un gasto, para quitar uno registrado por error. Requiere: #4
 10. [ ] Como miembro, quiero ver los gastos eliminados y restaurarlos, para deshacer un borrado. Requiere: #9
 11. [ ] Como miembro, quiero que nadie salga del grupo ni sea removido mientras su balance no esté en cero, para que no se pierdan deudas. Requiere: #3
+12. [ ] Como Owner, quiero que un grupo solo se pueda archivar cuando todos sus balances estén en cero, para que no queden deudas congeladas en un grupo de solo lectura. Requiere: #3
 
 ## Notas
+- **Balance calculado (#3):** se propone calcularlo en cada consulta desde gastos y repartos, sin tabla `balances` ni estado `isDirty`, con un cálculo reutilizable para el balance global de la Fase 3. Los documentos actuales prevén una proyección guardada y `POST .../recalculate`: antes de implementar, `/story` de la #3 debe aprobar el cambio, registrarlo en un ADR y ajustar `Algorithms.md`, `DatabaseSchema.md`, `domain/Balance.md`, `domain/Events.md`, `api/Balances.md`, `api/Expenses.md` y `openapi.yaml`.
+- **Salir y archivar con saldo (#11 y #12):** las liquidaciones llegan en la pieza 4. Publicar estas reglas antes dejaría sin una forma normal de saldar a los miembros y grupos con deuda; conviene publicarlas junto con las liquidaciones.
+- **Archivado (#12):** cambia el contrato de `POST /groups/{groupId}/archive` (error nuevo) y requiere autorización. `/story` debe decidir también si se puede desarchivar (hoy es irreversible) y qué pasa con los grupos ya archivados con saldo.
 - La pieza 2 (grupos y miembros) se publicó en la versión 0.4.0.
 - En un grupo archivado los gastos también son de solo lectura (`409 GROUP_ARCHIVED`), como el resto de sus cambios.
