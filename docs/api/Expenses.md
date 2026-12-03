@@ -37,6 +37,7 @@ El backend determina el perfil activo del grupo, conserva su versión en el gast
 - Pueden crear gastos Owner, Administrator y Member; ReadOnly recibe `403 PERMISSION_DENIED`, quien no es miembro activo `404 GROUP_NOT_FOUND`, y en un grupo archivado se responde `409 GROUP_ARCHIVED`.
 - `title` va de 1 a 120 caracteres y `description` (opcional) hasta 500. `expenseDate` es el día del gasto a las 00:00 Z.
 - `amount` debe ser positivo y tener los decimales de la moneda (COP ninguno; USD, EUR, MXN y GTQ dos). Si no, responde `400 INVALID_AMOUNT`.
+- El pagador puede ser cualquier miembro activo (no tiene que ser quien registra el gasto) y puede no estar entre los participantes: en ese caso no recibe ninguna parte. El reparto `EQUAL` va solo entre los participantes enviados.
 - Pagador y participantes deben ser miembros activos (`422 MEMBER_NOT_ACTIVE`). Sin participantes o con alguno repetido, responde `400 INVALID_SPLIT`.
 - **Idempotencia:** `Idempotency-Key` es obligatoria y única por usuario. Repetirla con el mismo contenido devuelve el gasto ya creado (`201`, sin crear otro); repetirla con otro contenido responde `409 IDEMPOTENCY_CONFLICT`.
 - Responde `201` con el gasto, que incluye `split.participants` con el `amount` de cada uno. La proyección de balances llega con la historia #3.

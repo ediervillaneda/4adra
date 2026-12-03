@@ -139,7 +139,12 @@ export const TEXTS = {
     amount: 'Monto',
     expenseDate: 'Fecha',
     description: 'Descripción (opcional)',
-    splitHint: 'Lo pagas tú y se reparte en partes iguales entre todos los miembros.',
+    splitHint: 'Se reparte en partes iguales entre las personas marcadas.',
+    payer: 'Pagó',
+    participants: 'Se reparte entre',
+    noParticipants: 'Elige al menos una persona.',
+    memberNotActive:
+      'Quien pagó o alguien del reparto ya no es miembro del grupo. Vuelve a abrir el formulario.',
     save: 'Guardar',
     cancel: 'Cancelar',
     invalidAmount: (currency: string) =>

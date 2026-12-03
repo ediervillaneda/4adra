@@ -19,12 +19,18 @@ function messageFor(reason: string | undefined): string {
   return TEXTS.groups.errors[reason ?? 'unknown'] ?? TEXTS.groups.errors['unknown'];
 }
 
-/** Un 400 de campos (VALIDATION_ERROR, INVALID_AMOUNT) pasa a ExpenseValidationError; el resto, tal cual. */
+/**
+ * Un 400 de campos (VALIDATION_ERROR, INVALID_AMOUNT) o un 422 MEMBER_NOT_ACTIVE pasa a
+ * ExpenseValidationError; el resto, tal cual.
+ */
 function toExpenseValidationError(error: unknown, currency: string): unknown {
   const body =
-    error instanceof HttpErrorResponse && error.status === 400
+    error instanceof HttpErrorResponse && (error.status === 400 || error.status === 422)
       ? (error.error as Partial<ApiErrorEnvelope> | null)
       : null;
+  if (body?.error?.code === 'MEMBER_NOT_ACTIVE') {
+    return new ExpenseValidationError({ participants: TEXTS.expenses.memberNotActive });
+  }
   if (body?.error?.code === 'INVALID_AMOUNT') {
     return new ExpenseValidationError({ amount: TEXTS.expenses.invalidAmount(currency) });
   }

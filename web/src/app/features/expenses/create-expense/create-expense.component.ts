@@ -4,6 +4,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ExpenseValidationError, ExpensesService } from '../../../core/expenses/expenses.service';
@@ -13,12 +14,20 @@ import { GroupMember, GroupSummary } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
 
 /**
- * "Nuevo gasto" (historia #1 de la pieza 3): lo paga quien lo registra y se reparte en partes
- * iguales entre todos los miembros activos. El reparto lo calcula el backend.
+ * "Nuevo gasto" (historias #1 y #2 de la pieza 3): paga quien se elija (por omisión, quien lo
+ * registra) y se reparte en partes iguales entre los miembros marcados (por omisión, todos los
+ * activos). El reparto lo calcula el backend.
  */
 @Component({
   selector: 'app-create-expense',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatFormFieldModule,
+    MatInputModule,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1>{{ texts.expenses.createTitle }}</h1>
@@ -47,6 +56,28 @@ import { TEXTS } from '../../../shared/texts';
             <mat-error>{{ error }}</mat-error>
           }
         </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ texts.expenses.payer }}</mat-label>
+          <select matNativeControl formControlName="paidBy" required>
+            @for (member of loaded.members; track member.userId) {
+              <option [value]="member.userId">{{ member.displayName }}</option>
+            }
+          </select>
+        </mat-form-field>
+        <fieldset class="participants">
+          <legend>{{ texts.expenses.participants }}</legend>
+          @for (member of loaded.members; track member.userId) {
+            <mat-checkbox
+              data-testid="participant"
+              [checked]="isParticipant(member.userId)"
+              (change)="toggleParticipant(member.userId, $event.checked)"
+              >{{ member.displayName }}</mat-checkbox
+            >
+          }
+          @if (participantsError(); as error) {
+            <p class="error" data-testid="participants-error" role="alert">{{ error }}</p>
+          }
+        </fieldset>
         <mat-form-field appearance="outline">
           <mat-label>{{ texts.expenses.description }}</mat-label>
           <textarea matInput formControlName="description" maxlength="500" rows="2"></textarea>
@@ -77,6 +108,18 @@ import { TEXTS } from '../../../shared/texts';
       flex-direction: column;
       max-width: 560px;
     }
+    .participants {
+      display: flex;
+      flex-direction: column;
+      border: 0;
+      margin: 0 0 16px;
+      padding: 0;
+    }
+    .error {
+      color: var(--mat-sys-error);
+      font: var(--mat-sys-body-small);
+      margin: 0;
+    }
     .actions {
       display: flex;
       justify-content: flex-end;
@@ -103,6 +146,11 @@ export class CreateExpenseComponent {
       validators: [Validators.required],
     }),
     description: new FormControl('', { nonNullable: true }),
+    paidBy: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
+    participants: new FormControl<string[]>([], {
+      nonNullable: true,
+      validators: [Validators.required],
+    }),
   });
 
   /**
@@ -121,6 +169,10 @@ export class CreateExpenseComponent {
         this.groupsService.listMembers(this.groupId),
         this.currentProfile.load(),
       ]);
+      this.form.patchValue({
+        paidBy: this.currentProfile.profile()?.id ?? '',
+        participants: members.map(({ userId }) => userId),
+      });
       this.loaded.set({ group, members });
     });
   }
@@ -131,17 +183,42 @@ export class CreateExpenseComponent {
     return typeof server === 'string' ? server : null;
   }
 
+  protected isParticipant(userId: string): boolean {
+    return this.form.controls.participants.value.includes(userId);
+  }
+
+  protected toggleParticipant(userId: string, checked: boolean): void {
+    const control = this.form.controls.participants;
+    control.setValue(
+      checked ? [...control.value, userId] : control.value.filter((id) => id !== userId),
+    );
+    control.markAsTouched();
+  }
+
+  /** El rechazo del backend, o "elige al menos una persona" si se desmarcó a todos. */
+  protected participantsError(): string | null {
+    const control = this.form.controls.participants;
+    if (control.touched && control.hasError('required')) {
+      return TEXTS.expenses.noParticipants;
+    }
+    return this.serverError('participants');
+  }
+
   /** PendingTasks: whenStable (app y pruebas) espera a que termine el envío. */
   protected submit(group: GroupSummary, members: GroupMember[]): void {
     void this.pendingTasks.run(() => this.save(group, members));
   }
 
   private async save(group: GroupSummary, members: GroupMember[]): Promise<void> {
-    const payer = this.currentProfile.profile();
-    if (payer === null) {
+    const { title, amount, expenseDate, description, paidBy, participants } =
+      this.form.getRawValue();
+    if (participants.length === 0) {
+      this.form.controls.participants.markAsTouched();
       return;
     }
-    const { title, amount, expenseDate, description } = this.form.getRawValue();
+    if (paidBy === '') {
+      return;
+    }
     this.saving.set(true);
     try {
       await this.expensesService.createExpense(
@@ -149,12 +226,18 @@ export class CreateExpenseComponent {
         {
           title: title.trim(),
           description: description.trim() === '' ? null : description.trim(),
-          paidBy: payer.id,
+          paidBy,
           // Coma decimal (como se escribe en español) a punto, que es lo que pide la API.
           amount: amount.trim().replace(',', '.'),
           currency: group.defaultCurrency,
           expenseDate: `${expenseDate}T00:00:00Z`,
-          split: { type: 'EQUAL', participants: members.map(({ userId }) => ({ userId })) },
+          split: {
+            type: 'EQUAL',
+            // En el orden de la lista de miembros, no en el que se marcaron.
+            participants: members
+              .filter(({ userId }) => participants.includes(userId))
+              .map(({ userId }) => ({ userId })),
+          },
         },
         this.idempotencyKey,
       );
