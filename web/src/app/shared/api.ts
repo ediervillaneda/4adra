@@ -150,7 +150,7 @@ export interface Expense {
   convertedAmount: string;
   calculationProfileVersion: number;
   expenseDate: string;
-  split: { type: 'EQUAL'; participants: { userId: string; amount: string }[] };
+  split: { type: 'EQUAL' | 'EXACT_AMOUNT'; participants: { userId: string; amount: string }[] };
   status: 'ACTIVE' | 'DELETED';
   resourceVersion: number;
   createdBy: string;
@@ -166,7 +166,11 @@ export interface NewExpenseRequest {
   amount: string;
   currency: string;
   expenseDate: string;
-  split: { type: 'EQUAL'; participants: { userId: string }[] };
+  split: {
+    type: 'EQUAL' | 'EXACT_AMOUNT';
+    /** `amount` solo en EXACT_AMOUNT. */
+    participants: { userId: string; amount?: string }[];
+  };
 }
 
 /** Posición de una persona en el grupo (schema BalanceMember): saldo positivo, le deben. */

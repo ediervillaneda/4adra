@@ -139,6 +139,15 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
       400,
       'INVALID_SPLIT',
     );
+    const exact = (amount: string): unknown => ({
+      ...hotel,
+      split: { type: 'EXACT_AMOUNT', participants: [{ userId: 'usr_ana', amount }] },
+    });
+    const createdExact = await call(expenses, 'POST', exact('100.00'));
+    expect(createdExact.status).toBe(201);
+    const exactBody: { data: unknown } = await createdExact.json();
+    expectValid(schemaValidator('Expense'), exactBody.data);
+    await expectError(await call(expenses, 'POST', exact('99.00')), 400, 'INVALID_SPLIT');
     await expectError(
       await call(expenses, 'POST', { ...hotel, title: '' }),
       400,

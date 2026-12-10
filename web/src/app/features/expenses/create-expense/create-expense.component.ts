@@ -1,5 +1,6 @@
 import { ChangeDetectionStrategy, Component, PendingTasks, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { merge } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
@@ -12,11 +13,13 @@ import { GroupsService } from '../../../core/groups/groups.service';
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
 import { ApiErrorEnvelope, GroupMember, GroupSummary } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
+import { formatMoney } from '../../../shared/money-format';
+import { splitRemainder } from '../../../shared/split-remainder';
 
 /**
  * "Nuevo gasto" (historias #1 y #2 de la pieza 3): paga quien se elija (por omisión, quien lo
- * registra) y se reparte en partes iguales entre los miembros marcados (por omisión, todos los
- * activos). El reparto lo calcula el backend.
+ * registra) y se reparte entre los miembros marcados (por omisión, todos los activos), en partes
+ * iguales o por montos exactos. El reparto lo calcula y lo valida el backend.
  */
 @Component({
   selector: 'app-create-expense',
@@ -32,7 +35,6 @@ import { TEXTS } from '../../../shared/texts';
   template: `
     <h1>{{ texts.expenses.createTitle }}</h1>
     @if (loaded(); as loaded) {
-      <p class="hint">{{ texts.expenses.splitHint }}</p>
       <form [formGroup]="form" (ngSubmit)="submit(loaded.group, loaded.members)">
         <mat-form-field appearance="outline">
           <mat-label>{{ texts.expenses.title }}</mat-label>
@@ -64,15 +66,36 @@ import { TEXTS } from '../../../shared/texts';
             }
           </select>
         </mat-form-field>
+        <mat-form-field appearance="outline">
+          <mat-label>{{ texts.expenses.splitType }}</mat-label>
+          <select matNativeControl formControlName="splitType">
+            <option value="EQUAL">{{ texts.expenses.splitEqual }}</option>
+            <option value="EXACT_AMOUNT">{{ texts.expenses.splitExact }}</option>
+          </select>
+        </mat-form-field>
         <fieldset class="participants">
           <legend>{{ texts.expenses.participants }}</legend>
           @for (member of loaded.members; track member.userId) {
-            <mat-checkbox
-              data-testid="participant"
-              [checked]="isParticipant(member.userId)"
-              (change)="toggleParticipant(member.userId, $event.checked)"
-              >{{ member.displayName }}</mat-checkbox
-            >
+            <div class="participant">
+              <mat-checkbox
+                data-testid="participant"
+                [checked]="isParticipant(member.userId)"
+                (change)="toggleParticipant(member.userId, $event.checked)"
+                >{{ member.displayName }}</mat-checkbox
+              >
+              @if (isExact() && isParticipant(member.userId)) {
+                <input
+                  class="exact"
+                  inputmode="decimal"
+                  [attr.aria-label]="texts.expenses.amountOf(member.displayName)"
+                  [value]="exactAmountOf(member.userId)"
+                  (input)="setExactAmount(member.userId, $any($event.target).value)"
+                />
+              }
+            </div>
+          }
+          @if (remainder(loaded.group); as remainder) {
+            <p class="hint" data-testid="remainder" aria-live="polite">{{ remainder }}</p>
           }
           @if (participantsError(); as error) {
             <p class="error" data-testid="participants-error" role="alert">{{ error }}</p>
@@ -118,6 +141,23 @@ import { TEXTS } from '../../../shared/texts';
       margin: 0 0 16px;
       padding: 0;
     }
+    .participant {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      margin-bottom: 8px;
+    }
+    .exact {
+      width: 9rem;
+      padding: 8px;
+      text-align: right;
+      font: var(--mat-sys-body-large);
+      color: var(--mat-sys-on-surface);
+      background: transparent;
+      border: 1px solid var(--mat-sys-outline);
+      border-radius: 4px;
+    }
     .error {
       color: var(--mat-sys-error);
       font: var(--mat-sys-body-small);
@@ -155,6 +195,9 @@ export class CreateExpenseComponent {
       nonNullable: true,
       validators: [Validators.required],
     }),
+    splitType: new FormControl<'EQUAL' | 'EXACT_AMOUNT'>('EQUAL', { nonNullable: true }),
+    /** Lo escrito para cada persona, por `userId`. */
+    exactAmounts: new FormControl<Record<string, string>>({}, { nonNullable: true }),
   });
 
   /**
@@ -168,9 +211,18 @@ export class CreateExpenseComponent {
       this.idempotencyKey = crypto.randomUUID();
     });
     // El "ya no es miembro" puede ser por el pagador: al cambiarlo, el rechazo deja de aplicar.
-    this.form.controls.paidBy.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      this.form.controls.participants.updateValueAndValidity({ emitEvent: false });
-    });
+    // Lo mismo si cambia el total, cómo se reparte o algún monto.
+    const { paidBy, amount, splitType, exactAmounts } = this.form.controls;
+    merge(
+      paidBy.valueChanges,
+      amount.valueChanges,
+      splitType.valueChanges,
+      exactAmounts.valueChanges,
+    )
+      .pipe(takeUntilDestroyed())
+      .subscribe(() => {
+        this.form.controls.participants.updateValueAndValidity({ emitEvent: false });
+      });
     void this.pendingTasks.run(async () => {
       const [group, members] = await Promise.all([
         this.groupsService.getGroup(this.groupId),
@@ -203,6 +255,43 @@ export class CreateExpenseComponent {
     control.markAsTouched();
   }
 
+  protected isExact(): boolean {
+    return this.form.controls.splitType.value === 'EXACT_AMOUNT';
+  }
+
+  protected exactAmountOf(userId: string): string {
+    return this.form.controls.exactAmounts.value[userId] ?? '';
+  }
+
+  protected setExactAmount(userId: string, amount: string): void {
+    const control = this.form.controls.exactAmounts;
+    control.setValue({ ...control.value, [userId]: amount });
+  }
+
+  /** "Faltan …", "Sobran …" o "Reparto completo", solo en montos exactos. */
+  protected remainder(group: GroupSummary): string | null {
+    if (!this.isExact()) {
+      return null;
+    }
+    const remainder = splitRemainder(
+      this.form.controls.amount.value,
+      this.form.controls.participants.value.map((userId) => this.exactAmountOf(userId)),
+      group.defaultCurrency,
+    );
+    if (remainder === null) {
+      return null;
+    }
+    const texts = TEXTS.expenses;
+    switch (remainder.kind) {
+      case 'complete':
+        return texts.splitComplete;
+      case 'incomplete':
+        return texts.splitIncomplete;
+      default:
+        return texts[remainder.kind](formatMoney(remainder.amount, group.defaultCurrency));
+    }
+  }
+
   /** El rechazo del backend, o "elige al menos una persona" si se desmarcó a todos. */
   protected participantsError(): string | null {
     const control = this.form.controls.participants;
@@ -218,7 +307,7 @@ export class CreateExpenseComponent {
   }
 
   private async save(group: GroupSummary, members: GroupMember[]): Promise<void> {
-    const { title, amount, expenseDate, description, paidBy, participants } =
+    const { title, amount, expenseDate, description, paidBy, participants, splitType } =
       this.form.getRawValue();
     if (participants.length === 0) {
       this.form.controls.participants.markAsTouched();
@@ -236,16 +325,19 @@ export class CreateExpenseComponent {
           title: title.trim(),
           description: description.trim() === '' ? null : description.trim(),
           paidBy,
-          // Coma decimal (como se escribe en español) a punto, que es lo que pide la API.
-          amount: amount.trim().replace(',', '.'),
+          amount: toApiAmount(amount),
           currency: group.defaultCurrency,
           expenseDate: `${expenseDate}T00:00:00Z`,
           split: {
-            type: 'EQUAL',
+            type: splitType,
             // En el orden de la lista de miembros, no en el que se marcaron.
             participants: members
               .filter(({ userId }) => participants.includes(userId))
-              .map(({ userId }) => ({ userId })),
+              .map(({ userId }) =>
+                splitType === 'EQUAL'
+                  ? { userId }
+                  : { userId, amount: toApiAmount(this.exactAmountOf(userId)) },
+              ),
           },
         },
         this.idempotencyKey,
@@ -277,6 +369,11 @@ export class CreateExpenseComponent {
       control?.markAsTouched();
     }
   }
+}
+
+/** Coma decimal (como se escribe en español) a punto, que es lo que pide la API. */
+function toApiAmount(text: string): string {
+  return text.trim().replace(',', '.');
 }
 
 /** Hoy en la hora local del usuario, como lo pide un `<input type="date">` ("2026-11-18"). */

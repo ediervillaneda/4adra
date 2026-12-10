@@ -354,6 +354,94 @@ describe('CreateExpenseComponent', () => {
     await submit(fixture);
     expect(formError(fixture)).toBe('');
   });
+  it('shouldSendTheExactAmountOfEachCheckedParticipant', async () => {
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Cena');
+    type(fixture, 'amount', '90000');
+    chooseSplit(fixture, 'EXACT_AMOUNT');
+    typeExact(fixture, 'Juan', ' 30000 ');
+    typeExact(fixture, 'Ana Pérez', '60000');
+
+    await submit(fixture);
+
+    expect(fakes.createExpense).toHaveBeenCalledWith(
+      'grp_casa',
+      expect.objectContaining({
+        split: {
+          type: 'EXACT_AMOUNT',
+          participants: [
+            { userId: 'usr_juan', amount: '30000' },
+            { userId: 'usr_ana', amount: '60000' },
+          ],
+        },
+      }),
+      expect.any(String),
+    );
+  });
+
+  it('shouldShowWhatIsMissingOrLeftOverWhileTypingTheAmounts', async () => {
+    const fixture = await render(fakes);
+    expect(remainder(fixture)).toBe('');
+    type(fixture, 'amount', '90000');
+    chooseSplit(fixture, 'EXACT_AMOUNT');
+    expect(remainder(fixture)).toBe('Faltan $ 90.000 por repartir');
+
+    typeExact(fixture, 'Juan', '30000');
+    expect(remainder(fixture)).toBe('Faltan $ 60.000 por repartir');
+    typeExact(fixture, 'Ana Pérez', '70000');
+    expect(remainder(fixture)).toBe('Sobran $ 10.000');
+    typeExact(fixture, 'Ana Pérez', '60000');
+    expect(remainder(fixture)).toBe('Reparto completo');
+
+    // Quien se desmarca ya no cuenta.
+    participantBoxes(fixture)[0]!.box.click();
+    fixture.detectChanges();
+    expect(remainder(fixture)).toBe('Faltan $ 30.000 por repartir');
+  });
+
+  it('shouldShowTheRejectionNextToTheSplitAndDropItWhenAnAmountChanges', async () => {
+    const fixture = await render(fakes, true);
+    const http = TestBed.inject(HttpTestingController);
+    type(fixture, 'title', 'Cena');
+    type(fixture, 'amount', '90000');
+    chooseSplit(fixture, 'EXACT_AMOUNT');
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit'));
+    http
+      .expectOne('/api/v1/groups/grp_casa/expenses')
+      .flush(
+        { error: { code: 'INVALID_SPLIT', message: 'x' }, meta: { requestId: 'req_1' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(participantsError(fixture)).toBe(
+      'Cada persona marcada necesita un monto mayor que cero y la suma debe ser el total. Escribe los montos sin puntos de miles.',
+    );
+    expect(fakes.navigate).not.toHaveBeenCalled();
+    typeExact(fixture, 'Juan', '90000');
+    expect(participantsError(fixture)).toBe('');
+    // Con Ana todavía sin monto, aunque la suma cuadre no está completo.
+    expect(remainder(fixture)).toBe('Falta el monto de alguien marcado');
+    http.verify();
+  });
+  it('shouldDropTheSplitRejectionWhenTheTotalChanges', async () => {
+    fakes.createExpense.mockRejectedValueOnce(
+      new ExpenseValidationError({ participants: 'No cuadra.' }),
+    );
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Cena');
+    type(fixture, 'amount', '9000');
+    await submit(fixture);
+    expect(participantsError(fixture)).toBe('No cuadra.');
+
+    type(fixture, 'amount', '90000');
+
+    expect(participantsError(fixture)).toBe('');
+  });
 });
 
 function formError(fixture: ComponentFixture<CreateExpenseComponent>): string {
@@ -371,5 +459,37 @@ function errorNextTo(element: HTMLElement, field: string): string {
       ?.closest('mat-form-field')
       ?.querySelector('mat-error')
       ?.textContent?.trim() ?? ''
+  );
+}
+
+function chooseSplit(fixture: ComponentFixture<CreateExpenseComponent>, value: string): void {
+  const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+    'select[formControlName="splitType"]',
+  )!;
+  select.value = value;
+  select.dispatchEvent(new Event('change'));
+  fixture.detectChanges();
+}
+
+function typeExact(
+  fixture: ComponentFixture<CreateExpenseComponent>,
+  name: string,
+  value: string,
+): void {
+  const element = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+    `input[aria-label="Monto de ${name}"]`,
+  )!;
+  element.value = value;
+  element.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
+}
+
+/** Texto con los espacios duros de Intl.NumberFormat convertidos en normales. */
+function remainder(fixture: ComponentFixture<CreateExpenseComponent>): string {
+  return (
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('[data-testid="remainder"]')
+      ?.textContent.replace(/\s+/g, ' ')
+      .trim() ?? ''
   );
 }

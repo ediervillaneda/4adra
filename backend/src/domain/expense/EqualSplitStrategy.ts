@@ -21,6 +21,6 @@ export class EqualSplitStrategy {
 
 /** Orden por código (no por idioma), para que no dependa de la configuración regional. Los
  *  participantes nunca se repiten (validateNewExpense), así que no hay empates. */
-function compareUserIds(a: UserId, b: UserId): number {
+export function compareUserIds(a: UserId, b: UserId): number {
   return a.toString() < b.toString() ? -1 : 1;
 }

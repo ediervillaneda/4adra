@@ -31,6 +31,9 @@ function toExpenseValidationError(error: unknown, currency: string): unknown {
   if (body?.error?.code === 'MEMBER_NOT_ACTIVE') {
     return new ExpenseValidationError({ participants: TEXTS.expenses.memberNotActive });
   }
+  if (body?.error?.code === 'INVALID_SPLIT') {
+    return new ExpenseValidationError({ participants: TEXTS.expenses.invalidSplit });
+  }
   if (body?.error?.code === 'INVALID_AMOUNT') {
     return new ExpenseValidationError({ amount: TEXTS.expenses.invalidAmount(currency) });
   }
