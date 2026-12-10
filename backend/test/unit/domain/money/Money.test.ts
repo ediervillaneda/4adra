@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { Money } from '../../../../src/domain/money/Money';
+import { CurrencyMismatchException } from '../../../../src/domain/money/errors';
 
 describe('Money', () => {
   it('shouldAcceptCopWithoutDecimalsAndRejectCopWithDecimals', () => {
@@ -42,5 +43,13 @@ describe('Money', () => {
     expect(() => Money.parse('-1', 'COP')).toThrow(
       expect.objectContaining({ code: 'INVALID_AMOUNT' }),
     );
+  });
+
+  it('shouldRefuseToAddOrSubtractDifferentCurrencies', () => {
+    const pesos = Money.zero('COP');
+    const dollars = Money.parse('1.00', 'USD');
+
+    expect(() => pesos.plus(dollars)).toThrow(CurrencyMismatchException);
+    expect(() => pesos.minus(dollars)).toThrow(CurrencyMismatchException);
   });
 });

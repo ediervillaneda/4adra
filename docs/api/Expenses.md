@@ -30,7 +30,7 @@ Idempotency-Key: 5b76ec1c-1d89-455f-8dfc-f93d5c4b91f2
 }
 ```
 
-El backend determina el perfil activo del grupo, conserva su versión en el gasto, resuelve los importes con la estrategia indicada, congela la tasa y persiste gasto, splits, auditoría y proyección de balances en una operación consistente.
+El backend determina el perfil activo del grupo, conserva su versión en el gasto, resuelve los importes con la estrategia indicada, congela la tasa y persiste gasto, splits y auditoría en una operación consistente. El balance no se guarda: se calcula al consultarlo (ADR-020).
 
 **Implementado hoy (pieza 3, historia #1):**
 - Solo `split.type: "EQUAL"`, en la moneda base del grupo y con tasa 1. Otra moneda, o una tasa distinta de 1, responde `422 CURRENCY_MISMATCH`. `categoryId` todavía no se usa.
@@ -40,7 +40,7 @@ El backend determina el perfil activo del grupo, conserva su versión en el gast
 - El pagador puede ser cualquier miembro activo (no tiene que ser quien registra el gasto) y puede no estar entre los participantes: en ese caso no recibe ninguna parte. El reparto `EQUAL` va solo entre los participantes enviados.
 - Pagador y participantes deben ser miembros activos (`422 MEMBER_NOT_ACTIVE`). Sin participantes o con alguno repetido, responde `400 INVALID_SPLIT`.
 - **Idempotencia:** `Idempotency-Key` es obligatoria y única por usuario. Repetirla con el mismo contenido devuelve el gasto ya creado (`201`, sin crear otro); repetirla con otro contenido responde `409 IDEMPOTENCY_CONFLICT`.
-- Responde `201` con el gasto, que incluye `split.participants` con el `amount` de cada uno. La proyección de balances llega con la historia #3.
+- Responde `201` con el gasto, que incluye `split.participants` con el `amount` de cada uno. El balance se consulta en `GET /groups/{groupId}/balances` (`Balances.md`).
 - La lista (`GET`) devuelve todos los gastos activos, por `expenseDate` descendente y luego por `id` descendente. Por ahora ignora filtros y paginación.
 
 ## Tipos de reparto

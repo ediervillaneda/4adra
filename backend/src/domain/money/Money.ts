@@ -1,4 +1,4 @@
-import { InvalidAmountException } from './errors';
+import { CurrencyMismatchException, InvalidAmountException } from './errors';
 
 /** Decimales de la unidad mínima de cada moneda (docs/domain/Money.md). */
 const CURRENCY_DECIMALS: Readonly<Record<string, number>> = {
@@ -20,6 +20,10 @@ export class Money {
     private readonly units: bigint,
     readonly currency: string,
   ) {}
+
+  static zero(currency: string): Money {
+    return new Money(0n, currency);
+  }
 
   /** Monto no negativo escrito como decimal (así se guardan las partes de un reparto, que pueden ser 0). */
   static parse(text: string, currency: string): Money {
@@ -55,14 +59,33 @@ export class Money {
     );
   }
 
+  plus(other: Money): Money {
+    this.ensureSameCurrency(other);
+    return new Money(this.units + other.units, this.currency);
+  }
+
+  /** Puede dar negativo: así se expresa un saldo en contra. */
+  minus(other: Money): Money {
+    this.ensureSameCurrency(other);
+    return new Money(this.units - other.units, this.currency);
+  }
+
+  private ensureSameCurrency(other: Money): void {
+    if (other.currency !== this.currency) {
+      throw new CurrencyMismatchException();
+    }
+  }
+
   /** Decimal canónico con los decimales de la moneda: "150000" (COP), "100.00" (USD). */
   toString(): string {
     const decimals = decimalsOf(this.currency);
+    const sign = this.units < 0n ? '-' : '';
+    const absolute = (this.units < 0n ? -this.units : this.units).toString();
     if (decimals === 0) {
-      return this.units.toString();
+      return sign + absolute;
     }
-    const digits = this.units.toString().padStart(decimals + 1, '0');
-    return `${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`;
+    const digits = absolute.padStart(decimals + 1, '0');
+    return `${sign}${digits.slice(0, -decimals)}.${digits.slice(-decimals)}`;
   }
 }
 

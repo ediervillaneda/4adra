@@ -3,6 +3,9 @@
 > **Área:** API / Balances y sugerencias de liquidación  
 > **Versión API:** v1
 
+> **Estado actual (ADR-020):** el balance se calcula en cada consulta desde los gastos activos y sus repartos. No hay tabla `balances`, marca `BalanceDirty` ni recálculo; lo descrito abajo sobre la proyección queda diferido.
+> `POST .../balances/recalculate` y las sugerencias de liquidación todavía no existen.
+
 ## Alcance
 
 Los balances son una proyección regenerable, no una fuente editable de verdad. Se calculan exclusivamente a partir de gastos activos, sus repartos y liquidaciones confirmadas, usando la moneda base y reglas históricas aplicables del grupo.
@@ -13,7 +16,7 @@ Los balances son una proyección regenerable, no una fuente editable de verdad. 
 GET /api/v1/groups/{groupId}/balances
 ```
 
-Todo miembro activo puede consultar. Respuesta `200`:
+Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. `members` trae a todos los miembros activos y a quien ya no lo es pero aparece en algún gasto (la PWA solo lo muestra si su saldo no es cero), por `userId` ascendente. Respuesta `200`:
 
 ```json
 {

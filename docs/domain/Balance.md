@@ -3,6 +3,8 @@
 > **Dominio:** 4adra / Balance  
 > **Estado:** Draft
 
+> **Estado actual (ADR-020):** el balance se calcula en cada consulta desde los gastos activos y sus repartos. No hay tabla `balances`, marca `BalanceDirty` ni recálculo; lo descrito abajo sobre la proyección queda diferido.
+
 ## Propósito
 
 `Balance` es una proyección regenerable de la posición financiera de un miembro en un grupo. No se modifica manualmente y no constituye el libro histórico de transacciones.

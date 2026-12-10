@@ -122,13 +122,13 @@ POST /groups/grp_123/expenses
 }
 ```
 
-El servidor valida miembros activos, congela tasa y versión del perfil, guarda auditoría y recalcula balances. Actualizaciones requieren `If-Match: <resourceVersion>` y devuelven `409 STALE_VERSION` si hay desfase.
+El servidor valida miembros activos, congela tasa y versión del perfil, y guarda auditoría; el balance se calcula al consultarlo (ADR-020). Actualizaciones requieren `If-Match: <resourceVersion>` y devuelven `409 STALE_VERSION` si hay desfase.
 
 ### Balances, sugerencias y liquidaciones
 
 | Método y ruta | Descripción |
 |---|---|
-| `GET /groups/{groupId}/balances` | Obtiene balances materializados |
+| `GET /groups/{groupId}/balances` | Obtiene el balance calculado al consultar (ADR-020) |
 | `POST /groups/{groupId}/balances/recalculate` | Recálculo administrativo autorizado |
 | `GET /groups/{groupId}/settlement-suggestions` | Genera sugerencias sin persistir pagos |
 | `POST /groups/{groupId}/settlements` | Registra liquidación pendiente |
