@@ -33,7 +33,7 @@ Idempotency-Key: 5b76ec1c-1d89-455f-8dfc-f93d5c4b91f2
 El backend determina el perfil activo del grupo, conserva su versión en el gasto, resuelve los importes con la estrategia indicada, congela la tasa y persiste gasto, splits y auditoría en una operación consistente. El balance no se guarda: se calcula al consultarlo (ADR-020).
 
 **Implementado hoy (pieza 3, historia #1):**
-- `split.type`: `EQUAL`, `EXACT_AMOUNT` (historia #5) o `PERCENTAGE` (historia #6), en la moneda base del grupo y con tasa 1. Otra moneda, o una tasa distinta de 1, responde `422 CURRENCY_MISMATCH`. `categoryId` todavía no se usa.
+- `split.type`: `EQUAL`, `EXACT_AMOUNT` (historia #5), `PERCENTAGE` (historia #6) o `SHARES` (historia #7), en la moneda base del grupo y con tasa 1. Otra moneda, o una tasa distinta de 1, responde `422 CURRENCY_MISMATCH`. `categoryId` todavía no se usa.
 - Pueden crear gastos Owner, Administrator y Member; ReadOnly recibe `403 PERMISSION_DENIED`, quien no es miembro activo `404 GROUP_NOT_FOUND`, y en un grupo archivado se responde `409 GROUP_ARCHIVED`.
 - `title` va de 1 a 120 caracteres y `description` (opcional) hasta 500. `expenseDate` es el día del gasto a las 00:00 Z.
 - `amount` debe ser positivo y tener los decimales de la moneda (COP ninguno; USD, EUR, MXN y GTQ dos). Si no, responde `400 INVALID_AMOUNT`.
@@ -41,6 +41,7 @@ El backend determina el perfil activo del grupo, conserva su versión en el gast
 - Pagador y participantes deben ser miembros activos (`422 MEMBER_NOT_ACTIVE`). Sin participantes o con alguno repetido, responde `400 INVALID_SPLIT`.
 - En `EXACT_AMOUNT` cada participante trae `amount`: positivo, con los decimales de la moneda, y la suma exactamente igual al total. Si no, `400 INVALID_SPLIT`. El tipo queda en el gasto (`split_type`); el perfil de cálculo sigue siendo la versión 1.
 - En `PERCENTAGE` cada participante trae `percentage`: mayor que cero, hasta dos decimales, y suman 100. Cada parte se redondea con HALF_EVEN a la unidad mínima y la diferencia se ajusta por `UserId` ascendente; la respuesta devuelve `percentage` y `amount`.
+- En `SHARES` cada participante trae `shares`, un entero JSON entre 1 y 9 007 199 254 740 991. Si falta o es inválido, responde `400 INVALID_SPLIT`. El importe proporcional se redondea con HALF_EVEN y se ajusta de a una unidad mínima por `UserId` ascendente, sin restar a importes de cero. La respuesta devuelve `shares` y `amount`.
 - **Idempotencia:** `Idempotency-Key` es obligatoria y única por usuario. Repetirla con el mismo contenido devuelve el gasto ya creado (`201`, sin crear otro); repetirla con otro contenido responde `409 IDEMPOTENCY_CONFLICT`.
 - Responde `201` con el gasto, que incluye `split.participants` con el `amount` de cada uno. El balance se consulta en `GET /groups/{groupId}/balances` (`Balances.md`).
 - La lista (`GET`) devuelve todos los gastos activos, por `expenseDate` descendente y luego por `id` descendente. Por ahora ignora filtros y paginación.
@@ -52,7 +53,7 @@ El backend determina el perfil activo del grupo, conserva su versión en el gast
 | `EQUAL` | `userId` | Divide en partes iguales y asigna residuales por orden determinista |
 | `EXACT_AMOUNT` | `userId`, `amount` | Los importes totalizan el gasto |
 | `PERCENTAGE` | `userId`, `percentage` | Los porcentajes totalizan 100 |
-| `SHARES` | `userId`, `shares` | Shares positivas; se distribuye proporcionalmente |
+| `SHARES` | `userId`, `shares` | Partes enteras, positivas y seguras; se distribuye proporcionalmente |
 | `CUSTOM` | Definido por perfil | Debe resolver total exacto y ser válido |
 
 El pagador y cada participante deben ser miembros activos. Un gasto tiene un único pagador y monto positivo. Las tasas no se recalculan después de crear el gasto.

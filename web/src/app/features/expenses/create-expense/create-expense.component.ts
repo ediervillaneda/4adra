@@ -19,7 +19,7 @@ import { percentRemainder, splitRemainder } from '../../../shared/split-remainde
 /**
  * "Nuevo gasto" (historias #1 y #2 de la pieza 3): paga quien se elija (por omisión, quien lo
  * registra) y se reparte entre los miembros marcados (por omisión, todos los activos), en partes
- * iguales, por montos exactos o por porcentajes. El reparto lo calcula y lo valida el backend.
+ * iguales, por montos exactos, por porcentajes o por partes. El reparto lo calcula y lo valida el backend.
  */
 @Component({
   selector: 'app-create-expense',
@@ -72,6 +72,7 @@ import { percentRemainder, splitRemainder } from '../../../shared/split-remainde
             <option value="EQUAL">{{ texts.expenses.splitEqual }}</option>
             <option value="EXACT_AMOUNT">{{ texts.expenses.splitExact }}</option>
             <option value="PERCENTAGE">{{ texts.expenses.splitPercentage }}</option>
+            <option value="SHARES">{{ texts.expenses.splitShares }}</option>
           </select>
         </mat-form-field>
         <fieldset class="participants">
@@ -87,7 +88,9 @@ import { percentRemainder, splitRemainder } from '../../../shared/split-remainde
               @if (needsValue() && isParticipant(member.userId)) {
                 <input
                   class="exact"
-                  inputmode="decimal"
+                  [attr.inputmode]="
+                    form.controls.splitType.value === 'SHARES' ? 'numeric' : 'decimal'
+                  "
                   [attr.aria-label]="inputLabel(member.displayName)"
                   [value]="valueOf(member.userId)"
                   (input)="setValue(member.userId, $any($event.target).value)"
@@ -200,6 +203,7 @@ export class CreateExpenseComponent {
     /** Lo escrito para cada persona, por `userId`. */
     exactAmounts: new FormControl<Record<string, string>>({}, { nonNullable: true }),
     percentages: new FormControl<Record<string, string>>({}, { nonNullable: true }),
+    shareCounts: new FormControl<Record<string, string>>({}, { nonNullable: true }),
   });
 
   /**
@@ -214,13 +218,15 @@ export class CreateExpenseComponent {
     });
     // El "ya no es miembro" puede ser por el pagador: al cambiarlo, el rechazo deja de aplicar.
     // Lo mismo si cambia el total, cómo se reparte o algún monto.
-    const { paidBy, amount, splitType, exactAmounts, percentages } = this.form.controls;
+    const { paidBy, amount, splitType, exactAmounts, percentages, shareCounts } =
+      this.form.controls;
     merge(
       paidBy.valueChanges,
       amount.valueChanges,
       splitType.valueChanges,
       exactAmounts.valueChanges,
       percentages.valueChanges,
+      shareCounts.valueChanges,
     )
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
@@ -258,15 +264,20 @@ export class CreateExpenseComponent {
     control.markAsTouched();
   }
 
-  /** Montos exactos y porcentajes piden un dato por persona. */
+  /** Cada reparto distinto de partes iguales pide un dato por persona. */
   protected needsValue(): boolean {
     return this.form.controls.splitType.value !== 'EQUAL';
   }
 
   protected inputLabel(name: string): string {
-    return this.form.controls.splitType.value === 'PERCENTAGE'
-      ? TEXTS.expenses.percentageOf(name)
-      : TEXTS.expenses.amountOf(name);
+    switch (this.form.controls.splitType.value) {
+      case 'SHARES':
+        return TEXTS.expenses.sharesOf(name);
+      case 'PERCENTAGE':
+        return TEXTS.expenses.percentageOf(name);
+      default:
+        return TEXTS.expenses.amountOf(name);
+    }
   }
 
   protected valueOf(userId: string): string {
@@ -280,16 +291,24 @@ export class CreateExpenseComponent {
 
   /** Cada tipo guarda lo suyo: cambiar de tipo no convierte un monto en porcentaje. */
   private valuesControl(): FormControl<Record<string, string>> {
-    const { splitType, percentages, exactAmounts } = this.form.controls;
-    return splitType.value === 'PERCENTAGE' ? percentages : exactAmounts;
+    const { splitType, percentages, exactAmounts, shareCounts } = this.form.controls;
+    switch (splitType.value) {
+      case 'SHARES':
+        return shareCounts;
+      case 'PERCENTAGE':
+        return percentages;
+      default:
+        return exactAmounts;
+    }
   }
 
   /** "Faltan …", "Sobran …" o "Reparto completo", en montos exactos y porcentajes. */
   protected remainder(group: GroupSummary): string | null {
-    if (!this.needsValue()) {
+    const { splitType } = this.form.controls;
+    if (splitType.value === 'EQUAL' || splitType.value === 'SHARES') {
       return null;
     }
-    const percentage = this.form.controls.splitType.value === 'PERCENTAGE';
+    const percentage = splitType.value === 'PERCENTAGE';
     const parts = this.form.controls.participants.value.map((userId) => this.valueOf(userId));
     const remainder = percentage
       ? percentRemainder(parts)
@@ -361,6 +380,8 @@ export class CreateExpenseComponent {
                     return { userId, amount: toApiAmount(this.valueOf(userId)) };
                   case 'PERCENTAGE':
                     return { userId, percentage: toApiAmount(this.valueOf(userId)) };
+                  case 'SHARES':
+                    return { userId, shares: toApiShares(this.valueOf(userId)) };
                 }
               }),
           },
@@ -399,6 +420,13 @@ export class CreateExpenseComponent {
 /** Coma decimal (como se escribe en español) a punto, que es lo que pide la API. */
 function toApiAmount(text: string): string {
   return text.trim().replace(',', '.');
+}
+
+/** Convierte solo enteros seguros y positivos; el servidor valida los campos ausentes. */
+function toApiShares(text: string): number | undefined {
+  const digits = text.trim();
+  const shares = Number(digits);
+  return /^[0-9]+$/.test(digits) && Number.isSafeInteger(shares) && shares > 0 ? shares : undefined;
 }
 
 /** Hoy en la hora local del usuario, como lo pide un `<input type="date">` ("2026-11-18"). */

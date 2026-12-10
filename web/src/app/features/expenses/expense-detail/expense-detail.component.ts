@@ -14,7 +14,13 @@ interface ExpenseDetail {
   amount: string;
   meta: string;
   description: string | null;
-  shares: { userId: string; name: string; amount: string; percentage: string | null }[];
+  shares: {
+    userId: string;
+    name: string;
+    amount: string;
+    percentage: string | null;
+    shares: string | null;
+  }[];
 }
 
 type DetailState =
@@ -48,6 +54,9 @@ type DetailState =
               <span matListItemTitle data-testid="share-name">{{ share.name }}</span>
               @if (share.percentage; as percentage) {
                 <span matListItemLine data-testid="share-percentage">{{ percentage }}</span>
+              }
+              @if (share.shares; as shares) {
+                <span matListItemLine data-testid="share-count">{{ shares }}</span>
               }
               <span matListItemMeta>
                 <span class="share-amount" data-testid="share-amount">{{ share.amount }}</span>
@@ -141,11 +150,12 @@ function toDetail(expense: Expense, members: GroupMember[]): ExpenseDetail {
     // En el orden de la lista de miembros; los exmiembros, al final.
     shares: [...expense.split.participants]
       .sort((left, right) => positionOf(left.userId) - positionOf(right.userId))
-      .map(({ userId, amount, percentage }) => ({
+      .map(({ userId, amount, percentage, shares }) => ({
         userId,
         name: nameOf(userId),
         amount: formatMoney(amount, expense.currency),
         percentage: percentage ? TEXTS.expenses.percent(percentage) : null,
+        shares: shares === undefined ? null : TEXTS.expenses.shareCount(shares),
       })),
   };
 }

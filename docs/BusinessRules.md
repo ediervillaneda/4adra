@@ -41,7 +41,7 @@ Tipos: `Equal`, `ExactAmount`, `Percentage`, `Shares`, `Custom`. El MVP (Roadmap
 - Igual: todos aportan lo mismo.
 - Monto exacto: la suma coincide con el gasto.
 - Porcentaje: la suma es exactamente 100 %.
-- Participaciones: el sistema calcula proporciones.
+- Partes: cada participante indica un entero positivo y seguro. El sistema calcula los importes proporcionales y ajusta el residuo por `UserId` ascendente (ver `Algorithms.md`).
 - Personalizado: debe ser consistente y totalizar el gasto.
 
 Solo miembros activos del grupo pueden participar en gastos nuevos. Un miembro eliminado permanece en el historial.

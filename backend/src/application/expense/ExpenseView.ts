@@ -15,7 +15,7 @@ export interface ExpenseView {
   expenseDate: string;
   split: {
     type: SplitType;
-    participants: { userId: string; amount: string; percentage?: string }[];
+    participants: { userId: string; amount: string; percentage?: string; shares?: number }[];
   };
   status: string;
   resourceVersion: number;
@@ -45,6 +45,7 @@ export function toExpenseView(expense: Expense): ExpenseView {
         userId: share.userId.toString(),
         amount: share.amount.toString(),
         ...(share.percentage ? { percentage: share.percentage.toString() } : {}),
+        ...(share.shares === undefined ? {} : { shares: share.shares }),
       })),
     },
     status: expense.status,

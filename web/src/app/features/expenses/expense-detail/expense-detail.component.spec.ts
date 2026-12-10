@@ -136,6 +136,23 @@ describe('ExpenseDetailComponent', () => {
     ).toEqual(['66,5 %', '33,5 %']);
   });
 
+  it('shouldShowTheShareCountWithSingularAndPlural', async () => {
+    const body = expense('usr_ana', []) as { split: unknown };
+    body.split = {
+      type: 'SHARES',
+      participants: [
+        { userId: 'usr_ana', amount: '33', shares: 1 },
+        { userId: 'usr_juan', amount: '67', shares: 2 },
+      ],
+    };
+    const element = await render(found(body));
+
+    expect(Array.from(element.querySelectorAll('[data-testid="share-count"]')).map(text)).toEqual([
+      '1 parte',
+      '2 partes',
+    ]);
+  });
+
   it('shouldShowFormerMembersAsUnExmiembro', async () => {
     const element = await render(
       found(

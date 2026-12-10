@@ -25,7 +25,7 @@ export interface CreateExpenseCommand {
   input: unknown;
 }
 
-/** Owner, Administrator o Member registran un gasto repartido en partes iguales, por montos exactos o por porcentajes (docs/api/Expenses.md). */
+/** Owner, Administrator o Member registran un gasto repartido en partes iguales, por montos exactos, por porcentajes o por partes (docs/api/Expenses.md). */
 export class CreateExpenseUseCase {
   constructor(
     private readonly groupRepository: GroupRepository,
@@ -97,5 +97,6 @@ function fingerprintOf(data: NewExpense): string {
       userId.toString(),
       percentage?.toString(),
     ]),
+    shares: data.weightedShares?.map(({ userId, shares }) => [userId.toString(), shares]),
   });
 }

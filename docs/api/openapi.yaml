@@ -292,6 +292,9 @@ components:
           type: string
         shares:
           type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Número de partes, obligatorio por participante en un reparto SHARES.
         convertedAmount:
           $ref: '#/components/schemas/Money'
 
@@ -305,6 +308,18 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SplitParticipant'
+      anyOf:
+        - not:
+            required: [type]
+            properties:
+              type:
+                enum: [SHARES]
+        - required: [participants]
+          properties:
+            participants:
+              minItems: 1
+              items:
+                required: [shares]
 
     Expense:
       type: object
@@ -1174,12 +1189,15 @@ paths:
     post:
       summary: Registra un gasto y su reparto (Owner, Administrator o Member)
       description: >
-        split.type EQUAL, EXACT_AMOUNT o PERCENTAGE, en la moneda base del grupo (tasa 1). El pagador y cada
+        split.type EQUAL, EXACT_AMOUNT, PERCENTAGE o SHARES, en la moneda base del grupo (tasa 1). El pagador y cada
         participante deben ser miembros activos y las partes suman exactamente el monto. En EQUAL el
         sobrante va por UserId ascendente; en EXACT_AMOUNT cada participante trae su amount,
         positivo y con los decimales de la moneda. En PERCENTAGE cada participante trae su
         percentage (mayor que cero, hasta dos decimales) y suman 100; cada parte se redondea
-        con HALF_EVEN a la unidad mínima y la diferencia se ajusta por UserId ascendente. El gasto guarda la versión del perfil de cálculo del grupo.
+        con HALF_EVEN a la unidad mínima y la diferencia se ajusta por UserId ascendente. En SHARES
+        cada participante trae su número de partes (shares), un entero JSON positivo y seguro; los
+        importes se redondean y ajustan igual, sin restar a partes con importe cero. La respuesta
+        incluye shares y amount. El gasto guarda la versión del perfil de cálculo del grupo.
         Idempotency-Key es obligatoria: repetirla con el mismo contenido devuelve el gasto ya creado
         (201, sin crear otro); repetirla con otro contenido responde 409 IDEMPOTENCY_CONFLICT. La
         clave es única por usuario.
@@ -1230,7 +1248,8 @@ paths:
           description: >
             VALIDATION_ERROR (título, descripción, fecha, Idempotency-Key o forma del cuerpo),
             INVALID_AMOUNT (monto no positivo o con más decimales que la moneda) o INVALID_SPLIT
-            (tipo distinto de EQUAL, EXACT_AMOUNT y PERCENTAGE, porcentajes inválidos o que no suman 100, sin participantes o repetidos, o montos exactos
+            (tipo distinto de EQUAL, EXACT_AMOUNT, PERCENTAGE y SHARES, partes ausentes o inválidas,
+            porcentajes inválidos o que no suman 100, sin participantes o repetidos, o montos exactos
             ausentes, no positivos o que no suman el total)
           content:
             application/json:

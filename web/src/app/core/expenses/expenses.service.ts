@@ -33,6 +33,9 @@ function toExpenseValidationError(error: unknown, request: NewExpenseRequest): u
     return new ExpenseValidationError({ participants: TEXTS.expenses.memberNotActive });
   }
   if (body?.error?.code === 'INVALID_SPLIT') {
+    if (request.split.type === 'SHARES') {
+      return new ExpenseValidationError({ participants: TEXTS.expenses.invalidSharesSplit });
+    }
     const message =
       request.split.type === 'PERCENTAGE'
         ? TEXTS.expenses.invalidPercentageSplit
