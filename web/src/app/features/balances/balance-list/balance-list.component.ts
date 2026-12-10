@@ -10,7 +10,7 @@ import {
 import { HttpErrorResponse } from '@angular/common/http';
 import { MatListModule } from '@angular/material/list';
 import { BalancesService } from '../../../core/balances/balances.service';
-import { GroupsService } from '../../../core/groups/groups.service';
+import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { BalanceMember, GroupBalances, GroupMember, GroupSummary } from '../../../shared/api';
 import { formatMoney } from '../../../shared/money-format';
 import { TEXTS } from '../../../shared/texts';
@@ -20,7 +20,8 @@ type BalanceStatus = 'owed' | 'owes' | 'settled';
 interface BalanceRow {
   userId: string;
   name: string;
-  totals: string;
+  paid: string;
+  consumed: string;
   status: BalanceStatus;
   statusText: string;
 }
@@ -41,7 +42,8 @@ interface BalanceRow {
           @for (row of rows; track row.userId) {
             <mat-list-item data-testid="balance-item">
               <span matListItemTitle data-testid="balance-name">{{ row.name }}</span>
-              <span matListItemLine data-testid="balance-totals">{{ row.totals }}</span>
+              <span matListItemLine data-testid="balance-paid">{{ row.paid }}</span>
+              <span matListItemLine data-testid="balance-consumed">{{ row.consumed }}</span>
               <span matListItemMeta>
                 <span data-testid="balance-status" class="status" [class]="row.status">{{
                   row.statusText
@@ -94,8 +96,8 @@ export class BalanceListComponent implements OnInit {
       ]);
       this.rows.set(toRows(balances, members));
     } catch (error) {
-      // Cualquier error que no sea HTTP es un defecto y se relanza.
-      if (!(error instanceof HttpErrorResponse)) {
+      // Cualquier otro error que no sea HTTP o de grupo inaccesible es un defecto y se relanza.
+      if (!(error instanceof HttpErrorResponse || error instanceof GroupNotFoundError)) {
         throw error;
       }
       this.failed.set(true);
@@ -133,7 +135,8 @@ function toRow(
   const texts = TEXTS.balances;
   const name =
     members.find((member) => member.userId === userId)?.displayName ?? TEXTS.expenses.formerMember;
-  const totals = texts.totals(formatMoney(paid, currency), formatMoney(consumed, currency));
+  const paidText = texts.paid(formatMoney(paid, currency));
+  const consumedText = texts.consumed(formatMoney(consumed, currency));
   // El signo del texto decimal decide la frase; el monto se muestra sin él, sin hacer cuentas.
   const status: BalanceStatus = isZero(balance)
     ? 'settled'
@@ -142,7 +145,7 @@ function toRow(
       : 'owed';
   const amount = formatMoney(balance.replace('-', ''), currency);
   const statusText = status === 'settled' ? texts.settled : texts[status](amount);
-  return { userId, name, totals, status, statusText };
+  return { userId, name, paid: paidText, consumed: consumedText, status, statusText };
 }
 
 function isZero(amount: string): boolean {

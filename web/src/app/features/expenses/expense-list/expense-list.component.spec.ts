@@ -148,4 +148,13 @@ describe('ExpenseListComponent', () => {
       ARCHIVED_OWNER: null,
     });
   });
+
+  it('shouldLinkEachExpenseToItsDetail', async () => {
+    const fixture = await render([expense({})]);
+
+    const item = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="expense-item"]',
+    );
+    expect(item?.getAttribute('href')).toBe('/grupos/grp_casa/gastos/exp_1');
+  });
 });

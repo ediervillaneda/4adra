@@ -61,6 +61,15 @@ export class ExpensesService {
     return response.data;
   }
 
+  async getExpense(groupId: string, expenseId: string): Promise<Expense> {
+    const response = await firstValueFrom(
+      this.http.get<ApiSuccessEnvelope<Expense>>(
+        `/api/v1/groups/${encodeURIComponent(groupId)}/expenses/${encodeURIComponent(expenseId)}`,
+      ),
+    );
+    return response.data;
+  }
+
   /**
    * Registra un gasto. La misma `idempotencyKey` en un reintento devuelve el gasto ya creado en
    * vez de duplicarlo (docs/api/Expenses.md).

@@ -1,3 +1,4 @@
+import { GetExpenseUseCase } from '../../src/application/expense/GetExpenseUseCase';
 import { ClassicBalanceStrategy } from '../../src/domain/balance/ClassicBalanceStrategy';
 import { CreateGroupUseCase } from '../../src/application/group/CreateGroupUseCase';
 import { ListMyGroupsUseCase } from '../../src/application/group/ListMyGroupsUseCase';
@@ -45,6 +46,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   createExpenseUseCase: CreateExpenseUseCase;
   listExpensesUseCase: ListExpensesUseCase;
   getGroupBalancesUseCase: GetGroupBalancesUseCase;
+  getExpenseUseCase: GetExpenseUseCase;
 } {
   const users = new InMemoryUserRepository();
   const groups = new InMemoryGroupRepository(users);
@@ -101,6 +103,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
       now,
     ),
     listExpensesUseCase: new ListExpensesUseCase(groups, expenses),
+    getExpenseUseCase: new GetExpenseUseCase(groups, expenses),
     getGroupBalancesUseCase: new GetGroupBalancesUseCase(
       groups,
       expenses,

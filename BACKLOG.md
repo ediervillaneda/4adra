@@ -19,7 +19,7 @@ Decisiones caras:
 1. [x] Como miembro, quiero registrar un gasto que pagué, repartido en partes iguales entre todos los miembros, y verlo en la lista del grupo, para llevar la cuenta.
 2. [x] Como miembro, quiero elegir quién pagó y entre quiénes se reparte un gasto, para registrar gastos que pagó otro o que no son de todos. Requiere: #1
 3. [x] Como miembro, quiero ver el balance del grupo (cuánto pagó y consumió cada uno, y a quién le deben o quién debe), para saber cómo vamos. Requiere: #1
-4. [ ] Como miembro, quiero abrir un gasto y ver cuánto le toca a cada participante, para entender el reparto. Requiere: #1
+4. [x] Como miembro, quiero abrir un gasto y ver cuánto le toca a cada participante, para entender el reparto. Requiere: #1
 5. [ ] Como miembro, quiero repartir un gasto por montos exactos, para cuando cada uno consumió algo distinto. Requiere: #2
 6. [ ] Como miembro, quiero repartir un gasto por porcentajes, para acuerdos como "60/40". Requiere: #2
 7. [ ] Como miembro, quiero repartir un gasto por partes, para cuando alguien cuenta doble (por ejemplo, una pareja). Requiere: #2

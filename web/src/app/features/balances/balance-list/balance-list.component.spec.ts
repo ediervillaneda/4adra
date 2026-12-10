@@ -72,7 +72,9 @@ function rows(element: HTMLElement): string[][] {
     const status = row.querySelector('[data-testid="balance-status"]')!;
     return [
       text(row.querySelector('[data-testid="balance-name"]')),
-      text(row.querySelector('[data-testid="balance-totals"]')),
+      // En líneas separadas: en un celular una sola línea se corta.
+      text(row.querySelector('[data-testid="balance-paid"]')),
+      text(row.querySelector('[data-testid="balance-consumed"]')),
       text(status),
       status.className,
     ];
@@ -89,9 +91,9 @@ describe('BalanceListComponent', () => {
 
     // En el orden de la lista de miembros.
     expect(rows(element)).toEqual([
-      ['Ana', 'Pagó $ 90.000 · Consumió $ 60.000', 'Le deben $ 30.000', 'status owed'],
-      ['Eva', 'Pagó $ 5.000 · Consumió $ 5.000', 'Al día', 'status settled'],
-      ['Juan', 'Pagó $ 0 · Consumió $ 30.000', 'Debe $ 30.000', 'status owes'],
+      ['Ana', 'Pagó $ 90.000', 'Consumió $ 60.000', 'Le deben $ 30.000', 'status owed'],
+      ['Eva', 'Pagó $ 5.000', 'Consumió $ 5.000', 'Al día', 'status settled'],
+      ['Juan', 'Pagó $ 0', 'Consumió $ 30.000', 'Debe $ 30.000', 'status owes'],
     ]);
   });
 
@@ -113,7 +115,7 @@ describe('BalanceListComponent', () => {
       balance('usr_zoe', '0', '50', '-50'),
     ]);
 
-    expect(rows(element).map(([name, , status]) => [name, status])).toEqual([
+    expect(rows(element).map(([name, , , status]) => [name, status])).toEqual([
       ['Ana', 'Le deben $ 50'],
       ['un exmiembro', 'Debe $ 50'],
     ]);
@@ -126,7 +128,7 @@ describe('BalanceListComponent', () => {
     ]);
 
     expect(element.querySelector('[data-testid="balances-empty"]')).toBeNull();
-    expect(rows(element).map(([name, , status]) => [name, status])).toEqual([['Ana', 'Al día']]);
+    expect(rows(element).map(([name, , , status]) => [name, status])).toEqual([['Ana', 'Al día']]);
   });
 
   it('shouldShowTheGenericErrorWhenTheBalanceCannotBeLoaded', async () => {
@@ -144,6 +146,29 @@ describe('BalanceListComponent', () => {
     http
       .expectOne('/api/v1/groups/grp_casa/balances')
       .flush(null, { status: 500, statusText: 'Server Error' });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(text(fixture.nativeElement.querySelector('[data-testid="balances-error"]'))).toBe(
+      TEXTS.errors.generic,
+    );
+  });
+
+  it('shouldShowTheGenericErrorWhenTheGroupIsNoLongerAccessible', async () => {
+    TestBed.configureTestingModule({
+      imports: [BalanceListComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting()],
+    });
+    const fixture = TestBed.createComponent(BalanceListComponent);
+    fixture.componentRef.setInput('group', CASA);
+    fixture.detectChanges();
+    const http = TestBed.inject(HttpTestingController);
+    const body = { error: { code: 'GROUP_NOT_FOUND', message: 'x' }, meta: { requestId: 'req_1' } };
+    for (const path of ['members', 'balances']) {
+      http
+        .expectOne(`/api/v1/groups/grp_casa/${path}`)
+        .flush(body, { status: 404, statusText: 'Not Found' });
+    }
     await fixture.whenStable();
     fixture.detectChanges();
 
