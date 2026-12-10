@@ -4,7 +4,11 @@ import { GroupId } from '../../src/domain/group/GroupId';
 import {
   ExpenseCreationResult,
   ExpenseRepository,
+  ExpenseRevision,
+  ExpenseRevisionKey,
 } from '../../src/domain/expense/ExpenseRepository';
+
+import { UserId } from '../../src/domain/user/UserId';
 
 /** ExpenseRepository en memoria para pruebas unitarias de los casos de uso. */
 export class InMemoryExpenseRepository implements ExpenseRepository {
@@ -28,6 +32,26 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
     this.keys.set(scopedKey, { expense, fingerprint });
     this.stored.push(expense);
     return Promise.resolve({ status: 'CREATED', expense });
+  }
+
+  private readonly revisionKeys = new Map<string, ExpenseRevisionKey>();
+
+  findRevisionKey(actorId: UserId, key: string): Promise<ExpenseRevisionKey | null> {
+    return Promise.resolve(this.revisionKeys.get(`${actorId.toString()}:${key}`) ?? null);
+  }
+
+  revise({ expense, actorId, idempotencyKey, fingerprint }: ExpenseRevision): Promise<boolean> {
+    const expenseId = expense.id.toString();
+    const key = `${actorId.toString()}:${idempotencyKey}`;
+    const index = this.stored.findIndex(
+      (current) => current.id.toString() === expenseId && current.version === expense.version - 1,
+    );
+    if (index === -1 || this.revisionKeys.has(key)) {
+      return Promise.resolve(false);
+    }
+    this.stored[index] = expense;
+    this.revisionKeys.set(key, { expenseId, fingerprint });
+    return Promise.resolve(true);
   }
 
   listActive(groupId: GroupId): Promise<Expense[]> {

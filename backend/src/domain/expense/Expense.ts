@@ -46,29 +46,22 @@ export class Expense {
     return new Expense({
       id,
       groupId,
-      title: data.title,
-      description: data.description,
-      paidBy: data.paidBy,
-      amount: data.amount,
+      ...expenseFields(data),
       exchangeRate: '1',
-      expenseDate: data.expenseDate,
-      splitType: data.exactShares
-        ? 'EXACT_AMOUNT'
-        : data.percentageShares
-          ? 'PERCENTAGE'
-          : data.weightedShares
-            ? 'SHARES'
-            : 'EQUAL',
-      shares:
-        data.exactShares ??
-        data.percentageShares ??
-        data.weightedShares ??
-        new EqualSplitStrategy().split(data.amount, data.participants),
       calculationProfile,
       status: 'ACTIVE',
       version: 1,
       createdBy,
       createdAt: now,
+      updatedAt: now,
+    });
+  }
+
+  revise(data: NewExpense, now: Date): Expense {
+    return new Expense({
+      ...this.props,
+      ...expenseFields(data),
+      version: this.version + 1,
       updatedAt: now,
     });
   }
@@ -141,4 +134,31 @@ export class Expense {
   get updatedAt(): Date {
     return this.props.updatedAt;
   }
+}
+
+function expenseFields(
+  data: NewExpense,
+): Pick<
+  ExpenseProps,
+  'title' | 'description' | 'paidBy' | 'amount' | 'expenseDate' | 'splitType' | 'shares'
+> {
+  return {
+    title: data.title,
+    description: data.description,
+    paidBy: data.paidBy,
+    amount: data.amount,
+    expenseDate: data.expenseDate,
+    splitType: data.exactShares
+      ? 'EXACT_AMOUNT'
+      : data.percentageShares
+        ? 'PERCENTAGE'
+        : data.weightedShares
+          ? 'SHARES'
+          : 'EQUAL',
+    shares:
+      data.exactShares ??
+      data.percentageShares ??
+      data.weightedShares ??
+      new EqualSplitStrategy().split(data.amount, data.participants),
+  };
 }

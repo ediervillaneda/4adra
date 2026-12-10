@@ -22,7 +22,9 @@ import {
   createGetExpensesHandler,
   createGetExpenseHandler,
   createPostExpenseHandler,
+  createPatchExpenseHandler,
 } from './expenses/expensesController';
+import { UpdateExpenseUseCase } from '../../application/expense/UpdateExpenseUseCase';
 import { CreateExpenseUseCase } from '../../application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../../application/expense/ListExpensesUseCase';
 import { GetGroupUseCase } from '../../application/group/GetGroupUseCase';
@@ -80,6 +82,7 @@ export interface AppDependencies {
   createInviteLinkUseCase: CreateInviteLinkUseCase;
   getInviteLinkUseCase: GetInviteLinkUseCase;
   joinGroupWithInviteLinkUseCase: JoinGroupWithInviteLinkUseCase;
+  updateExpenseUseCase: UpdateExpenseUseCase;
   createExpenseUseCase: CreateExpenseUseCase;
   listExpensesUseCase: ListExpensesUseCase;
   getGroupBalancesUseCase: GetGroupBalancesUseCase;
@@ -156,6 +159,10 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   app.get(
     '/v1/groups/:groupId/expenses',
     createGetExpensesHandler(dependencies.listExpensesUseCase),
+  );
+  app.patch(
+    '/v1/groups/:groupId/expenses/:expenseId',
+    createPatchExpenseHandler(dependencies.updateExpenseUseCase),
   );
   app.get(
     '/v1/groups/:groupId/expenses/:expenseId',

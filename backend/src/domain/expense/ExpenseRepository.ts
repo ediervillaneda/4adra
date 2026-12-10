@@ -1,3 +1,4 @@
+import { UserId } from '../user/UserId';
 import { GroupId } from '../group/GroupId';
 import { Expense } from './Expense';
 import { ExpenseId } from './ExpenseId';
@@ -10,7 +11,24 @@ export type ExpenseCreationResult =
   /** El autor ya había usado la clave con otro contenido. */
   | { status: 'IDEMPOTENCY_CONFLICT' };
 
+export interface ExpenseRevision {
+  id: string;
+  expense: Expense;
+  actorId: UserId;
+  idempotencyKey: string;
+  fingerprint: string;
+  addedPeople: readonly UserId[];
+}
+
+export interface ExpenseRevisionKey {
+  expenseId: string;
+  fingerprint: string;
+}
+
 export interface ExpenseRepository {
+  findRevisionKey(actorId: UserId, key: string): Promise<ExpenseRevisionKey | null>;
+  /** Reemplaza la versión anterior y guarda su revisión de forma atómica. */
+  revise(revision: ExpenseRevision): Promise<boolean>;
   /**
    * Guarda el gasto y sus repartos en una sola operación atómica, salvo que su autor ya haya usado
    * esa `idempotencyKey`: entonces no guarda nada y compara `fingerprint` con el de aquella vez.

@@ -81,6 +81,31 @@ export class ExpensesService {
     return response.data;
   }
 
+  async updateExpense(
+    groupId: string,
+    expenseId: string,
+    request: NewExpenseRequest,
+    idempotencyKey: string,
+    version: number,
+  ): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.patch<ApiSuccessEnvelope<Expense>>(
+          `/api/v1/groups/${encodeURIComponent(groupId)}/expenses/${encodeURIComponent(expenseId)}`,
+          request,
+          {
+            headers: new HttpHeaders({
+              'Idempotency-Key': idempotencyKey,
+              'If-Match': String(version),
+            }),
+          },
+        ),
+      );
+    } catch (error) {
+      throw toExpenseValidationError(error, request);
+    }
+  }
+
   /**
    * Registra un gasto. La misma `idempotencyKey` en un reintento devuelve el gasto ya creado en
    * vez de duplicarlo (docs/api/Expenses.md).

@@ -44,7 +44,7 @@ Tipos: `Equal`, `ExactAmount`, `Percentage`, `Shares`, `Custom`. El MVP (Roadmap
 - Partes: cada participante indica un entero positivo y seguro. El sistema calcula los importes proporcionales y ajusta el residuo por `UserId` ascendente (ver `Algorithms.md`).
 - Personalizado: debe ser consistente y totalizar el gasto.
 
-Solo miembros activos del grupo pueden participar en gastos nuevos. Un miembro eliminado permanece en el historial.
+Solo miembros activos del grupo pueden participar en gastos nuevos. Un miembro eliminado permanece en el historial. Al editar, quien ya figuraba como pagador o participante puede seguir en el gasto. Toda persona que se incorpore debe ser miembro activo.
 
 ## Perfil de cálculo
 

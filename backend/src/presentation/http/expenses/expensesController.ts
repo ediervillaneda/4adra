@@ -3,6 +3,7 @@ import { AppEnv } from '../AppEnv';
 import { CreateExpenseUseCase } from '../../../application/expense/CreateExpenseUseCase';
 import { GetExpenseUseCase } from '../../../application/expense/GetExpenseUseCase';
 import { ListExpensesUseCase } from '../../../application/expense/ListExpensesUseCase';
+import { UpdateExpenseUseCase } from '../../../application/expense/UpdateExpenseUseCase';
 import { readJsonBody } from '../readJsonBody';
 import { successEnvelope } from '../responseEnvelope';
 
@@ -41,6 +42,22 @@ export function createGetExpenseHandler(
       actor: c.get('actor'),
       groupId: c.req.param('groupId'),
       expenseId: c.req.param('expenseId'),
+    });
+    return c.json(successEnvelope(expense, c.get('requestId')), 200);
+  };
+}
+
+export function createPatchExpenseHandler(
+  useCase: UpdateExpenseUseCase,
+): Handler<AppEnv, '/v1/groups/:groupId/expenses/:expenseId'> {
+  return async (c) => {
+    const expense = await useCase.execute({
+      actor: c.get('actor'),
+      groupId: c.req.param('groupId'),
+      expenseId: c.req.param('expenseId'),
+      idempotencyKey: c.req.header('idempotency-key'),
+      ifMatch: c.req.header('if-match'),
+      input: await readJsonBody(c),
     });
     return c.json(successEnvelope(expense, c.get('requestId')), 200);
   };

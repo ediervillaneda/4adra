@@ -76,6 +76,60 @@ interface ErrorBody {
 }
 
 describe('createApp', () => {
+  it('shouldAuditTheExpensePatchAndExposeItsNewVersion', async () => {
+    const write = vi.fn<AuditLogWriter['write']>().mockResolvedValue(undefined);
+    const app = buildApp({ auditLogWriter: { write } });
+    const context = executionContextFake();
+    const send = async (path: string, method: string, body: unknown): Promise<Response> =>
+      app.request(
+        path,
+        {
+          method,
+          headers: {
+            cookie: VALID_COOKIE,
+            'content-type': 'application/json',
+            'idempotency-key': crypto.randomUUID(),
+            'if-match': '1',
+          },
+          body: JSON.stringify(body),
+        },
+        {},
+        context,
+      );
+    const group = await send('/api/v1/groups', 'POST', { name: 'Casa', defaultCurrency: 'COP' });
+    const {
+      data: { id: groupId },
+    }: { data: { id: string } } = await group.json();
+    const pathname = `/api/v1/groups/${groupId}/expenses`;
+    const expense = {
+      paidBy: 'usr_ana',
+      title: 'Mercado',
+      currency: 'COP',
+      amount: '100',
+      expenseDate: '2026-11-12T00:00:00Z',
+      split: { type: 'EQUAL', participants: [{ userId: 'usr_ana' }] },
+    };
+    const created = await send(pathname, 'POST', expense);
+    const {
+      data: { id },
+    }: { data: { id: string } } = await created.json();
+    const detail = `${pathname}/${id}`;
+    const edited = await send(detail, 'PATCH', { ...expense, title: 'Mercado corregido' });
+    expect(edited.status).toBe(200);
+    expect(await edited.json()).toMatchObject({
+      data: { resourceVersion: 2, title: 'Mercado corregido' },
+    });
+    await context.settle();
+    expect(write).toHaveBeenCalledWith(
+      expect.objectContaining({
+        operation: 'PATCH',
+        entityId: detail,
+        actorId: 'usr_ana',
+        requestId: 'req_1',
+      }),
+    );
+  });
+
   it('shouldReturn401WhenSessionCookieIsMissing', async () => {
     const response = await buildApp().request('/api/v1/me', {}, {}, executionContextFake());
     const body: ErrorBody = await response.json();

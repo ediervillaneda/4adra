@@ -97,7 +97,7 @@ POST /groups
 | `POST /groups/{groupId}/expenses` | Registra gasto y splits |
 | `GET /groups/{groupId}/expenses` | Lista gastos y filtros |
 | `GET /groups/{groupId}/expenses/{expenseId}` | Consulta gasto |
-| `PATCH /groups/{groupId}/expenses/{expenseId}` | Modifica gasto activo |
+| `PATCH /groups/{groupId}/expenses/{expenseId}` | Edita un gasto activo con el cuerpo completo del alta, `If-Match` e `Idempotency-Key` |
 | `DELETE /groups/{groupId}/expenses/{expenseId}` | Soft delete |
 | `POST /groups/{groupId}/expenses/{expenseId}/restore` | Restaura gasto |
 

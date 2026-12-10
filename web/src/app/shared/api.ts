@@ -163,7 +163,7 @@ export interface Expense {
   updatedAt: string;
 }
 
-/** Cuerpo de POST /api/v1/groups/{groupId}/expenses (por ahora solo reparto EQUAL). */
+/** Cuerpo completo para crear o editar un gasto. */
 export interface NewExpenseRequest {
   title: string;
   description: string | null;

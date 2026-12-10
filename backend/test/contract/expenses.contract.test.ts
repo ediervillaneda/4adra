@@ -14,7 +14,7 @@ import { Email } from '../../src/domain/user/Email';
 import { InMemoryUserRepository } from '../support/InMemoryUserRepository';
 import { inMemoryGroupUseCases } from '../support/inMemoryGroupUseCases';
 
-type SchemaName = 'Expense' | 'Error';
+type SchemaName = 'Expense' | 'Error' | 'ExpenseWriteRequest';
 
 function schemaValidator(schema: SchemaName): ValidateFunction {
   const openapiPath = path.resolve(__dirname, '../../../docs/api/openapi.yaml');
@@ -73,6 +73,7 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
       method = 'GET',
       body?: unknown,
       idempotencyKey: string = crypto.randomUUID(),
+      version?: string,
     ): Promise<Response> =>
       Promise.resolve(
         app.request(
@@ -83,6 +84,7 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
               cookie: 'better-auth.session_token=valid',
               'content-type': 'application/json',
               'idempotency-key': idempotencyKey,
+              ...(version === undefined ? {} : { 'if-match': version }),
             },
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           },
@@ -127,6 +129,44 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
     expect(detail.status).toBe(200);
     const detailBody: { data: unknown } = await detail.json();
     expectValid(schemaValidator('Expense'), detailBody.data);
+    const editPath = `${expenses}/${id}`;
+    const revision = { ...hotel, title: 'Hotel corregido' };
+    const validateWrite = schemaValidator('ExpenseWriteRequest');
+    expectValid(validateWrite, revision);
+    expect(
+      validateWrite({
+        ...revision,
+        split: { type: 'SHARES', participants: [{ userId: 'usr_ana' }] },
+      }),
+    ).toBe(false);
+    expect(
+      validateWrite({
+        ...revision,
+        split: { type: 'CUSTOM', participants: [{ userId: 'usr_ana' }] },
+      }),
+    ).toBe(false);
+    const editKey = crypto.randomUUID();
+    const patch = (
+      version: string | undefined,
+      body = revision,
+      key = editKey,
+    ): Promise<Response> => call(editPath, 'PATCH', body, key, version);
+    const edited = await patch('1');
+    expect(edited.status).toBe(200);
+    const editedBody: { data: unknown } = await edited.json();
+    expectValid(schemaValidator('Expense'), editedBody.data);
+    expect(editedBody.data).toMatchObject({ title: revision.title, resourceVersion: 2 });
+    expect(await (await patch('1')).json()).toMatchObject({ data: editedBody.data });
+    await expectError(await patch('1', hotel), 409, 'IDEMPOTENCY_CONFLICT');
+    await expectError(await patch('1', revision, crypto.randomUUID()), 409, 'STALE_VERSION');
+    await expectError(await patch(undefined), 400, 'VALIDATION_ERROR');
+    await expectError(await patch('1.5'), 400, 'VALIDATION_ERROR');
+    await expectError(await patch('2', revision, ''), 400, 'VALIDATION_ERROR');
+    await expectError(
+      await patch('2', { ...revision, paidBy: 'usr_zoe' }, crypto.randomUUID()),
+      422,
+      'MEMBER_NOT_ACTIVE',
+    );
     await expectError(await call(`${expenses}/exp_nada`), 404, 'EXPENSE_NOT_FOUND');
 
     await expectError(
@@ -213,5 +253,6 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
     actor = actorFor('usr_ana', 'Ana');
     await call(`/api/v1/groups/${group.data.id}/archive`, 'POST');
     await expectError(await call(expenses, 'POST', hotel), 409, 'GROUP_ARCHIVED');
+    await expectError(await patch('2'), 409, 'GROUP_ARCHIVED');
   });
 });

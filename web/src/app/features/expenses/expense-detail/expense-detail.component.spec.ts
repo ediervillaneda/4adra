@@ -49,6 +49,7 @@ function listMembers(http: HttpTestingController): void {
 async function render(
   respond: (http: HttpTestingController) => void,
   respondMembers = listMembers,
+  group = { role: 'MEMBER', status: 'ACTIVE' },
 ): Promise<HTMLElement> {
   TestBed.configureTestingModule({
     imports: [ExpenseDetailComponent],
@@ -67,6 +68,7 @@ async function render(
   const fixture = TestBed.createComponent(ExpenseDetailComponent);
   fixture.detectChanges();
   const http = TestBed.inject(HttpTestingController);
+  http.expectOne('/api/v1/groups/grp_casa').flush({ data: group, ...META });
   respondMembers(http);
   respond(http);
   await fixture.whenStable();
@@ -94,6 +96,19 @@ function shares(element: HTMLElement): [string, string][] {
 }
 
 describe('ExpenseDetailComponent', () => {
+  it.each([
+    ['MEMBER', 'ACTIVE', true],
+    ['READ_ONLY', 'ACTIVE', false],
+    ['OWNER', 'ARCHIVED', false],
+  ])(
+    'should respect edit permissions for %s in a group that is %s',
+    async (role, status, allowed) => {
+      const element = await render(found(expense('usr_ana', [])), listMembers, { role, status });
+      const link = element.querySelector('a[href="/grupos/grp_casa/gastos/exp_1/editar"]');
+      expect(text(link)).toBe(allowed ? 'Editar' : '');
+    },
+  );
+
   it('shouldShowTheExpenseAndWhatEachParticipantOwes', async () => {
     const element = await render(
       found(
@@ -117,7 +132,9 @@ describe('ExpenseDetailComponent', () => {
       ['Ana', '$ 50'],
       ['Juan', '$ 50'],
     ]);
-    expect(element.querySelector('a')?.getAttribute('href')).toBe('/grupos/grp_casa');
+    expect(text(element.querySelector('a[href="/grupos/grp_casa"]'))).toBe(
+      TEXTS.expenses.backToGroup,
+    );
   });
 
   it('shouldShowThePercentageOfEachShare', async () => {

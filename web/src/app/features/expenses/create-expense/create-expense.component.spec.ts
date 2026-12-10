@@ -9,7 +9,7 @@ import { ExpenseValidationError, ExpensesService } from '../../../core/expenses/
 import { GroupsService } from '../../../core/groups/groups.service';
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
 import { ANA_PROFILE } from '../../../core/profile/profile.fixtures';
-import { GroupMember, GroupSummary } from '../../../shared/api';
+import { Expense, GroupMember, GroupSummary } from '../../../shared/api';
 
 const CASA: GroupSummary = {
   id: 'grp_casa',
@@ -42,6 +42,11 @@ interface Fakes {
 async function render(
   fakes: Fakes,
   realBackend = false,
+  expenseId?: string,
+  split: Expense['split'] = {
+    type: 'SHARES',
+    participants: [{ userId: 'usr_ex', shares: 2, amount: '100' }],
+  },
 ): Promise<ComponentFixture<CreateExpenseComponent>> {
   TestBed.configureTestingModule({
     imports: [CreateExpenseComponent],
@@ -49,7 +54,14 @@ async function render(
       provideRouter([]),
       {
         provide: ActivatedRoute,
-        useValue: { snapshot: { paramMap: convertToParamMap({ groupId: 'grp_casa' }) } },
+        useValue: {
+          snapshot: {
+            paramMap: convertToParamMap({
+              groupId: 'grp_casa',
+              ...(expenseId ? { expenseId } : {}),
+            }),
+          },
+        },
       },
       {
         provide: GroupsService,
@@ -71,6 +83,23 @@ async function render(
   vi.spyOn(TestBed.inject(Router), 'navigate').mockImplementation(fakes.navigate);
   const fixture = TestBed.createComponent(CreateExpenseComponent);
   fixture.detectChanges();
+  if (expenseId) {
+    TestBed.inject(HttpTestingController)
+      .expectOne(`/api/v1/groups/grp_casa/expenses/${expenseId}`)
+      .flush({
+        data: {
+          id: expenseId,
+          title: 'Mercado',
+          originalAmount: '100',
+          currency: 'COP',
+          paidBy: 'usr_ex',
+          description: 'Para la semana',
+          expenseDate: '2026-11-17T00:00:00.000Z',
+          resourceVersion: 3,
+          split,
+        },
+      });
+  }
   await fixture.whenStable();
   fixture.detectChanges();
   return fixture;
@@ -140,6 +169,99 @@ describe('CreateExpenseComponent', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('should keep a former member and send the full edited expense with its version', async () => {
+    const fixture = await render(fakes, true, 'exp_1');
+    expect(input(fixture, 'title').value).toBe('Mercado');
+    expect(payerSelect(fixture).value).toBe('usr_ex');
+    expect(participantBoxes(fixture).find(({ name }) => name === 'un exmiembro')?.box.checked).toBe(
+      true,
+    );
+    type(fixture, 'title', 'Mercado corregido');
+    const saving = submit(fixture);
+    const request = TestBed.inject(HttpTestingController).expectOne({
+      method: 'PATCH',
+      url: '/api/v1/groups/grp_casa/expenses/exp_1',
+    });
+    expect(request.request.headers.get('If-Match')).toBe('3');
+    expect(request.request.body).toEqual({
+      title: 'Mercado corregido',
+      description: 'Para la semana',
+      paidBy: 'usr_ex',
+      amount: '100',
+      currency: 'COP',
+      expenseDate: '2026-11-17T00:00:00Z',
+      split: { type: 'SHARES', participants: [{ userId: 'usr_ex', shares: 2 }] },
+    });
+    request.flush({ data: { resourceVersion: 4 } });
+    await saving;
+    expect(fakes.navigate).toHaveBeenCalledWith(['/grupos', 'grp_casa', 'gastos', 'exp_1']);
+  });
+
+  it('should use the same stable numbering for former payers and participants', async () => {
+    const fixture = await render(fakes, true, 'exp_1', {
+      type: 'EQUAL',
+      participants: [
+        { userId: 'usr_ex', amount: '50' },
+        { userId: 'usr_anterior', amount: '50' },
+      ],
+    });
+
+    expect(
+      Array.from(payerSelect(fixture).options)
+        .slice(-2)
+        .map((option) => [option.value, option.textContent.trim()]),
+    ).toEqual([
+      ['usr_anterior', 'un exmiembro 1'],
+      ['usr_ex', 'un exmiembro 2'],
+    ]);
+    expect(payerSelect(fixture).selectedOptions[0].textContent.trim()).toBe('un exmiembro 2');
+    expect(
+      participantBoxes(fixture)
+        .slice(-2)
+        .map(({ name, box }) => [name, box.checked]),
+    ).toEqual([
+      ['un exmiembro 1', true],
+      ['un exmiembro 2', true],
+    ]);
+  });
+
+  it.each([
+    [{ type: 'EQUAL', participants: [{ userId: 'usr_ex', amount: '100' }] }, undefined],
+    [{ type: 'EXACT_AMOUNT', participants: [{ userId: 'usr_ex', amount: '100' }] }, '100'],
+    [
+      {
+        type: 'PERCENTAGE',
+        participants: [{ userId: 'usr_ex', amount: '100', percentage: '100' }],
+      },
+      '100',
+    ],
+  ] satisfies [Expense['split'], string | undefined][])(
+    'should prefill the saved %j split',
+    async (split, value) => {
+      const fixture = await render(fakes, true, 'exp_1', split);
+      expect(input(fixture, 'splitType').value).toBe(split.type);
+      const participantInput = (
+        fixture.nativeElement as HTMLElement
+      ).querySelector<HTMLInputElement>('input.exact');
+      expect(participantInput?.value).toBe(value);
+    },
+  );
+
+  it('should show the stale version warning and stay on the form', async () => {
+    const fixture = await render(fakes, true, 'exp_1');
+    const saving = submit(fixture);
+    const request = TestBed.inject(HttpTestingController).expectOne({
+      method: 'PATCH',
+      url: '/api/v1/groups/grp_casa/expenses/exp_1',
+    });
+    request.flush({ error: { code: 'STALE_VERSION' } }, { status: 409, statusText: 'Conflict' });
+    await saving;
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      'Este gasto cambió. Vuelve a abrirlo para ver lo nuevo.',
+    );
+    expect(fakes.navigate).not.toHaveBeenCalled();
   });
 
   it('shouldSendAnEqualExpensePaidByMeAmongEveryActiveMemberAndGoBackToTheGroup', async () => {
