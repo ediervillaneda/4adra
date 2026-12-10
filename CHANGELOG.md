@@ -14,6 +14,8 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.6.0] - 2026-12-10
+
 ### Agregado
 - Detalle de un gasto (pieza 3, historia #4): al tocarlo en la lista se ve quién pagó y cuánto le toca a cada participante. `GET /api/v1/groups/{groupId}/expenses/{expenseId}`, con `404 EXPENSE_NOT_FOUND`.
 - Balance del grupo (pieza 3, historia #3): pestaña "Balances" con lo que pagó y consumió cada uno y quién debe o a quién le deben. `GET /api/v1/groups/{groupId}/balances`, calculado en cada consulta, sin migración (ADR-020).
