@@ -3,6 +3,7 @@ import { Percentage } from '../../domain/expense/Percentage';
 import { ExpenseId } from '../../domain/expense/ExpenseId';
 import {
   ExpenseCreationResult,
+  ExpenseDeletion,
   ExpenseRepository,
   ExpenseRevision,
   ExpenseRevisionKey,
@@ -44,6 +45,44 @@ const SELECT_EXPENSE_SHARES = `SELECT e.*, s.user_id AS share_user_id, s.amount 
 
 export class D1ExpenseRepository implements ExpenseRepository {
   constructor(private readonly database: D1Database) {}
+
+  async softDelete({
+    groupId,
+    expenseId,
+    actorId,
+    version,
+    at,
+  }: ExpenseDeletion): Promise<boolean> {
+    const result = await this.database
+      .prepare(
+        `UPDATE expenses
+         SET status = 'DELETED', version = version + 1, updated_at = ?
+         WHERE id = ? AND group_id = ? AND status = 'ACTIVE' AND version = ?
+           AND EXISTS (SELECT 1 FROM groups g WHERE g.id = expenses.group_id AND g.status = 'ACTIVE')
+           AND EXISTS (
+             SELECT 1 FROM group_members m
+             WHERE m.group_id = expenses.group_id AND m.user_id = ? AND m.status = 'ACTIVE'
+               AND m.role IN (SELECT value FROM json_each(?))
+           )`,
+      )
+      .bind(
+        toIsoDate(at),
+        expenseId.toString(),
+        groupId.toString(),
+        version,
+        actorId.toString(),
+        JSON.stringify(ROLES_THAT_WRITE_EXPENSES),
+      )
+      .run();
+    return result.meta.changes === 1;
+  }
+
+  async findStatus(groupId: GroupId, expenseId: ExpenseId): Promise<ExpenseStatus | null> {
+    return this.database
+      .prepare('SELECT status FROM expenses WHERE id = ? AND group_id = ?')
+      .bind(expenseId.toString(), groupId.toString())
+      .first<ExpenseStatus>('status');
+  }
 
   async createIdempotent(
     expense: Expense,

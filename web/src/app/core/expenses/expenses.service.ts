@@ -81,6 +81,15 @@ export class ExpensesService {
     return response.data;
   }
 
+  async deleteExpense(groupId: string, expenseId: string, version: number): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<ApiSuccessEnvelope<{ deleted: true }>>(
+        `/api/v1/groups/${encodeURIComponent(groupId)}/expenses/${encodeURIComponent(expenseId)}`,
+        { headers: new HttpHeaders({ 'If-Match': String(version) }) },
+      ),
+    );
+  }
+
   async updateExpense(
     groupId: string,
     expenseId: string,

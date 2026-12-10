@@ -4,6 +4,7 @@ import { AuthenticatedActor } from '../../domain/auth/AuthenticatedActor';
 export interface AppEnv {
   Variables: {
     requestId: string;
+    mutationReplayed?: boolean;
     actor: AuthenticatedActor;
   };
 }

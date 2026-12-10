@@ -20,7 +20,7 @@ export function auditTrailMiddleware(
   return async (c, next) => {
     await next();
 
-    if (!MUTATING_METHODS.has(c.req.method) || c.res.status >= 400) {
+    if (!MUTATING_METHODS.has(c.req.method) || c.res.status >= 400 || c.get('mutationReplayed')) {
       return;
     }
 

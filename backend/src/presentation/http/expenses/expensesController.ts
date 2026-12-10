@@ -3,6 +3,7 @@ import { AppEnv } from '../AppEnv';
 import { CreateExpenseUseCase } from '../../../application/expense/CreateExpenseUseCase';
 import { GetExpenseUseCase } from '../../../application/expense/GetExpenseUseCase';
 import { ListExpensesUseCase } from '../../../application/expense/ListExpensesUseCase';
+import { DeleteExpenseUseCase } from '../../../application/expense/DeleteExpenseUseCase';
 import { UpdateExpenseUseCase } from '../../../application/expense/UpdateExpenseUseCase';
 import { readJsonBody } from '../readJsonBody';
 import { successEnvelope } from '../responseEnvelope';
@@ -60,5 +61,20 @@ export function createPatchExpenseHandler(
       input: await readJsonBody(c),
     });
     return c.json(successEnvelope(expense, c.get('requestId')), 200);
+  };
+}
+
+export function createDeleteExpenseHandler(
+  useCase: DeleteExpenseUseCase,
+): Handler<AppEnv, '/v1/groups/:groupId/expenses/:expenseId'> {
+  return async (c) => {
+    const changed = await useCase.execute({
+      actor: c.get('actor'),
+      groupId: c.req.param('groupId'),
+      expenseId: c.req.param('expenseId'),
+      ifMatch: c.req.header('if-match'),
+    });
+    c.set('mutationReplayed', !changed);
+    return c.json(successEnvelope({ deleted: true }, c.get('requestId')), 200);
   };
 }

@@ -18,6 +18,7 @@ import { GetInviteLinkUseCase } from '../../src/application/invitation/GetInvite
 import { JoinGroupWithInviteLinkUseCase } from '../../src/application/invitation/JoinGroupWithInviteLinkUseCase';
 import { InMemoryInviteLinkRepository } from './InMemoryInviteLinkRepository';
 import { InMemoryExpenseRepository } from './InMemoryExpenseRepository';
+import { DeleteExpenseUseCase } from '../../src/application/expense/DeleteExpenseUseCase';
 import { UpdateExpenseUseCase } from '../../src/application/expense/UpdateExpenseUseCase';
 import { CreateExpenseUseCase } from '../../src/application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../../src/application/expense/ListExpensesUseCase';
@@ -45,6 +46,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   getInviteLinkUseCase: GetInviteLinkUseCase;
   joinGroupWithInviteLinkUseCase: JoinGroupWithInviteLinkUseCase;
   createExpenseUseCase: CreateExpenseUseCase;
+  deleteExpenseUseCase: DeleteExpenseUseCase;
   updateExpenseUseCase: UpdateExpenseUseCase;
   listExpensesUseCase: ListExpensesUseCase;
   getGroupBalancesUseCase: GetGroupBalancesUseCase;
@@ -98,6 +100,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
       hashCode,
       now,
     ),
+    deleteExpenseUseCase: new DeleteExpenseUseCase(groups, expenses, now),
     updateExpenseUseCase: new UpdateExpenseUseCase(
       groups,
       expenses,

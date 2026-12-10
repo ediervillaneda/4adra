@@ -1,6 +1,6 @@
 import { UserId } from '../user/UserId';
 import { GroupId } from '../group/GroupId';
-import { Expense } from './Expense';
+import { Expense, ExpenseStatus } from './Expense';
 import { ExpenseId } from './ExpenseId';
 
 /** Resultado de guardar un gasto con su clave de idempotencia. */
@@ -25,7 +25,18 @@ export interface ExpenseRevisionKey {
   fingerprint: string;
 }
 
+export interface ExpenseDeletion {
+  groupId: GroupId;
+  expenseId: ExpenseId;
+  actorId: UserId;
+  version: number;
+  at: Date;
+}
+
 export interface ExpenseRepository {
+  /** Cambia un gasto activo solo si coinciden versión, grupo activo y rol autorizado. */
+  softDelete(deletion: ExpenseDeletion): Promise<boolean>;
+  findStatus(groupId: GroupId, expenseId: ExpenseId): Promise<ExpenseStatus | null>;
   findRevisionKey(actorId: UserId, key: string): Promise<ExpenseRevisionKey | null>;
   /** Reemplaza la versión anterior y guarda su revisión de forma atómica. */
   revise(revision: ExpenseRevision): Promise<boolean>;

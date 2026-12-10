@@ -76,7 +76,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Salir del grupo (confirmación en el detalle, vuelve a Inicio).
 - [x] Editar el nombre y la descripción del grupo (`/grupos/:groupId/editar`, Owner y Administrador).
 - [x] Crear, listar, consultar y editar gastos con reparto Equal, ExactAmount, Percentage o Shares.
-- [ ] Eliminar y restaurar gastos.
+- [x] Eliminar gastos desde el detalle, con confirmación, control de versión y reintento idempotente.
+- [ ] Restaurar gastos eliminados.
 - [x] Ver balances del grupo.
 - [ ] Ver sugerencias de liquidación y confirmar una liquidación.
 - [ ] Estados sellados `Loading/Content/Empty/Error` en cada pantalla (`docs/CodingStandards.md`).

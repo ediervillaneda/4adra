@@ -384,6 +384,20 @@ components:
             participants:
               items:
                 required: [shares]
+    ExpenseDeleted:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [deleted]
+          properties:
+            deleted:
+              type: boolean
+              enum: [true]
+        meta:
+          $ref: '#/components/schemas/Meta'
+
     Expense:
       type: object
       properties:
@@ -1403,7 +1417,8 @@ paths:
         Recibe los mismos campos y tipos de reparto que el alta. Quien ya figuraba como pagador
         o participante puede seguir aunque haya salido del grupo. Se conservan el autor, la fecha
         de creación y el perfil de cálculo. Repetir la misma clave de edición del usuario con el
-        mismo gasto y contenido devuelve el gasto actual, también con el If-Match anterior.
+        mismo gasto y contenido devuelve el gasto activo actual, también con el If-Match anterior.
+        Si el gasto fue eliminado, esa repetición devuelve 404 EXPENSE_NOT_FOUND.
       parameters:
         - name: If-Match
           in: header
@@ -1472,10 +1487,57 @@ paths:
         default:
           $ref: '#/components/responses/Error'
     delete:
-      summary: Elimina (soft delete) un gasto
+      summary: Elimina un gasto (Owner, Administrator o Member)
+      description: >
+        Cambia el estado a DELETED e incrementa la versión. El gasto deja de aparecer en las
+        consultas y de contar en los balances. Si ya se eliminó, devuelve 200 sin cambios, aun
+        con una versión anterior, siempre que la solicitud siga autorizada.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: resourceVersion leída al abrir el gasto, como entero decimal sin comillas.
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*$'
+            example: '3'
       responses:
         '200':
-          description: Gasto eliminado
+          description: Gasto eliminado o confirmación de un borrado anterior.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseDeleted'
+        '400':
+          description: VALIDATION_ERROR (If-Match ausente o inválido).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED (sesión ausente o inválida).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: PERMISSION_DENIED (rol ReadOnly).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: GROUP_NOT_FOUND (sin membresía activa) o EXPENSE_NOT_FOUND (gasto inexistente o de otro grupo).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: STALE_VERSION (gasto activo con otra versión) o GROUP_ARCHIVED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         default:
           $ref: '#/components/responses/Error'
 
