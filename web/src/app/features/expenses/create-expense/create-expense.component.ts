@@ -10,7 +10,7 @@ import { MatInputModule } from '@angular/material/input';
 import { ExpenseValidationError, ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupsService } from '../../../core/groups/groups.service';
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
-import { GroupMember, GroupSummary } from '../../../shared/api';
+import { ApiErrorEnvelope, GroupMember, GroupSummary } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
 
 /**
@@ -85,6 +85,9 @@ import { TEXTS } from '../../../shared/texts';
             <mat-error>{{ error }}</mat-error>
           }
         </mat-form-field>
+        @if (saveError(); as error) {
+          <p class="error" data-testid="form-error" role="alert">{{ error }}</p>
+        }
         <div class="actions">
           <a mat-button [routerLink]="['/grupos', loaded.group.id]">{{ texts.expenses.cancel }}</a>
           <button mat-flat-button type="submit" [disabled]="saving()">
@@ -136,6 +139,7 @@ export class CreateExpenseComponent {
   private readonly groupId = inject(ActivatedRoute).snapshot.paramMap.get('groupId') ?? '';
   protected readonly texts = TEXTS;
   protected readonly saving = signal(false);
+  protected readonly saveError = signal<string | null>(null);
   protected readonly loaded = signal<{ group: GroupSummary; members: GroupMember[] } | null>(null);
 
   protected readonly form = new FormGroup({
@@ -162,6 +166,10 @@ export class CreateExpenseComponent {
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.idempotencyKey = crypto.randomUUID();
+    });
+    // El "ya no es miembro" puede ser por el pagador: al cambiarlo, el rechazo deja de aplicar.
+    this.form.controls.paidBy.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.form.controls.participants.updateValueAndValidity({ emitEvent: false });
     });
     void this.pendingTasks.run(async () => {
       const [group, members] = await Promise.all([
@@ -220,6 +228,7 @@ export class CreateExpenseComponent {
       return;
     }
     this.saving.set(true);
+    this.saveError.set(null);
     try {
       await this.expensesService.createExpense(
         group.id,
@@ -247,11 +256,14 @@ export class CreateExpenseComponent {
         this.showServerErrors(error.fieldErrors);
         return;
       }
-      // Un error HTTP ya lo avisa el banner global (authErrorInterceptor); el formulario queda
-      // como estaba para reintentar. Cualquier otro error es un defecto y se relanza.
+      // Cualquier error que no sea HTTP es un defecto y se relanza.
       if (!(error instanceof HttpErrorResponse)) {
         throw error;
       }
+      // Sin red y 5xx ya los avisa el banner global (authErrorInterceptor); el formulario queda
+      // como estaba para reintentar.
+      const body = error.error as Partial<ApiErrorEnvelope> | null;
+      this.saveError.set(TEXTS.expenses.saveErrors[body?.error?.code ?? ''] ?? null);
     } finally {
       this.saving.set(false);
     }

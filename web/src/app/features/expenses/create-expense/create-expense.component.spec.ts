@@ -5,7 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { CreateExpenseComponent } from './create-expense.component';
-import { ExpensesService } from '../../../core/expenses/expenses.service';
+import { ExpenseValidationError, ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupsService } from '../../../core/groups/groups.service';
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
 import { ANA_PROFILE } from '../../../core/profile/profile.fixtures';
@@ -318,7 +318,51 @@ describe('CreateExpenseComponent', () => {
     expect(fakes.navigate).not.toHaveBeenCalled();
     http.verify();
   });
+  it('shouldDropTheInactiveMemberRejectionWhenThePayerChanges', async () => {
+    fakes.createExpense.mockRejectedValueOnce(
+      new ExpenseValidationError({ participants: 'Ya no es miembro.' }),
+    );
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Cena');
+    type(fixture, 'amount', '90000');
+    await submit(fixture);
+    expect(participantsError(fixture)).toBe('Ya no es miembro.');
+
+    payerSelect(fixture).value = 'usr_juan';
+    payerSelect(fixture).dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(participantsError(fixture)).toBe('');
+  });
+
+  it.each([
+    [409, 'GROUP_ARCHIVED', 'El grupo está archivado.'],
+    [403, 'PERMISSION_DENIED', 'No tienes permiso para registrar gastos en este grupo.'],
+    [404, 'GROUP_NOT_FOUND', 'Grupo no encontrado'],
+  ])('shouldSayWhyTheExpenseWasNotSavedOn%i%s', async (status, code, message) => {
+    fakes.createExpense.mockRejectedValueOnce(
+      new HttpErrorResponse({ status, error: { error: { code, message: code } } }),
+    );
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Cena');
+    type(fixture, 'amount', '90000');
+
+    await submit(fixture);
+    expect(formError(fixture)).toBe(message);
+    expect(fakes.navigate).not.toHaveBeenCalled();
+
+    await submit(fixture);
+    expect(formError(fixture)).toBe('');
+  });
 });
+
+function formError(fixture: ComponentFixture<CreateExpenseComponent>): string {
+  return (
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('[data-testid="form-error"]')
+      ?.textContent.trim() ?? ''
+  );
+}
 
 function errorNextTo(element: HTMLElement, field: string): string {
   return (

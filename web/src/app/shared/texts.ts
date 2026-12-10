@@ -143,6 +143,12 @@ export const TEXTS = {
     payer: 'Pagó',
     participants: 'Se reparte entre',
     noParticipants: 'Elige al menos una persona.',
+    /** Rechazos que no son de un campo: se muestran junto a "Guardar". */
+    saveErrors: {
+      GROUP_ARCHIVED: GROUP_ARCHIVED_MESSAGE,
+      PERMISSION_DENIED: 'No tienes permiso para registrar gastos en este grupo.',
+      GROUP_NOT_FOUND: 'Grupo no encontrado',
+    } as Record<string, string>,
     memberNotActive:
       'Quien pagó o alguien del reparto ya no es miembro del grupo. Vuelve a abrir el formulario.',
     save: 'Guardar',
