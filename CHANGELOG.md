@@ -14,6 +14,8 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.7.0] - 2026-12-10
+
 ### Agregado
 - Gastos eliminados (pieza 3, historia #10) para Owner, Administrador y Miembro de grupos activos. La lista acepta `status=DELETED` y la restauración exige `If-Match`. Se conserva el reparto original y el gasto vuelve a los balances.
 - Eliminación de gastos (pieza 3, historia #9) con confirmación desde el detalle. `DELETE` exige `If-Match`, admite reintentos autorizados y excluye el gasto de la lista, el detalle y los balances.
