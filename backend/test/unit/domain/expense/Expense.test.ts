@@ -34,6 +34,35 @@ describe('Expense', () => {
       NOW,
     );
 
+    const editTime = new Date('2026-11-20T10:00:00Z');
+    const revised = expense.revise(
+      validateNewExpense(
+        {
+          title: 'Mercado semanal',
+          paidBy: 'user-b',
+          amount: '50',
+          currency: 'COP',
+          expenseDate: '2026-11-19T00:00:00Z',
+          split: { type: 'EXACT_AMOUNT', participants: [{ userId: 'user-c', amount: '50' }] },
+        },
+        'COP',
+      ),
+      editTime,
+    );
+    expect([revised.title, revised.version, revised.createdAt, revised.createdBy]).toEqual([
+      'Mercado semanal',
+      2,
+      NOW,
+      expense.createdBy,
+    ]);
+    expect(revised.calculationProfile).toEqual(expense.calculationProfile);
+    expect(revised.updatedAt).toEqual(editTime);
+    expect(revised.paidBy.toString()).toBe('user-b');
+    expect(revised.splitType).toBe('EXACT_AMOUNT');
+    expect(
+      revised.shares.map(({ userId, amount }) => [userId.toString(), amount.toString()]),
+    ).toEqual([['user-c', '50']]);
+
     expect(expense.id.toString()).toBe('expense-1');
     expect(expense.groupId.toString()).toBe('group-1');
     expect(expense.title).toBe('Mercado');
@@ -138,6 +167,7 @@ describe('Expense', () => {
       amount: Money.parse('500.00', 'USD'),
       exchangeRate: '1',
       expenseDate: new Date('2026-11-14T00:00:00.000Z'),
+      splitType: 'EQUAL',
       shares: [
         { userId: UserId.fromString('user-a'), amount: Money.parse('250.00', 'USD') },
         { userId: UserId.fromString('user-b'), amount: Money.parse('250.00', 'USD') },

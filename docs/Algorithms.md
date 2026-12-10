@@ -52,7 +52,7 @@ Se asignan de forma determinista: ordenar participantes por `UserId` ascendente 
 
 ### Percentage Split
 
-`monto * porcentaje / 100`; validar que la suma sea 100 %. Aplicar la misma regla de residuales si la precisión de moneda lo requiere.
+`monto * porcentaje / 100`; validar que la suma sea 100 %. Cada parte se redondea con HALF_EVEN a la unidad mínima de la moneda; si la suma no cierra, se suma o resta una unidad por participante en orden ascendente de `UserId`, sin dejar partes negativas. Los porcentajes admiten hasta dos decimales. Ejemplo: 100 COP con 33.33, 33.33 y 33.34 da 34, 33 y 33.
 
 Ejemplo (`docs/examples/Expense.json`): Hotel de 500.00 USD con 50 % para cada uno de dos participantes produce 250.00 y 250.00. Un porcentaje individual negativo o una suma distinta de 100 se rechaza con `INVALID_SPLIT`.
 
@@ -64,9 +64,16 @@ Ejemplo: gasto de 90.00 con importes 40.00 y 50.00 es válido. 40.00 y 45.00 se 
 
 ### Shares Split
 
-`valorPorShare = monto / Σ shares`; cada importe es `sharesUsuario * valorPorShare`, seguido de asignación determinista de residuales. Las shares deben ser positivas.
+Cada participante aporta un número entero, positivo y seguro de partes (`shares`). Su importe es `monto * shares / Σ shares`, calculado con enteros de precisión arbitraria y redondeado de forma independiente con HALF_EVEN a la unidad mínima de la moneda.
 
-Ejemplo: gasto de 100.00 con shares 1 y 2 (`Σ shares = 3`) produce `valorPorShare = 33.333...`; redondeados de forma independiente, los importes son 33.33 y 66.67, sumando exactamente 100.00. Cuando el redondeo independiente no cierra el total exacto, se aplica la misma regla de residuales que en Equal Split (orden por `UserId` ascendente). Shares cero, negativas o no numéricas se rechazan.
+Si la suma queda por debajo del total, se suma una unidad mínima por participante en orden ascendente de `UserId` hasta cerrar el total. Si queda por encima, se resta una unidad mínima en ese mismo orden y se saltan los importes en cero para que ninguna parte quede negativa.
+
+Ejemplos, con importes en orden ascendente de `UserId`:
+
+- USD 100.00 con 1 y 2 partes → 33.33 y 66.67.
+- COP 100 con tres partes iguales → 34, 33 y 33.
+- USD 1.00 con seis partes iguales → 0.16, 0.16, 0.17, 0.17, 0.17 y 0.17.
+- COP 5 con dos partes iguales → 3 y 2.
 
 ### Custom Split
 

@@ -292,6 +292,9 @@ components:
           type: string
         shares:
           type: integer
+          minimum: 1
+          maximum: 9007199254740991
+          description: Número de partes, obligatorio por participante en un reparto SHARES.
         convertedAmount:
           $ref: '#/components/schemas/Money'
 
@@ -305,6 +308,109 @@ components:
           type: array
           items:
             $ref: '#/components/schemas/SplitParticipant'
+      anyOf:
+        - not:
+            required: [type]
+            properties:
+              type:
+                enum: [SHARES]
+        - required: [participants]
+          properties:
+            participants:
+              minItems: 1
+              items:
+                required: [shares]
+
+    ExpenseWriteRequest:
+      type: object
+      required: [title, paidBy, amount, currency, expenseDate, split]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        description:
+          type: string
+          nullable: true
+          maxLength: 500
+        paidBy:
+          type: string
+        amount:
+          $ref: '#/components/schemas/Money'
+        currency:
+          $ref: '#/components/schemas/CurrencyCode'
+        exchangeRate:
+          type: string
+          description: Opcional; por ahora debe ser 1 (sin multimoneda).
+        expenseDate:
+          type: string
+          format: date-time
+          description: Día del gasto a las 00:00 Z.
+        split:
+          $ref: '#/components/schemas/ExpenseWriteSplit'
+    ExpenseWriteSplit:
+      type: object
+      required: [type, participants]
+      properties:
+        type:
+          type: string
+          enum: [EQUAL, EXACT_AMOUNT, PERCENTAGE, SHARES]
+        participants:
+          type: array
+          minItems: 1
+          items:
+            allOf:
+              - $ref: '#/components/schemas/SplitParticipant'
+              - required: [userId]
+      oneOf:
+        - properties:
+            type:
+              enum: [EQUAL]
+        - properties:
+            type:
+              enum: [EXACT_AMOUNT]
+            participants:
+              items:
+                required: [amount]
+        - properties:
+            type:
+              enum: [PERCENTAGE]
+            participants:
+              items:
+                required: [percentage]
+        - properties:
+            type:
+              enum: [SHARES]
+            participants:
+              items:
+                required: [shares]
+    ExpenseDeleted:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [deleted]
+          properties:
+            deleted:
+              type: boolean
+              enum: [true]
+        meta:
+          $ref: '#/components/schemas/Meta'
+
+    ExpenseRestored:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [restored]
+          properties:
+            restored:
+              type: boolean
+              enum: [true]
+        meta:
+          $ref: '#/components/schemas/Meta'
 
     Expense:
       type: object
@@ -1174,9 +1280,15 @@ paths:
     post:
       summary: Registra un gasto y su reparto (Owner, Administrator o Member)
       description: >
-        Por ahora solo split.type EQUAL, en la moneda base del grupo (tasa 1). El pagador y cada
-        participante deben ser miembros activos; las partes suman exactamente el monto y el sobrante
-        va por UserId ascendente. El gasto guarda la versión del perfil de cálculo del grupo.
+        split.type EQUAL, EXACT_AMOUNT, PERCENTAGE o SHARES, en la moneda base del grupo (tasa 1). El pagador y cada
+        participante deben ser miembros activos y las partes suman exactamente el monto. En EQUAL el
+        sobrante va por UserId ascendente; en EXACT_AMOUNT cada participante trae su amount,
+        positivo y con los decimales de la moneda. En PERCENTAGE cada participante trae su
+        percentage (mayor que cero, hasta dos decimales) y suman 100; cada parte se redondea
+        con HALF_EVEN a la unidad mínima y la diferencia se ajusta por UserId ascendente. En SHARES
+        cada participante trae su número de partes (shares), un entero JSON positivo y seguro; los
+        importes se redondean y ajustan igual, sin restar a partes con importe cero. La respuesta
+        incluye shares y amount. El gasto guarda la versión del perfil de cálculo del grupo.
         Idempotency-Key es obligatoria: repetirla con el mismo contenido devuelve el gasto ya creado
         (201, sin crear otro); repetirla con otro contenido responde 409 IDEMPOTENCY_CONFLICT. La
         clave es única por usuario.
@@ -1187,32 +1299,7 @@ paths:
         content:
           application/json:
             schema:
-              type: object
-              required: [title, paidBy, amount, currency, expenseDate, split]
-              properties:
-                title:
-                  type: string
-                  minLength: 1
-                  maxLength: 120
-                description:
-                  type: string
-                  nullable: true
-                  maxLength: 500
-                paidBy:
-                  type: string
-                amount:
-                  $ref: '#/components/schemas/Money'
-                currency:
-                  $ref: '#/components/schemas/CurrencyCode'
-                exchangeRate:
-                  type: string
-                  description: Opcional; por ahora debe ser 1 (sin multimoneda).
-                expenseDate:
-                  type: string
-                  format: date-time
-                  description: Día del gasto a las 00:00 Z.
-                split:
-                  $ref: '#/components/schemas/Split'
+              $ref: '#/components/schemas/ExpenseWriteRequest'
       responses:
         '201':
           description: Gasto creado (o el mismo gasto, si se repite la Idempotency-Key)
@@ -1227,7 +1314,9 @@ paths:
           description: >
             VALIDATION_ERROR (título, descripción, fecha, Idempotency-Key o forma del cuerpo),
             INVALID_AMOUNT (monto no positivo o con más decimales que la moneda) o INVALID_SPLIT
-            (tipo distinto de EQUAL, sin participantes o repetidos)
+            (tipo distinto de EQUAL, EXACT_AMOUNT, PERCENTAGE y SHARES, partes ausentes o inválidas,
+            porcentajes inválidos o que no suman 100, sin participantes o repetidos, o montos exactos
+            ausentes, no positivos o que no suman el total)
           content:
             application/json:
               schema:
@@ -1261,11 +1350,12 @@ paths:
         default:
           $ref: '#/components/responses/Error'
     get:
-      summary: Lista gastos del grupo con filtros
+      summary: Lista gastos activos o eliminados del grupo
       description: >
-        Por ahora devuelve todos los gastos activos, por expenseDate descendente y después por id
-        descendente; los filtros, limit y pageToken se ignoran (llegan en la Fase 3). Cualquier
-        miembro activo puede listar, también en un grupo archivado.
+        Ambos estados se ordenan por expenseDate descendente y después por id descendente.
+        ACTIVE (predeterminado) está disponible para cualquier miembro activo, incluso en grupos
+        archivados. DELETED requiere Owner, Administrator o Member de un grupo activo.
+        Los demás filtros, limit y pageToken se ignoran hasta la Fase 3.
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/PageToken'
@@ -1273,6 +1363,8 @@ paths:
           in: query
           schema:
             type: string
+            enum: [ACTIVE, DELETED]
+            default: ACTIVE
         - name: categoryId
           in: query
           schema:
@@ -1305,8 +1397,26 @@ paths:
                       $ref: '#/components/schemas/Expense'
                   meta:
                     $ref: '#/components/schemas/Meta'
+        '400':
+          description: VALIDATION_ERROR (status inválido)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: PERMISSION_DENIED (ReadOnly solicita DELETED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: GROUP_NOT_FOUND (el actor no es miembro activo)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: GROUP_ARCHIVED (se solicitó DELETED en un grupo archivado)
           content:
             application/json:
               schema:
@@ -1337,32 +1447,142 @@ paths:
         default:
           $ref: '#/components/responses/Error'
     patch:
-      summary: Modifica un gasto activo
+      summary: Edita un gasto activo (Owner, Administrator o Member)
+      description: >
+        Recibe los mismos campos y tipos de reparto que el alta. Quien ya figuraba como pagador
+        o participante puede seguir aunque haya salido del grupo. Se conservan el autor, la fecha
+        de creación y el perfil de cálculo. Repetir la misma clave de edición del usuario con el
+        mismo gasto y contenido devuelve el gasto activo actual, también con el If-Match anterior.
+        Si el gasto fue eliminado, esa repetición devuelve 404 EXPENSE_NOT_FOUND.
       parameters:
-        - $ref: '#/components/parameters/IfMatch'
+        - name: If-Match
+          in: header
+          required: true
+          description: resourceVersion leída al abrir el gasto, como entero decimal sin comillas.
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*$'
+            example: '3'
         - $ref: '#/components/parameters/IdempotencyKey'
       requestBody:
         required: true
         content:
           application/json:
             schema:
-              type: object
+              $ref: '#/components/schemas/ExpenseWriteRequest'
       responses:
         '200':
-          description: Gasto actualizado
+          description: Gasto con versión incrementada, o gasto actual al repetir la edición.
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, meta]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/Expense'
+                  meta:
+                    $ref: '#/components/schemas/Meta'
+        '400':
+          description: VALIDATION_ERROR (cuerpo o encabezados), INVALID_AMOUNT o INVALID_SPLIT.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED (sesión ausente o inválida).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: PERMISSION_DENIED (rol ReadOnly).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: GROUP_NOT_FOUND (sin membresía activa) o EXPENSE_NOT_FOUND (gasto inexistente, eliminado o de otro grupo).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: STALE_VERSION, GROUP_ARCHIVED o IDEMPOTENCY_CONFLICT (misma clave con otro gasto o contenido).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '422':
+          description: MEMBER_NOT_ACTIVE (persona nueva sin membresía activa) o CURRENCY_MISMATCH.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         default:
           $ref: '#/components/responses/Error'
     delete:
-      summary: Elimina (soft delete) un gasto
+      summary: Elimina un gasto (Owner, Administrator o Member)
+      description: >
+        Cambia el estado a DELETED e incrementa la versión. El gasto deja de aparecer en la lista
+        activa y en el detalle, y deja de contar en los balances. Si ya se eliminó, devuelve 200 sin cambios, aun
+        con una versión anterior, siempre que la solicitud siga autorizada.
+      parameters:
+        - name: If-Match
+          in: header
+          required: true
+          description: resourceVersion leída al abrir el gasto, como entero decimal sin comillas.
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*$'
+            example: '3'
       responses:
         '200':
-          description: Gasto eliminado
+          description: Gasto eliminado o confirmación de un borrado anterior.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseDeleted'
+        '400':
+          description: VALIDATION_ERROR (If-Match ausente o inválido).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '401':
+          description: UNAUTHENTICATED (sesión ausente o inválida).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: PERMISSION_DENIED (rol ReadOnly).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: GROUP_NOT_FOUND (sin membresía activa) o EXPENSE_NOT_FOUND (gasto inexistente o de otro grupo).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: STALE_VERSION (gasto activo con otra versión) o GROUP_ARCHIVED.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         default:
           $ref: '#/components/responses/Error'
 
   /groups/{groupId}/expenses/{expenseId}/restore:
     post:
       summary: Restaura un gasto eliminado
+      description: >
+        Owner, Administrator y Member de un grupo activo pueden restaurarlo. Si está eliminado,
+        exige su versión actual, incrementa la versión y actualiza updatedAt. Conserva el reparto
+        incluso con exmiembros. Si ya está activo, responde 200 sin cambios ni auditoría adicional.
       parameters:
         - $ref: '#/components/parameters/GroupId'
         - name: expenseId
@@ -1370,10 +1590,45 @@ paths:
           required: true
           schema:
             type: string
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: If-Match
+          in: header
+          required: true
+          description: resourceVersion de la lista de eliminados, como entero decimal sin comillas.
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*$'
+            example: '3'
       responses:
         '200':
-          description: Gasto restaurado
+          description: Gasto restaurado o previamente activo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseRestored'
+        '400':
+          description: VALIDATION_ERROR (If-Match ausente o inválido)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: PERMISSION_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: GROUP_NOT_FOUND o EXPENSE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: GROUP_ARCHIVED o STALE_VERSION (gasto eliminado con otra versión)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         default:
           $ref: '#/components/responses/Error'
 

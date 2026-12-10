@@ -33,15 +33,18 @@ Idempotency-Key: 5b76ec1c-1d89-455f-8dfc-f93d5c4b91f2
 El backend determina el perfil activo del grupo, conserva su versión en el gasto, resuelve los importes con la estrategia indicada, congela la tasa y persiste gasto, splits y auditoría en una operación consistente. El balance no se guarda: se calcula al consultarlo (ADR-020).
 
 **Implementado hoy (pieza 3, historia #1):**
-- Solo `split.type: "EQUAL"`, en la moneda base del grupo y con tasa 1. Otra moneda, o una tasa distinta de 1, responde `422 CURRENCY_MISMATCH`. `categoryId` todavía no se usa.
+- `split.type`: `EQUAL`, `EXACT_AMOUNT` (historia #5), `PERCENTAGE` (historia #6) o `SHARES` (historia #7), en la moneda base del grupo y con tasa 1. Otra moneda, o una tasa distinta de 1, responde `422 CURRENCY_MISMATCH`. `categoryId` todavía no se usa.
 - Pueden crear gastos Owner, Administrator y Member; ReadOnly recibe `403 PERMISSION_DENIED`, quien no es miembro activo `404 GROUP_NOT_FOUND`, y en un grupo archivado se responde `409 GROUP_ARCHIVED`.
 - `title` va de 1 a 120 caracteres y `description` (opcional) hasta 500. `expenseDate` es el día del gasto a las 00:00 Z.
 - `amount` debe ser positivo y tener los decimales de la moneda (COP ninguno; USD, EUR, MXN y GTQ dos). Si no, responde `400 INVALID_AMOUNT`.
 - El pagador puede ser cualquier miembro activo (no tiene que ser quien registra el gasto) y puede no estar entre los participantes: en ese caso no recibe ninguna parte. El reparto `EQUAL` va solo entre los participantes enviados.
 - Pagador y participantes deben ser miembros activos (`422 MEMBER_NOT_ACTIVE`). Sin participantes o con alguno repetido, responde `400 INVALID_SPLIT`.
+- En `EXACT_AMOUNT` cada participante trae `amount`: positivo, con los decimales de la moneda, y la suma exactamente igual al total. Si no, `400 INVALID_SPLIT`. El tipo queda en el gasto (`split_type`); el perfil de cálculo sigue siendo la versión 1.
+- En `PERCENTAGE` cada participante trae `percentage`: mayor que cero, hasta dos decimales, y suman 100. Cada parte se redondea con HALF_EVEN a la unidad mínima y la diferencia se ajusta por `UserId` ascendente; la respuesta devuelve `percentage` y `amount`.
+- En `SHARES` cada participante trae `shares`, un entero JSON entre 1 y 9 007 199 254 740 991. Si falta o es inválido, responde `400 INVALID_SPLIT`. El importe proporcional se redondea con HALF_EVEN y se ajusta de a una unidad mínima por `UserId` ascendente, sin restar a importes de cero. La respuesta devuelve `shares` y `amount`.
 - **Idempotencia:** `Idempotency-Key` es obligatoria y única por usuario. Repetirla con el mismo contenido devuelve el gasto ya creado (`201`, sin crear otro); repetirla con otro contenido responde `409 IDEMPOTENCY_CONFLICT`.
+- Si el gasto se eliminó después de crearlo, repetir la creación con la misma `Idempotency-Key` y el mismo contenido devuelve `201` con el gasto en estado `DELETED`. La creación sí ocurrió y responder con un error podría llevar al cliente a registrarlo de nuevo. Un reintento de edición sobre ese gasto devuelve `404 EXPENSE_NOT_FOUND`.
 - Responde `201` con el gasto, que incluye `split.participants` con el `amount` de cada uno. El balance se consulta en `GET /groups/{groupId}/balances` (`Balances.md`).
-- La lista (`GET`) devuelve todos los gastos activos, por `expenseDate` descendente y luego por `id` descendente. Por ahora ignora filtros y paginación.
 
 ## Tipos de reparto
 
@@ -50,7 +53,7 @@ El backend determina el perfil activo del grupo, conserva su versión en el gast
 | `EQUAL` | `userId` | Divide en partes iguales y asigna residuales por orden determinista |
 | `EXACT_AMOUNT` | `userId`, `amount` | Los importes totalizan el gasto |
 | `PERCENTAGE` | `userId`, `percentage` | Los porcentajes totalizan 100 |
-| `SHARES` | `userId`, `shares` | Shares positivas; se distribuye proporcionalmente |
+| `SHARES` | `userId`, `shares` | Partes enteras, positivas y seguras; se distribuye proporcionalmente |
 | `CUSTOM` | Definido por perfil | Debe resolver total exacto y ser válido |
 
 El pagador y cada participante deben ser miembros activos. Un gasto tiene un único pagador y monto positivo. Las tasas no se recalculan después de crear el gasto.
@@ -58,11 +61,16 @@ El pagador y cada participante deben ser miembros activos. Un gasto tiene un ún
 ## Consultar gastos
 
 ```http
-GET /api/v1/groups/{groupId}/expenses?status=ACTIVE&categoryId=lodging&paidBy=usr_ana&from=2027-06-01&to=2027-06-30&limit=25&pageToken=...
+GET /api/v1/groups/{groupId}/expenses
+GET /api/v1/groups/{groupId}/expenses?status=DELETED
 GET /api/v1/groups/{groupId}/expenses/{expenseId}
 ```
 
-El detalle incluye importe original y convertido, tasa, perfil y versión, splits calculados, autor, fechas, estado y adjuntos autorizados. Las listas se ordenan por `expenseDate` descendente y después por ID para mantener paginación estable.
+El detalle incluye importe original y convertido, tasa, perfil y versión, splits calculados, autor, fechas, estado y adjuntos autorizados. Ambas listas tienen el mismo formato y se ordenan por `expenseDate` descendente y luego por `id` descendente.
+
+- Sin `status` o con `status=ACTIVE`, lista los gastos activos para cualquier miembro activo, incluso de un grupo archivado.
+- `status=DELETED` lista solo gastos eliminados. Requiere Owner, Administrator o Member de un grupo activo. ReadOnly recibe `403 PERMISSION_DENIED`, el grupo archivado da `409 GROUP_ARCHIVED` y quien no es miembro activo recibe `404 GROUP_NOT_FOUND`.
+- Otro valor de `status` devuelve `400 VALIDATION_ERROR`. Los demás filtros y la paginación siguen reservados para la Fase 3.
 
 ## Actualizar, eliminar y restaurar
 
@@ -72,14 +80,31 @@ If-Match: 3
 Idempotency-Key: 005d7f6a-29ee-4f6b-a9df-dddcb24fcd57
 ```
 
-Se pueden actualizar campos permitidos, incluidos reparto y fecha. Al modificar un gasto, el backend conserva historial de auditoría y recalcula balances. La edición usa la versión histórica del perfil salvo que una migración explícita y auditada indique otra cosa.
+Owner, Administrator y Member pueden editar cualquier gasto activo de un grupo activo. El cuerpo completo es el mismo de `POST`, incluidas las validaciones y los cuatro tipos de reparto. Quien ya figuraba como pagador o participante puede seguir aunque haya salido del grupo. Toda persona nueva debe ser miembro activo.
+
+`If-Match` lleva el entero positivo de `resourceVersion` leído al abrir el gasto, sin comillas. Si falta o es inválido, se responde `400 VALIDATION_ERROR`. Si la versión ya cambió, se responde `409 STALE_VERSION`. La `Idempotency-Key` de edición es obligatoria y única por usuario entre ediciones. Repetir el mismo gasto y contenido devuelve `200` con el gasto actual, aunque la versión enviada sea anterior. Si ese gasto fue eliminado, la repetición devuelve `404 EXPENSE_NOT_FOUND`. Usar la clave con otro gasto o contenido da `409 IDEMPOTENCY_CONFLICT`.
+
+Una edición exitosa devuelve `200` con la versión incrementada, conserva el perfil histórico, el autor y la fecha de creación, y guarda el estado anterior del gasto y del reparto en la misma transacción. El detalle, la lista y los balances reflejan la edición en sus siguientes consultas.
 
 ```http
 DELETE /api/v1/groups/{groupId}/expenses/{expenseId}
-POST /api/v1/groups/{groupId}/expenses/{expenseId}/restore
+If-Match: 3
 ```
 
-Eliminar es `soft delete` y excluye el gasto del cálculo. Restaurar requiere permisos equivalentes y vuelve a calcular. Nunca se borra físicamente información financiera mediante estos endpoints.
+Owner, Administrator y Member de un grupo activo pueden eliminar cualquier gasto de ese grupo. Se usa la misma validación de `If-Match` que en PATCH. Un gasto activo con otra versión devuelve `409 STALE_VERSION`. D1 comprueba en la escritura que el grupo y la membresía sigan activos, que el rol permita el cambio y que coincida la versión.
+
+La respuesta es `200` con `data: { "deleted": true }` y `meta.requestId`. La primera eliminación establece `DELETED`, aumenta la versión y actualiza `updated_at`. Un reintento autorizado con un `If-Match` válido devuelve la misma confirmación sin modificar el gasto ni duplicar la auditoría, incluso con la versión original. El gasto queda fuera de la lista de activos y los balances, y su detalle y cualquier edición devuelven `404 EXPENSE_NOT_FOUND`. Se conservan el gasto, el reparto y las revisiones.
+
+```http
+POST /api/v1/groups/{groupId}/expenses/{expenseId}/restore
+If-Match: 4
+```
+
+Owner, Administrator y Member de un grupo activo pueden restaurar cualquier gasto eliminado de ese grupo. `If-Match` lleva el entero positivo de `resourceVersion` de la lista de eliminados, sin comillas. La operación no requiere cuerpo ni `Idempotency-Key`.
+
+D1 comprueba en la misma escritura el estado eliminado, la versión, el grupo activo y la membresía activa con el rol autorizado. Al restaurar, el gasto pasa a `ACTIVE`, aumenta su versión y actualiza `updated_at`. Se conserva el reparto aun si quien pagó o participó ya salió del grupo. El gasto vuelve a la lista de activos y a los balances.
+
+La respuesta es `200` con `data: { "restored": true }` y `meta.requestId`. Con permisos vigentes y un encabezado válido, si el gasto ya está activo se devuelve la misma respuesta sin cambios ni un nuevo registro de auditoría. Si se volvió a eliminar después de una restauración, un reintento con la versión anterior devuelve `409 STALE_VERSION`. Un identificador inexistente o de otro grupo devuelve `404 EXPENSE_NOT_FOUND`.
 
 ## Adjuntos
 
@@ -94,13 +119,16 @@ La primera ruta recibe nombre, tipo MIME y tamaño esperado; devuelve una URL fi
 
 | Código | Situación |
 |---|---|
-| `EXPENSE_NOT_FOUND` | Gasto inexistente, eliminado o fuera del grupo (`404`) |
+| `VALIDATION_ERROR` (400) | Cuerpo, encabezados obligatorios o parámetro `status` inválidos |
+| `PERMISSION_DENIED` (403) | El actor tiene rol ReadOnly |
+| `GROUP_NOT_FOUND` (404) | El actor no es miembro activo del grupo |
+| `EXPENSE_NOT_FOUND` | Gasto inexistente o fuera del grupo, o gasto eliminado al consultar el detalle o editar (`404`) |
 | `INVALID_SPLIT` (400) | Reparto no totaliza o tiene datos inválidos |
 | `INVALID_AMOUNT` (400) | Monto no positivo, decimal inválido o con más decimales que la moneda |
-| `MEMBER_NOT_ACTIVE` (422) | Pagador o participante no activo |
+| `MEMBER_NOT_ACTIVE` (422) | Pagador o participante sin membresía activa al crear o al incorporarlo a un gasto existente |
 | `CURRENCY_MISMATCH` (422) | Moneda o tasa no permitida |
-| `STALE_VERSION` (409) | Edición concurrente |
-| `GROUP_ARCHIVED` (409) | Grupo no permite mutaciones |
-| `IDEMPOTENCY_CONFLICT` (409) | Misma `Idempotency-Key` con otro contenido |
+| `STALE_VERSION` (409) | Versión distinta de la requerida en edición, eliminación o restauración |
+| `GROUP_ARCHIVED` (409) | Grupo archivado al solicitar una mutación o la lista de eliminados |
+| `IDEMPOTENCY_CONFLICT` (409) | Misma `Idempotency-Key` con otro contenido o, en edición, con otro gasto |
 
 Cada alta, edición, eliminación, restauración o modificación de adjuntos queda auditada y emite el evento de dominio correspondiente.

@@ -23,13 +23,24 @@ function messageFor(reason: string | undefined): string {
  * Un 400 de campos (VALIDATION_ERROR, INVALID_AMOUNT) o un 422 MEMBER_NOT_ACTIVE pasa a
  * ExpenseValidationError; el resto, tal cual.
  */
-function toExpenseValidationError(error: unknown, currency: string): unknown {
+function toExpenseValidationError(error: unknown, request: NewExpenseRequest): unknown {
+  const { currency } = request;
   const body =
     error instanceof HttpErrorResponse && (error.status === 400 || error.status === 422)
       ? (error.error as Partial<ApiErrorEnvelope> | null)
       : null;
   if (body?.error?.code === 'MEMBER_NOT_ACTIVE') {
     return new ExpenseValidationError({ participants: TEXTS.expenses.memberNotActive });
+  }
+  if (body?.error?.code === 'INVALID_SPLIT') {
+    if (request.split.type === 'SHARES') {
+      return new ExpenseValidationError({ participants: TEXTS.expenses.invalidSharesSplit });
+    }
+    const message =
+      request.split.type === 'PERCENTAGE'
+        ? TEXTS.expenses.invalidPercentageSplit
+        : TEXTS.expenses.invalidSplit;
+    return new ExpenseValidationError({ participants: message });
   }
   if (body?.error?.code === 'INVALID_AMOUNT') {
     return new ExpenseValidationError({ amount: TEXTS.expenses.invalidAmount(currency) });
@@ -51,11 +62,12 @@ function toExpenseValidationError(error: unknown, currency: string): unknown {
 export class ExpensesService {
   private readonly http = inject(HttpClient);
 
-  /** Gastos activos, del más reciente al más antiguo (el orden lo da el backend). */
-  async listExpenses(groupId: string): Promise<Expense[]> {
+  /** Gastos del más reciente al más antiguo (el orden lo da el backend). */
+  async listExpenses(groupId: string, status?: 'ACTIVE' | 'DELETED'): Promise<Expense[]> {
     const response = await firstValueFrom(
       this.http.get<ApiSuccessEnvelope<Expense[]>>(
         `/api/v1/groups/${encodeURIComponent(groupId)}/expenses`,
+        status ? { params: { status } } : {},
       ),
     );
     return response.data;
@@ -68,6 +80,50 @@ export class ExpensesService {
       ),
     );
     return response.data;
+  }
+
+  async deleteExpense(groupId: string, expenseId: string, version: number): Promise<void> {
+    await firstValueFrom(
+      this.http.delete<ApiSuccessEnvelope<{ deleted: true }>>(
+        `/api/v1/groups/${encodeURIComponent(groupId)}/expenses/${encodeURIComponent(expenseId)}`,
+        { headers: new HttpHeaders({ 'If-Match': String(version) }) },
+      ),
+    );
+  }
+
+  async restoreExpense(groupId: string, expenseId: string, version: number): Promise<void> {
+    await firstValueFrom(
+      this.http.post<ApiSuccessEnvelope<{ restored: true }>>(
+        `/api/v1/groups/${encodeURIComponent(groupId)}/expenses/${encodeURIComponent(expenseId)}/restore`,
+        null,
+        { headers: new HttpHeaders({ 'If-Match': String(version) }) },
+      ),
+    );
+  }
+
+  async updateExpense(
+    groupId: string,
+    expenseId: string,
+    request: NewExpenseRequest,
+    idempotencyKey: string,
+    version: number,
+  ): Promise<void> {
+    try {
+      await firstValueFrom(
+        this.http.patch<ApiSuccessEnvelope<Expense>>(
+          `/api/v1/groups/${encodeURIComponent(groupId)}/expenses/${encodeURIComponent(expenseId)}`,
+          request,
+          {
+            headers: new HttpHeaders({
+              'Idempotency-Key': idempotencyKey,
+              'If-Match': String(version),
+            }),
+          },
+        ),
+      );
+    } catch (error) {
+      throw toExpenseValidationError(error, request);
+    }
   }
 
   /**
@@ -89,7 +145,7 @@ export class ExpensesService {
       );
       return response.data;
     } catch (error) {
-      throw toExpenseValidationError(error, request.currency);
+      throw toExpenseValidationError(error, request);
     }
   }
 }

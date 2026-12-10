@@ -50,6 +50,22 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'grupos/:groupId/gastos/eliminados',
+    canActivate: [sessionGuard],
+    loadComponent: () =>
+      import('./features/expenses/deleted-expenses/deleted-expenses.component').then(
+        (m) => m.DeletedExpensesComponent,
+      ),
+  },
+  {
+    path: 'grupos/:groupId/gastos/:expenseId/editar',
+    canActivate: [sessionGuard],
+    loadComponent: () =>
+      import('./features/expenses/create-expense/create-expense.component').then(
+        (m) => m.CreateExpenseComponent,
+      ),
+  },
+  {
     path: 'grupos/:groupId/gastos/:expenseId',
     canActivate: [sessionGuard],
     loadComponent: () =>

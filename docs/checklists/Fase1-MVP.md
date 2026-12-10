@@ -34,11 +34,12 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `ChangeMemberRole` (solo Owner; el grupo conserva al menos un Owner, `409 LAST_OWNER`).
 - [x] `RemoveMember` (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo). El bloqueo por balance ≠ 0 entra con los gastos (pieza 3).
 - [x] `LeaveGroup` (cualquier rol; el único Owner recibe `409 LAST_OWNER`). El bloqueo por balance ≠ 0 entra con los gastos (pieza 3).
-- [ ] `CreateExpense`, `UpdateExpense`, `DeleteExpense`, `RestoreExpense` — cualquier Member puede editar/eliminar cualquier gasto activo del grupo (`docs/Security.md`). `CreateExpense` (solo `EQUAL`, con `Idempotency-Key`, con pagador y participantes elegibles) y `ListExpenses` hechos en las historias #1 y #2 de la pieza 3; `GetExpense`, en la #4.
+- [x] `CreateExpense`, `ListExpenses`, `GetExpense` y `UpdateExpense`, con los cuatro tipos de reparto del MVP. La edición requiere `If-Match` e `Idempotency-Key` (pieza 3, historia #8).
+- [x] `DeleteExpense` y `RestoreExpense` con `If-Match`, control de permisos y reintento sin efectos al alcanzar el estado solicitado.
 - [x] `CalculateBalances`: calculado en cada consulta (ADR-020), sin ciclo `BalanceDirty`; hecho en la historia #3 de la pieza 3.
 - [ ] `GenerateSettlementSuggestions`, `CreateSettlement`, `ConfirmSettlement`, `CancelSettlement`, `RejectSettlement`.
 - [ ] `UpdateProfile` (`GET/PATCH /me`).
-- [ ] Idempotencia vía `Idempotency-Key` en toda mutación (`docs/Security.md`, `docs/ApiSpecification.md`).
+- [ ] Idempotencia vía `Idempotency-Key` en las mutaciones que la requieren (`docs/Security.md`, `docs/ApiSpecification.md`).
 
 ### Infraestructura (≥80 % cobertura)
 
@@ -46,7 +47,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `D1GroupRepository` (alta atómica del grupo con su Owner, listado por membresía, consulta de un grupo para un miembro y listado de miembros activos; migración `0003_groups`).
 - [x] `D1InvitationRepository` (migración `0004_invitations`; aceptar cierra la invitación y crea la membresía en un solo `db.batch`).
 - [x] `D1InviteLinkRepository` (migración `0005_invite_links`; solo el hash del código; reemplazar el enlace anterior y crear el nuevo en un solo `db.batch`).
-- [ ] `D1MembershipRepository`, `D1ExpenseRepository` (gasto + splits en un solo `db.batch`), `D1SettlementRepository`, `D1BalanceRepository`, con sus migraciones SQL (`docs/examples/D1Schema.sql`).
+- [x] `D1ExpenseRepository` guarda el gasto, su reparto y, al editar, la revisión anterior en un solo `db.batch` (migración `0009`).
+- [ ] `D1MembershipRepository`, `D1SettlementRepository`, `D1BalanceRepository`, con sus migraciones SQL (`docs/examples/D1Schema.sql`).
 - [x] ~~IDs deterministas `{groupId}_{userId}` para `groupMembers` (ADR-010)~~: en D1 lo reemplaza `UNIQUE (group_id, user_id)` en `group_members`.
 - [x] `BetterAuthAuthenticationProvider` (sesión por cookie, Google) — Fase 0.
 - [ ] Adaptador de adjuntos en R2 (binding del Worker) con URL firmada de 15 minutos (ADR-011).
@@ -73,7 +75,9 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Remover a un miembro (confirmación en el detalle), y reingreso por invitación o enlace.
 - [x] Salir del grupo (confirmación en el detalle, vuelve a Inicio).
 - [x] Editar el nombre y la descripción del grupo (`/grupos/:groupId/editar`, Owner y Administrador).
-- [ ] Crear/listar/editar/eliminar gastos con reparto Equal/ExactAmount/Percentage/Shares.
+- [x] Crear, listar, consultar y editar gastos con reparto Equal, ExactAmount, Percentage o Shares.
+- [x] Eliminar gastos desde el detalle, con confirmación, control de versión y reintento idempotente.
+- [x] Listar y restaurar gastos eliminados desde la pestaña Gastos, con control de versión y reintento idempotente.
 - [x] Ver balances del grupo.
 - [ ] Ver sugerencias de liquidación y confirmar una liquidación.
 - [ ] Estados sellados `Loading/Content/Empty/Error` en cada pantalla (`docs/CodingStandards.md`).

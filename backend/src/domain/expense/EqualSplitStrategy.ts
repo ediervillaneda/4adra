@@ -1,10 +1,15 @@
 import { Money } from '../money/Money';
 import { UserId } from '../user/UserId';
+import { Percentage } from './Percentage';
 
 /** La parte de un gasto que consume un participante. */
 export interface SplitShare {
   userId: UserId;
   amount: Money;
+  /** Solo en un reparto PERCENTAGE. */
+  percentage?: Percentage;
+  /** Solo en un reparto SHARES. */
+  shares?: number;
 }
 
 /**
@@ -21,6 +26,6 @@ export class EqualSplitStrategy {
 
 /** Orden por código (no por idioma), para que no dependa de la configuración regional. Los
  *  participantes nunca se repiten (validateNewExpense), así que no hay empates. */
-function compareUserIds(a: UserId, b: UserId): number {
+export function compareUserIds(a: UserId, b: UserId): number {
   return a.toString() < b.toString() ? -1 : 1;
 }

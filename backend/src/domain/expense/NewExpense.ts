@@ -3,6 +3,11 @@ import { CurrencyMismatchException } from '../money/errors';
 import { InvalidSplitException } from './errors';
 import { Money } from '../money/Money';
 import { UserId } from '../user/UserId';
+import { SplitShare } from './EqualSplitStrategy';
+import { ExactAmountSplitStrategy } from './ExactAmountSplitStrategy';
+import { Percentage } from './Percentage';
+import { PercentageSplitStrategy } from './PercentageSplitStrategy';
+import { SharesSplitStrategy } from './SharesSplitStrategy';
 
 /** Datos validados para registrar un gasto (docs/api/Expenses.md). */
 export interface NewExpense {
@@ -12,6 +17,12 @@ export interface NewExpense {
   amount: Money;
   expenseDate: Date;
   participants: UserId[];
+  /** Solo en un reparto EXACT_AMOUNT: la parte de cada participante, ya validada. */
+  exactShares?: SplitShare[];
+  /** Solo en un reparto PERCENTAGE: la parte de cada participante con su porcentaje. */
+  percentageShares?: SplitShare[];
+  /** Solo en un reparto SHARES: el importe y las partes de cada participante. */
+  weightedShares?: SplitShare[];
 }
 
 const TITLE_MAX_LENGTH = 120;
@@ -56,14 +67,23 @@ export function validateNewExpense(input: unknown, groupCurrency: string): NewEx
     throw new CurrencyMismatchException();
   }
 
-  const participants = parseEqualSplitParticipants(body.split);
+  const split = parseSplit(body.split);
+  const amount = Money.parsePositive(
+    typeof body.amount === 'string' ? body.amount : '',
+    groupCurrency,
+  );
   return {
     title,
     description: description === '' ? null : description,
     paidBy: UserId.fromString(paidBy),
-    amount: Money.parsePositive(typeof body.amount === 'string' ? body.amount : '', groupCurrency),
+    amount,
     expenseDate,
-    participants,
+    participants: split.participants,
+    ...(split.type === 'EXACT_AMOUNT' ? { exactShares: parseExactShares(split, amount) } : {}),
+    ...(split.type === 'PERCENTAGE'
+      ? { percentageShares: parsePercentageShares(split, amount) }
+      : {}),
+    ...(split.type === 'SHARES' ? { weightedShares: parseWeightedShares(split, amount) } : {}),
   };
 }
 
@@ -81,19 +101,29 @@ function isRateOneOrAbsent(value: unknown): boolean {
   return value === undefined || (typeof value === 'string' && RATE_ONE.test(value));
 }
 
-/** Participantes de un reparto EQUAL: al menos uno, cada uno con `userId` y sin repetir. */
-function parseEqualSplitParticipants(value: unknown): UserId[] {
+interface ParsedSplit {
+  type: 'EQUAL' | 'EXACT_AMOUNT' | 'PERCENTAGE' | 'SHARES';
+  participants: UserId[];
+  /** Los participantes tal como llegaron, en el mismo orden que `participants`. */
+  entries: Record<string, unknown>[];
+}
+
+/** Tipo admitido y participantes: al menos uno, cada uno con `userId` y sin repetir. */
+function parseSplit(value: unknown): ParsedSplit {
   const split =
     typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  const { type } = split;
   if (
-    split.type !== 'EQUAL' ||
+    (type !== 'EQUAL' && type !== 'EXACT_AMOUNT' && type !== 'PERCENTAGE' && type !== 'SHARES') ||
     !Array.isArray(split.participants) ||
     split.participants.length === 0
   ) {
     throw new InvalidSplitException();
   }
-  const participants = (split.participants as unknown[]).map((participant) => {
-    const userId = (participant as { userId?: unknown } | null)?.userId;
+  const entries = (split.participants as unknown[]).map(
+    (participant) => (participant ?? {}) as Record<string, unknown>,
+  );
+  const participants = entries.map(({ userId }) => {
     if (typeof userId !== 'string' || userId.trim() === '') {
       throw new InvalidSplitException();
     }
@@ -102,5 +132,51 @@ function parseEqualSplitParticipants(value: unknown): UserId[] {
   if (new Set(participants.map((userId) => userId.toString())).size !== participants.length) {
     throw new InvalidSplitException();
   }
-  return participants;
+  return { type, participants, entries };
+}
+
+/** Un monto positivo por participante, con los decimales de la moneda, que totalicen el gasto. */
+function parseExactShares({ participants, entries }: ParsedSplit, amount: Money): SplitShare[] {
+  const shares = participants.map((userId, index) => {
+    const text = entries[index]?.amount;
+    try {
+      return {
+        userId,
+        amount: Money.parsePositive(typeof text === 'string' ? text : '', amount.currency),
+      };
+    } catch {
+      // Un monto de participante mal escrito es un reparto inválido, no un monto del gasto. La
+      // moneda ya se validó con el monto total.
+      throw new InvalidSplitException();
+    }
+  });
+  return new ExactAmountSplitStrategy().split(amount, shares);
+}
+
+/** Un porcentaje positivo por participante, de hasta dos decimales, que sumen 100. */
+function parsePercentageShares(
+  { participants, entries }: ParsedSplit,
+  amount: Money,
+): SplitShare[] {
+  return new PercentageSplitStrategy().split(
+    amount,
+    participants.map((userId, index) => {
+      const text = entries[index]?.percentage;
+      return { userId, percentage: Percentage.parse(typeof text === 'string' ? text : '') };
+    }),
+  );
+}
+
+/** Un número entero seguro y positivo de partes por participante. */
+function parseWeightedShares({ participants, entries }: ParsedSplit, amount: Money): SplitShare[] {
+  return new SharesSplitStrategy().split(
+    amount,
+    participants.map((userId, index) => {
+      const shares = entries[index]?.shares;
+      if (typeof shares !== 'number' || !Number.isSafeInteger(shares) || shares <= 0) {
+        throw new InvalidSplitException();
+      }
+      return { userId, shares };
+    }),
+  );
 }

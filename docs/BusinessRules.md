@@ -32,6 +32,8 @@ Un grupo debe conservar al menos un propietario, puede tener administradores, ga
 
 Un administrador no puede eliminar al propietario. Un Member puede editar o eliminar (soft delete) cualquier gasto activo del grupo, no solo los que registró.
 
+La eliminación comprueba la versión del gasto activo y lo excluye de los balances desde la siguiente consulta. Repetir la eliminación con permisos vigentes confirma el borrado sin cambiar de nuevo el gasto.
+
 ## Gastos y repartos
 
 Todo gasto requiere grupo, pagador, moneda, monto positivo, fecha y tipo de división. No se aceptan montos cero o negativos, monedas inexistentes ni grupos inexistentes.
@@ -41,10 +43,10 @@ Tipos: `Equal`, `ExactAmount`, `Percentage`, `Shares`, `Custom`. El MVP (Roadmap
 - Igual: todos aportan lo mismo.
 - Monto exacto: la suma coincide con el gasto.
 - Porcentaje: la suma es exactamente 100 %.
-- Participaciones: el sistema calcula proporciones.
+- Partes: cada participante indica un entero positivo y seguro. El sistema calcula los importes proporcionales y ajusta el residuo por `UserId` ascendente (ver `Algorithms.md`).
 - Personalizado: debe ser consistente y totalizar el gasto.
 
-Solo miembros activos del grupo pueden participar en gastos nuevos. Un miembro eliminado permanece en el historial.
+Solo miembros activos del grupo pueden participar en gastos nuevos. Un miembro eliminado permanece en el historial. Al editar, quien ya figuraba como pagador o participante puede seguir en el gasto. Toda persona que se incorpore debe ser miembro activo. Restaurar un gasto eliminado conserva su pagador y su reparto, incluso con exmiembros, y lo reincorpora a los balances.
 
 ## Perfil de cálculo
 

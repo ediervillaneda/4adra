@@ -14,6 +14,16 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.7.0] - 2026-12-10
+
+### Agregado
+- Gastos eliminados (pieza 3, historia #10) para Owner, Administrador y Miembro de grupos activos. La lista acepta `status=DELETED` y la restauración exige `If-Match`. Se conserva el reparto original y el gasto vuelve a los balances.
+- Eliminación de gastos (pieza 3, historia #9) con confirmación desde el detalle. `DELETE` exige `If-Match`, admite reintentos autorizados y excluye el gasto de la lista, el detalle y los balances.
+- Edición de gastos (pieza 3, historia #8) desde el detalle, con el reparto precargado. La API admite `PATCH` con control de versión e idempotencia y conserva el estado anterior en `expense_revisions` (migración `0009`).
+- Reparto por partes (pieza 3, historia #7): "Por partes" en "Nuevo gasto" y número de partes por participante en el detalle. La API admite `split.type: "SHARES"` y la migración `0008` agrega `expense_splits.shares`.
+- Reparto por porcentajes (pieza 3, historia #6): "Por porcentajes" en "Nuevo gasto", con lo que falta o sobra para 100, y el porcentaje de cada parte en el detalle. `split.type: "PERCENTAGE"`; migración `0007` (columna `expense_splits.percentage`).
+- Reparto por montos exactos (pieza 3, historia #5): en "Nuevo gasto" se elige cómo repartir, se escribe lo que le toca a cada persona y se ve cuánto falta o sobra. La API admite `split.type: "EXACT_AMOUNT"`, sin migración.
+
 ## [0.6.0] - 2026-12-10
 
 ### Agregado

@@ -1,8 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter, Router } from '@angular/router';
 import { ExpenseDetailComponent } from './expense-detail.component';
 import { TEXTS } from '../../../shared/texts';
 
@@ -30,6 +30,7 @@ function expense(paidBy: string, shares: [string, string][]): unknown {
       participants: shares.map(([userId, amount]) => ({ userId, amount })),
     },
     status: 'ACTIVE',
+    resourceVersion: 2,
   };
 }
 
@@ -49,6 +50,7 @@ function listMembers(http: HttpTestingController): void {
 async function render(
   respond: (http: HttpTestingController) => void,
   respondMembers = listMembers,
+  group = { role: 'MEMBER', status: 'ACTIVE' },
 ): Promise<HTMLElement> {
   TestBed.configureTestingModule({
     imports: [ExpenseDetailComponent],
@@ -67,6 +69,7 @@ async function render(
   const fixture = TestBed.createComponent(ExpenseDetailComponent);
   fixture.detectChanges();
   const http = TestBed.inject(HttpTestingController);
+  http.expectOne('/api/v1/groups/grp_casa').flush({ data: group, ...META });
   respondMembers(http);
   respond(http);
   await fixture.whenStable();
@@ -94,6 +97,95 @@ function shares(element: HTMLElement): [string, string][] {
 }
 
 describe('ExpenseDetailComponent', () => {
+  it.each([
+    ['MEMBER', 'ACTIVE', true],
+    ['READ_ONLY', 'ACTIVE', false],
+    ['OWNER', 'ARCHIVED', false],
+  ])(
+    'should respect edit permissions for %s in a group that is %s',
+    async (role, status, allowed) => {
+      const element = await render(found(expense('usr_ana', [])), listMembers, { role, status });
+      const link = element.querySelector('a[href="/grupos/grp_casa/gastos/exp_1/editar"]');
+      expect(text(link)).toBe(allowed ? 'Editar' : '');
+      expect(text(element.querySelector('[data-testid="delete-expense"]'))).toBe(
+        allowed ? 'Eliminar' : '',
+      );
+    },
+  );
+
+  it.each(['cancel', 'confirm', 'stale'])('should handle deletion outcome %s', async (outcome) => {
+    const element = await render(found(expense('usr_ana', [])));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    const button = element.querySelector<HTMLButtonElement>('[data-testid="delete-expense"]')!;
+    expect(text(button)).toBe('Eliminar');
+    button.click();
+    TestBed.tick();
+    const action = outcome === 'cancel' ? 'cancel' : 'confirm';
+    document
+      .querySelector<HTMLButtonElement>(`mat-dialog-container [data-testid="${action}"]`)!
+      .click();
+    const http = TestBed.inject(HttpTestingController);
+    if (outcome !== 'cancel') {
+      const request = http.expectOne({
+        method: 'DELETE',
+        url: '/api/v1/groups/grp_casa/expenses/exp_1',
+      });
+      expect(request.request.headers.get('If-Match')).toBe('2');
+      if (outcome === 'stale') {
+        request.flush(
+          { error: { code: 'STALE_VERSION' } },
+          { status: 409, statusText: 'Conflict' },
+        );
+      } else {
+        request.flush({ data: { deleted: true }, ...META });
+      }
+    }
+    await vi.waitFor(() => {
+      TestBed.tick();
+      if (outcome === 'stale') {
+        expect(text(document.querySelector('mat-dialog-container [role="alert"]'))).toBe(
+          TEXTS.expenses.staleVersion,
+        );
+      } else {
+        expect(document.querySelector('mat-dialog-container')).toBeNull();
+      }
+      if (outcome === 'confirm') {
+        expect(navigate).toHaveBeenCalledWith(['/grupos', 'grp_casa']);
+      } else {
+        expect(navigate).not.toHaveBeenCalled();
+      }
+    });
+    http.verify();
+  });
+
+  it.each([
+    ['GROUP_ARCHIVED', 409, 'El grupo está archivado.'],
+    ['PERMISSION_DENIED', 403, 'No tienes permiso para eliminar gastos en este grupo.'],
+    ['GROUP_NOT_FOUND', 404, 'Grupo no encontrado'],
+    ['EXPENSE_NOT_FOUND', 404, 'Gasto no encontrado'],
+    ['UNKNOWN_ERROR', 500, TEXTS.errors.generic],
+  ])('should show the deletion error for %s in the dialog', async (code, status, message) => {
+    const element = await render(found(expense('usr_ana', [])));
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    element.querySelector<HTMLButtonElement>('[data-testid="delete-expense"]')!.click();
+    TestBed.tick();
+    document
+      .querySelector<HTMLButtonElement>('mat-dialog-container [data-testid="confirm"]')!
+      .click();
+
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .expectOne({ method: 'DELETE', url: '/api/v1/groups/grp_casa/expenses/exp_1' })
+      .flush({ error: { code } }, { status, statusText: 'Error' });
+
+    await vi.waitFor(() => {
+      TestBed.tick();
+      expect(text(document.querySelector('mat-dialog-container [role="alert"]'))).toBe(message);
+    });
+    expect(navigate).not.toHaveBeenCalled();
+    http.verify();
+  });
+
   it('shouldShowTheExpenseAndWhatEachParticipantOwes', async () => {
     const element = await render(
       found(
@@ -117,7 +209,42 @@ describe('ExpenseDetailComponent', () => {
       ['Ana', '$ 50'],
       ['Juan', '$ 50'],
     ]);
-    expect(element.querySelector('a')?.getAttribute('href')).toBe('/grupos/grp_casa');
+    expect(text(element.querySelector('a[href="/grupos/grp_casa"]'))).toBe(
+      TEXTS.expenses.backToGroup,
+    );
+  });
+
+  it('shouldShowThePercentageOfEachShare', async () => {
+    const body = expense('usr_ana', []) as { split: unknown };
+    body.split = {
+      type: 'PERCENTAGE',
+      participants: [
+        { userId: 'usr_ana', amount: '66', percentage: '66.5' },
+        { userId: 'usr_juan', amount: '34', percentage: '33.5' },
+      ],
+    };
+    const element = await render(found(body));
+
+    expect(
+      Array.from(element.querySelectorAll('[data-testid="share-percentage"]')).map(text),
+    ).toEqual(['66,5 %', '33,5 %']);
+  });
+
+  it('shouldShowTheShareCountWithSingularAndPlural', async () => {
+    const body = expense('usr_ana', []) as { split: unknown };
+    body.split = {
+      type: 'SHARES',
+      participants: [
+        { userId: 'usr_ana', amount: '33', shares: 1 },
+        { userId: 'usr_juan', amount: '67', shares: 2 },
+      ],
+    };
+    const element = await render(found(body));
+
+    expect(Array.from(element.querySelectorAll('[data-testid="share-count"]')).map(text)).toEqual([
+      '1 parte',
+      '2 partes',
+    ]);
   });
 
   it('shouldShowFormerMembersAsUnExmiembro', async () => {

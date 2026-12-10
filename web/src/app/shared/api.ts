@@ -137,6 +137,8 @@ export interface ApiErrorEnvelope {
   meta?: { requestId?: string };
 }
 
+export type SplitType = 'EQUAL' | 'EXACT_AMOUNT' | 'PERCENTAGE' | 'SHARES';
+
 /** Un gasto (schema Expense de docs/api/openapi.yaml). Los montos son decimales exactos en texto. */
 export interface Expense {
   id: string;
@@ -150,7 +152,10 @@ export interface Expense {
   convertedAmount: string;
   calculationProfileVersion: number;
   expenseDate: string;
-  split: { type: 'EQUAL'; participants: { userId: string; amount: string }[] };
+  split: {
+    type: SplitType;
+    participants: { userId: string; amount: string; percentage?: string; shares?: number }[];
+  };
   status: 'ACTIVE' | 'DELETED';
   resourceVersion: number;
   createdBy: string;
@@ -158,7 +163,7 @@ export interface Expense {
   updatedAt: string;
 }
 
-/** Cuerpo de POST /api/v1/groups/{groupId}/expenses (por ahora solo reparto EQUAL). */
+/** Cuerpo completo para crear o editar un gasto. */
 export interface NewExpenseRequest {
   title: string;
   description: string | null;
@@ -166,7 +171,11 @@ export interface NewExpenseRequest {
   amount: string;
   currency: string;
   expenseDate: string;
-  split: { type: 'EQUAL'; participants: { userId: string }[] };
+  split: {
+    type: SplitType;
+    /** `amount` solo en EXACT_AMOUNT; `percentage` solo en PERCENTAGE; `shares` solo en SHARES. */
+    participants: { userId: string; amount?: string; percentage?: string; shares?: number }[];
+  };
 }
 
 /** Posición de una persona en el grupo (schema BalanceMember): saldo positivo, le deben. */
