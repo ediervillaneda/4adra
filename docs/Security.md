@@ -36,9 +36,10 @@ La pertenencia activa y rol se verifican en servidor dentro de una transacción 
 
 | Acción | Owner | Administrator | Member | ReadOnly |
 |---|---:|---:|---:|---:|
-| Consultar grupo, gastos y balances | Sí | Sí | Sí | Sí |
+| Consultar grupo, gastos activos y balances | Sí | Sí | Sí | Sí |
 | Crear gasto | Sí | Sí | Sí | No |
 | Editar/eliminar gasto | Sí | Sí | Sí, cualquier gasto activo del grupo | No |
+| Listar y restaurar gastos eliminados de un grupo activo | Sí | Sí | Sí | No |
 | Invitar/remover miembros | Sí | Sí | No | No |
 | Editar nombre y descripción del grupo | Sí | Sí | No | No |
 | Cambiar roles o archivar | Sí | No | No | No |
@@ -49,7 +50,7 @@ Nunca permitir que un grupo quede sin Owner. D1 y R2 no son accesibles desde cli
 
 ## Validación y concurrencia
 
-Validar esquema JSON, tipos, límites, campos permitidos, monedas ISO-4217, importes decimales positivos, participantes, estados, porcentajes, tasas y versiones. Usar `Idempotency-Key` en mutaciones e `If-Match` + restricciones `UNIQUE`/`CHECK` y escrituras `db.batch` atómicas en D1 para concurrencia. Limitar tamaños de texto, archivos y participantes.
+Validar esquema JSON, tipos, límites, campos permitidos, monedas ISO-4217, importes decimales positivos, participantes, estados, porcentajes, tasas y versiones. Usar `Idempotency-Key` en mutaciones, salvo al eliminar o restaurar gastos, que requieren únicamente `If-Match`. La edición de gastos requiere ambos encabezados. Para controlar la concurrencia, usar `If-Match` donde corresponda, restricciones `UNIQUE`/`CHECK` y escrituras `db.batch` atómicas en D1. Limitar tamaños de texto, archivos y participantes.
 
 Límites por defecto (ADR-011, ajustables vía `appSettings` sin cambio de código): adjuntos en `image/jpeg`, `image/png`, `image/webp` o `application/pdf`, máximo 10 MB por archivo y 5 adjuntos activos por gasto. Rate limiting por defecto: 60 solicitudes/minuto por usuario autenticado en mutaciones, 300/minuto en lecturas, y 20/minuto por IP en rutas no autenticadas; exceder el límite responde `429 RATE_LIMITED`.
 

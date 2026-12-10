@@ -62,11 +62,12 @@ function toExpenseValidationError(error: unknown, request: NewExpenseRequest): u
 export class ExpensesService {
   private readonly http = inject(HttpClient);
 
-  /** Gastos activos, del más reciente al más antiguo (el orden lo da el backend). */
-  async listExpenses(groupId: string): Promise<Expense[]> {
+  /** Gastos del más reciente al más antiguo (el orden lo da el backend). */
+  async listExpenses(groupId: string, status?: 'ACTIVE' | 'DELETED'): Promise<Expense[]> {
     const response = await firstValueFrom(
       this.http.get<ApiSuccessEnvelope<Expense[]>>(
         `/api/v1/groups/${encodeURIComponent(groupId)}/expenses`,
+        status ? { params: { status } } : {},
       ),
     );
     return response.data;
@@ -85,6 +86,16 @@ export class ExpensesService {
     await firstValueFrom(
       this.http.delete<ApiSuccessEnvelope<{ deleted: true }>>(
         `/api/v1/groups/${encodeURIComponent(groupId)}/expenses/${encodeURIComponent(expenseId)}`,
+        { headers: new HttpHeaders({ 'If-Match': String(version) }) },
+      ),
+    );
+  }
+
+  async restoreExpense(groupId: string, expenseId: string, version: number): Promise<void> {
+    await firstValueFrom(
+      this.http.post<ApiSuccessEnvelope<{ restored: true }>>(
+        `/api/v1/groups/${encodeURIComponent(groupId)}/expenses/${encodeURIComponent(expenseId)}/restore`,
+        null,
         { headers: new HttpHeaders({ 'If-Match': String(version) }) },
       ),
     );

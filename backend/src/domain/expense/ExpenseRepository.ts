@@ -25,7 +25,7 @@ export interface ExpenseRevisionKey {
   fingerprint: string;
 }
 
-export interface ExpenseDeletion {
+export interface ExpenseStatusChange {
   groupId: GroupId;
   expenseId: ExpenseId;
   actorId: UserId;
@@ -35,7 +35,9 @@ export interface ExpenseDeletion {
 
 export interface ExpenseRepository {
   /** Cambia un gasto activo solo si coinciden versión, grupo activo y rol autorizado. */
-  softDelete(deletion: ExpenseDeletion): Promise<boolean>;
+  softDelete(deletion: ExpenseStatusChange): Promise<boolean>;
+  /** Reactiva un gasto eliminado con las mismas garantías que softDelete. */
+  restore(change: ExpenseStatusChange): Promise<boolean>;
   findStatus(groupId: GroupId, expenseId: ExpenseId): Promise<ExpenseStatus | null>;
   findRevisionKey(actorId: UserId, key: string): Promise<ExpenseRevisionKey | null>;
   /** Reemplaza la versión anterior y guarda su revisión de forma atómica. */
@@ -49,8 +51,9 @@ export interface ExpenseRepository {
     idempotencyKey: string,
     fingerprint: string,
   ): Promise<ExpenseCreationResult>;
-  /** Gastos activos del grupo por `expenseDate` descendente y luego por id descendente. */
+  /** Gastos del grupo por estado por `expenseDate` descendente y luego por id descendente. */
   listActive(groupId: GroupId): Promise<Expense[]>;
+  listDeleted(groupId: GroupId): Promise<Expense[]>;
   /** El gasto activo con ese id, solo si es de ese grupo; si no, `null`. */
   findActive(groupId: GroupId, expenseId: ExpenseId): Promise<Expense | null>;
 }

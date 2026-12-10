@@ -29,7 +29,7 @@
 - El monto original es positivo y usa `Money`; nunca flotante.
 - Los participantes del reparto pertenecen al grupo y los importes calculados totalizan el gasto exactamente.
 - La tasa utilizada, importe convertido y perfil/versionado se preservan para reproducción histórica.
-- Un gasto eliminado queda fuera del balance, pero no se borra físicamente.
+- Un gasto en estado `DELETED` queda fuera del balance y se conserva para restauración. Eliminar y restaurar cambian el estado, incrementan la versión y actualizan la fecha de modificación. Restaurar conserva el pagador y el reparto históricos.
 
 ## Comportamiento
 

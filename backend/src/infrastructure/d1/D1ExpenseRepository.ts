@@ -3,7 +3,7 @@ import { Percentage } from '../../domain/expense/Percentage';
 import { ExpenseId } from '../../domain/expense/ExpenseId';
 import {
   ExpenseCreationResult,
-  ExpenseDeletion,
+  ExpenseStatusChange,
   ExpenseRepository,
   ExpenseRevision,
   ExpenseRevisionKey,
@@ -46,18 +46,24 @@ const SELECT_EXPENSE_SHARES = `SELECT e.*, s.user_id AS share_user_id, s.amount 
 export class D1ExpenseRepository implements ExpenseRepository {
   constructor(private readonly database: D1Database) {}
 
-  async softDelete({
-    groupId,
-    expenseId,
-    actorId,
-    version,
-    at,
-  }: ExpenseDeletion): Promise<boolean> {
+  softDelete(change: ExpenseStatusChange): Promise<boolean> {
+    return this.changeStatus(change, 'ACTIVE', 'DELETED');
+  }
+
+  restore(change: ExpenseStatusChange): Promise<boolean> {
+    return this.changeStatus(change, 'DELETED', 'ACTIVE');
+  }
+
+  private async changeStatus(
+    { groupId, expenseId, actorId, version, at }: ExpenseStatusChange,
+    previousStatus: ExpenseStatus,
+    nextStatus: ExpenseStatus,
+  ): Promise<boolean> {
     const result = await this.database
       .prepare(
         `UPDATE expenses
-         SET status = 'DELETED', version = version + 1, updated_at = ?
-         WHERE id = ? AND group_id = ? AND status = 'ACTIVE' AND version = ?
+         SET status = ?, version = version + 1, updated_at = ?
+         WHERE id = ? AND group_id = ? AND status = ? AND version = ?
            AND EXISTS (SELECT 1 FROM groups g WHERE g.id = expenses.group_id AND g.status = 'ACTIVE')
            AND EXISTS (
              SELECT 1 FROM group_members m
@@ -66,9 +72,11 @@ export class D1ExpenseRepository implements ExpenseRepository {
            )`,
       )
       .bind(
+        nextStatus,
         toIsoDate(at),
         expenseId.toString(),
         groupId.toString(),
+        previousStatus,
         version,
         actorId.toString(),
         JSON.stringify(ROLES_THAT_WRITE_EXPENSES),
@@ -282,9 +290,17 @@ export class D1ExpenseRepository implements ExpenseRepository {
   }
 
   listActive(groupId: GroupId): Promise<Expense[]> {
+    return this.listByStatus(groupId, 'ACTIVE');
+  }
+
+  listDeleted(groupId: GroupId): Promise<Expense[]> {
+    return this.listByStatus(groupId, 'DELETED');
+  }
+
+  private listByStatus(groupId: GroupId, status: ExpenseStatus): Promise<Expense[]> {
     return this.selectExpenses(
-      "WHERE e.group_id = ? AND e.status = 'ACTIVE' ORDER BY e.expense_date DESC, e.id DESC",
-      [groupId.toString()],
+      'WHERE e.group_id = ? AND e.status = ? ORDER BY e.expense_date DESC, e.id DESC',
+      [groupId.toString(), status],
     );
   }
 

@@ -149,6 +149,20 @@ describe('ExpenseListComponent', () => {
     });
   });
 
+  it.each([
+    ['OWNER', 'ACTIVE', '/grupos/grp_casa/gastos/eliminados'],
+    ['ADMINISTRATOR', 'ACTIVE', '/grupos/grp_casa/gastos/eliminados'],
+    ['MEMBER', 'ACTIVE', '/grupos/grp_casa/gastos/eliminados'],
+    ['READ_ONLY', 'ACTIVE', null],
+    ['OWNER', 'ARCHIVED', null],
+  ] as const)('should offer deleted expenses for %s in a %s group', async (role, status, href) => {
+    const fixture = await render([], { ...CASA, role, status });
+    const link = (fixture.nativeElement as HTMLElement).querySelector(
+      '[data-testid="deleted-expenses"]',
+    );
+    expect(link?.getAttribute('href') ?? null).toBe(href);
+  });
+
   it('shouldLinkEachExpenseToItsDetail', async () => {
     const fixture = await render([expense({})]);
 

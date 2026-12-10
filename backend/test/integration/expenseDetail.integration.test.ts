@@ -102,6 +102,86 @@ describe('Detalle de un gasto (Worker + D1 + Better Auth)', () => {
     expect(await stored()).toEqual(deleted);
   });
 
+  it('shouldRestoreOnlyOnceWithTheOriginalSplitAfterThePayerLeaves', async () => {
+    const owner = await signIn('owner.restore@example.com', 'Ana');
+    const payer = await signIn('payer.restore@example.com', 'Juan');
+    const reader = await signIn('reader.restore@example.com', 'Eva');
+    const group = await createGroupAs(owner, 'Casa');
+    await joinAsMember(owner, payer, group);
+    await joinAsMember(owner, reader, group);
+    await patchRole(owner, group, reader.userId, 'READ_ONLY');
+    const id = await createExpense(payer, group);
+    const list = `${API}/groups/${group}/expenses`;
+    const path = `${list}/${id}`;
+    const request = (
+      actor: Person,
+      url: string,
+      method = 'GET',
+      version = '2',
+    ): Promise<Response> =>
+      SELF.fetch(url, { method, headers: { cookie: actor.cookie, 'if-match': version } });
+    const restore = (actor: Person, version = '2'): Promise<Response> =>
+      request(actor, `${path}/restore`, 'POST', version);
+    const before: { data: { split: unknown } } = await (await request(owner, path)).json();
+    const balancePath = `${API}/groups/${group}/balances`;
+    expect((await request(owner, path, 'DELETE', '1')).status).toBe(200);
+    expect((await request(payer, `${API}/groups/${group}/leave`, 'POST')).status).toBe(200);
+    const activeId = await createExpense(owner, group);
+    const otherDeletedId = await createExpense(owner, group);
+    expect((await request(owner, `${list}/${otherDeletedId}`, 'DELETE', '1')).status).toBe(200);
+
+    const deleted = await request(owner, `${list}?status=DELETED`);
+    expect(deleted.status).toBe(200);
+    const body: { data: { id: string; status: string; resourceVersion: number }[] } =
+      await deleted.json();
+    expect(body.data.map((expense) => expense.id)).toEqual([id, otherDeletedId].sort().reverse());
+    expect(body.data).toContainEqual(
+      expect.objectContaining({ id, status: 'DELETED', resourceVersion: 2 }),
+    );
+    expect(await (await request(reader, `${list}?status=ACTIVE`)).json()).toMatchObject({
+      data: [{ id: activeId, status: 'ACTIVE' }],
+    });
+    for (const response of [
+      await request(reader, `${list}?status=DELETED`),
+      await restore(reader),
+    ]) {
+      expect([response.status, await errorCode(response)]).toEqual([403, 'PERMISSION_DENIED']);
+    }
+    await env.DB.prepare("UPDATE expenses SET updated_at = '2000-01-01T00:00:00.000Z' WHERE id = ?")
+      .bind(id)
+      .run();
+    const attempts = await Promise.all([restore(owner), restore(owner)]);
+    expect(attempts.map(({ status }) => status)).toEqual([200, 200]);
+    const restored: { data: { updatedAt: string } } = await (await request(owner, path)).json();
+    expect(restored.data).toMatchObject({
+      status: 'ACTIVE',
+      resourceVersion: 3,
+      paidBy: payer.userId,
+      split: before.data.split,
+    });
+    expect(restored.data.updatedAt).not.toBe('2000-01-01T00:00:00.000Z');
+    expect((await restore(owner)).status).toBe(200);
+    expect(await (await request(owner, path)).json()).toMatchObject({ data: restored.data });
+    const deniedReplay = await restore(reader);
+    expect([deniedReplay.status, await errorCode(deniedReplay)]).toEqual([
+      403,
+      'PERMISSION_DENIED',
+    ]);
+    const balances: { data: { members: unknown[] } } = await (
+      await request(owner, balancePath)
+    ).json();
+    expect(balances.data.members).toContainEqual({
+      userId: payer.userId,
+      paid: '90000',
+      consumed: '90000',
+      balance: '0',
+    });
+    expect((await request(owner, path, 'DELETE', '3')).status).toBe(200);
+    const stale = await restore(owner);
+    expect([stale.status, await errorCode(stale)]).toEqual([409, 'STALE_VERSION']);
+    expect((await request(owner, path)).status).toBe(404);
+  });
+
   it('shouldPersistOnlyTheWinningConcurrentEditAndItsRevision', async () => {
     const ana = await signIn('ana.edicion@example.com', 'Ana');
     const casa = await createGroupAs(ana, 'Casa');
