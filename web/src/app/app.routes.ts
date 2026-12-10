@@ -50,6 +50,14 @@ export const routes: Routes = [
       ),
   },
   {
+    path: 'grupos/:groupId/gastos/:expenseId',
+    canActivate: [sessionGuard],
+    loadComponent: () =>
+      import('./features/expenses/expense-detail/expense-detail.component').then(
+        (m) => m.ExpenseDetailComponent,
+      ),
+  },
+  {
     path: 'grupos/:groupId',
     canActivate: [sessionGuard],
     loadComponent: () =>

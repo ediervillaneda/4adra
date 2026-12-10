@@ -1,3 +1,4 @@
+import { GetExpenseUseCase } from '../application/expense/GetExpenseUseCase';
 import { ClassicBalanceStrategy } from '../domain/balance/ClassicBalanceStrategy';
 import { Hono } from 'hono';
 import { v7 as uuidv7 } from 'uuid';
@@ -136,6 +137,7 @@ export function composeApp(env: Env): Hono<AppEnv> {
       () => new Date(),
     ),
     listExpensesUseCase: new ListExpensesUseCase(groupRepository, expenseRepository),
+    getExpenseUseCase: new GetExpenseUseCase(groupRepository, expenseRepository),
     getGroupBalancesUseCase: new GetGroupBalancesUseCase(
       groupRepository,
       expenseRepository,

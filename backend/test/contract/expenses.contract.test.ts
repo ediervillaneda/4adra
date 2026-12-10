@@ -122,6 +122,13 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
     expect(listBody.data).toHaveLength(1);
     expectValid(schemaValidator('Expense'), listBody.data[0]);
 
+    const { id } = createdBody.data as { id: string };
+    const detail = await call(`${expenses}/${id}`);
+    expect(detail.status).toBe(200);
+    const detailBody: { data: unknown } = await detail.json();
+    expectValid(schemaValidator('Expense'), detailBody.data);
+    await expectError(await call(`${expenses}/exp_nada`), 404, 'EXPENSE_NOT_FOUND');
+
     await expectError(
       await call(expenses, 'POST', { ...hotel, amount: '0' }),
       400,

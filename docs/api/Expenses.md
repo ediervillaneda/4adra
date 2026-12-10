@@ -94,7 +94,7 @@ La primera ruta recibe nombre, tipo MIME y tamaño esperado; devuelve una URL fi
 
 | Código | Situación |
 |---|---|
-| `EXPENSE_NOT_FOUND` | Gasto inexistente o fuera del grupo |
+| `EXPENSE_NOT_FOUND` | Gasto inexistente, eliminado o fuera del grupo (`404`) |
 | `INVALID_SPLIT` (400) | Reparto no totaliza o tiene datos inválidos |
 | `INVALID_AMOUNT` (400) | Monto no positivo, decimal inválido o con más decimales que la moneda |
 | `MEMBER_NOT_ACTIVE` (422) | Pagador o participante no activo |

@@ -35,20 +35,24 @@ import { canWriteExpenses } from '../../../core/groups/group-permissions';
       @if (expenses.length === 0) {
         <p class="empty" data-testid="expenses-empty">{{ texts.expenses.empty }}</p>
       } @else {
-        <mat-list>
+        <mat-nav-list>
           @for (expense of expenses; track expense.id) {
-            <mat-list-item data-testid="expense-item">
+            <a
+              mat-list-item
+              data-testid="expense-item"
+              [routerLink]="['/grupos', group().id, 'gastos', expense.id]"
+            >
               <span matListItemTitle data-testid="expense-title">{{ expense.title }}</span>
               <span matListItemLine>
                 <span data-testid="expense-date">{{ dateOf(expense) }}</span> ·
                 <span data-testid="expense-payer">{{ payerOf(expense) }}</span>
               </span>
-              <span matListItemMeta class="amount" data-testid="expense-amount">{{
-                amountOf(expense)
-              }}</span>
-            </mat-list-item>
+              <span matListItemMeta>
+                <span class="amount" data-testid="expense-amount">{{ amountOf(expense) }}</span>
+              </span>
+            </a>
           }
-        </mat-list>
+        </mat-nav-list>
       }
     }
   `,
