@@ -1,13 +1,28 @@
 import { ChangeDetectionStrategy, Component, PendingTasks, inject, signal } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
+import { MatDialog } from '@angular/material/dialog';
+import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
+import { DestroyRef } from '@angular/core';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+} from '../../../shared/confirm-dialog.component';
 import { MatListModule } from '@angular/material/list';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
-import { Expense, GroupMember } from '../../../shared/api';
+import { ApiErrorEnvelope, Expense, GroupMember } from '../../../shared/api';
 import { formatExpenseDate, formatMoney } from '../../../shared/money-format';
 import { TEXTS } from '../../../shared/texts';
+
+const DELETE_ERROR_MESSAGES = new Map([
+  ['GROUP_ARCHIVED', TEXTS.expenses.saveErrors['GROUP_ARCHIVED']],
+  ['PERMISSION_DENIED', TEXTS.expenses.deletePermissionDenied],
+  ['GROUP_NOT_FOUND', TEXTS.groups.notFoundTitle],
+  ['EXPENSE_NOT_FOUND', TEXTS.expenses.notFoundTitle],
+  ['STALE_VERSION', TEXTS.expenses.staleVersion],
+]);
 
 interface ExpenseDetail {
   title: string;
@@ -25,7 +40,7 @@ interface ExpenseDetail {
 
 type DetailState =
   | { status: 'loading' }
-  | { status: 'content'; detail: ExpenseDetail; canEdit: boolean }
+  | { status: 'content'; detail: ExpenseDetail; canEdit: boolean; version: number }
   | { status: 'notFound' }
   | { status: 'error' };
 
@@ -68,6 +83,14 @@ type DetailState =
           <a mat-button [routerLink]="['/grupos', groupId, 'gastos', expenseId, 'editar']">
             {{ texts.expenses.edit }}
           </a>
+          <button
+            mat-button
+            type="button"
+            data-testid="delete-expense"
+            (click)="openDelete(current.version)"
+          >
+            {{ texts.expenses.delete }}
+          </button>
         }
       }
       @case ('notFound') {
@@ -105,6 +128,10 @@ type DetailState =
   `,
 })
 export class ExpenseDetailComponent {
+  private readonly dialog = inject(MatDialog);
+  private readonly router = inject(Router);
+  private readonly destroyRef = inject(DestroyRef);
+  private readonly pendingTasks = inject(PendingTasks);
   private readonly groupsService = inject(GroupsService);
   private readonly expensesService = inject(ExpensesService);
   private readonly params = inject(ActivatedRoute).snapshot.paramMap;
@@ -115,7 +142,39 @@ export class ExpenseDetailComponent {
 
   constructor() {
     // PendingTasks: whenStable (app y pruebas) espera a que llegue el gasto.
-    void inject(PendingTasks).run(() => this.load());
+    void this.pendingTasks.run(() => this.load());
+  }
+
+  protected openDelete(version: number): void {
+    this.dialog
+      .open<ConfirmDialogComponent, ConfirmDialogData, true>(ConfirmDialogComponent, {
+        data: {
+          title: TEXTS.expenses.deleteTitle,
+          message: TEXTS.expenses.deleteMessage,
+          confirmLabel: TEXTS.expenses.delete,
+          confirm: async () => {
+            try {
+              await this.expensesService.deleteExpense(this.groupId, this.expenseId, version);
+            } catch (error) {
+              if (!(error instanceof HttpErrorResponse)) {
+                throw error;
+              }
+              const body = error.error as Partial<ApiErrorEnvelope> | null;
+              throw new Error(
+                DELETE_ERROR_MESSAGES.get(body?.error?.code ?? '') ?? TEXTS.errors.generic,
+                { cause: error },
+              );
+            }
+          },
+        },
+      })
+      .afterClosed()
+      .pipe(takeUntilDestroyed(this.destroyRef))
+      .subscribe((deleted) => {
+        if (deleted === true) {
+          void this.pendingTasks.run(() => this.router.navigate(['/grupos', this.groupId]));
+        }
+      });
   }
 
   private async load(): Promise<void> {
@@ -128,6 +187,7 @@ export class ExpenseDetailComponent {
       this.state.set({
         status: 'content',
         detail: toDetail(expense, members),
+        version: expense.resourceVersion,
         canEdit:
           expense.status === 'ACTIVE' && group.status === 'ACTIVE' && group.role !== 'READ_ONLY',
       });

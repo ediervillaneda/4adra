@@ -1,4 +1,3 @@
-import { ValidationException } from '../../domain/errors/ValidationException';
 import { Expense } from '../../domain/expense/Expense';
 import { ExpenseId } from '../../domain/expense/ExpenseId';
 import { ExpenseRepository, ExpenseRevisionKey } from '../../domain/expense/ExpenseRepository';
@@ -15,7 +14,7 @@ import { GroupRepository } from '../../domain/group/GroupRepository';
 import { ROLES_THAT_WRITE_EXPENSES } from '../../domain/group/MemberRole';
 import { findGroupWhereActorHasRole } from '../group/findGroupWhereActorHasRole';
 import { CreateExpenseCommand } from './CreateExpenseUseCase';
-import { fingerprintOf, validateIdempotencyKey } from './expenseRequest';
+import { fingerprintOf, parseVersion, validateIdempotencyKey } from './expenseRequest';
 import { ExpenseView, toExpenseView } from './ExpenseView';
 
 export interface UpdateExpenseCommand extends CreateExpenseCommand {
@@ -129,12 +128,4 @@ export class UpdateExpenseUseCase {
     }
     return expense;
   }
-}
-
-function parseVersion(value: string | undefined): number {
-  const version = Number(value);
-  if (!/^[1-9][0-9]*$/.test(value ?? '') || !Number.isSafeInteger(version)) {
-    throw new ValidationException([{ field: 'If-Match', reason: 'must_be_positive_integer' }]);
-  }
-  return version;
 }

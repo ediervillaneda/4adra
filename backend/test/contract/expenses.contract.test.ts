@@ -2,7 +2,7 @@ import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as yaml from 'js-yaml';
 import Ajv, { ValidateFunction } from 'ajv';
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { Hono } from 'hono';
 import { createApp } from '../../src/presentation/http/createApp';
 import { AppEnv } from '../../src/presentation/http/AppEnv';
@@ -14,7 +14,7 @@ import { Email } from '../../src/domain/user/Email';
 import { InMemoryUserRepository } from '../support/InMemoryUserRepository';
 import { inMemoryGroupUseCases } from '../support/inMemoryGroupUseCases';
 
-type SchemaName = 'Expense' | 'Error' | 'ExpenseWriteRequest';
+type SchemaName = 'Expense' | 'Error' | 'ExpenseWriteRequest' | 'ExpenseDeleted';
 
 function schemaValidator(schema: SchemaName): ValidateFunction {
   const openapiPath = path.resolve(__dirname, '../../../docs/api/openapi.yaml');
@@ -57,11 +57,12 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
     const now = (): Date => new Date('2026-11-12T15:00:00Z');
     const users = new InMemoryUserRepository();
     let actor = actorFor('usr_ana', 'Ana');
+    const writeAudit = vi.fn(() => Promise.resolve());
     const app: Hono<AppEnv> = createApp({
       authenticationProvider: {
         resolveSession: () => Promise.resolve({ actor, renewedCredentials: [] }),
       },
-      auditLogWriter: { write: () => Promise.resolve() },
+      auditLogWriter: { write: writeAudit },
       getCurrentUserProfileUseCase: new GetCurrentUserProfileUseCase(users, now),
       updateCurrentUserProfileUseCase: new UpdateCurrentUserProfileUseCase(users, now),
       ...inMemoryGroupUseCases(now),
@@ -245,6 +246,23 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
       409,
       'IDEMPOTENCY_CONFLICT',
     );
+
+    const remove = (version?: string): Promise<Response> =>
+      call(editPath, 'DELETE', undefined, undefined, version);
+    await expectError(await remove(), 400, 'VALIDATION_ERROR');
+    await expectError(await remove('"2"'), 400, 'VALIDATION_ERROR');
+    await expectError(await remove('1'), 409, 'STALE_VERSION');
+    writeAudit.mockClear();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await remove('2');
+      expect(response.status).toBe(200);
+      expectValid(schemaValidator('ExpenseDeleted'), await response.json());
+    }
+    expect(writeAudit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ operation: 'DELETE', entityId: editPath }),
+    );
+    await expectError(await patch('1'), 404, 'EXPENSE_NOT_FOUND');
+    await expectError(await patch('3', revision, crypto.randomUUID()), 404, 'EXPENSE_NOT_FOUND');
 
     actor = actorFor('usr_eva', 'Eva');
     await expectError(await call(expenses, 'POST', hotel), 404, 'GROUP_NOT_FOUND');

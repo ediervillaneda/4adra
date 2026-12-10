@@ -33,3 +33,11 @@ export function fingerprintOf(data: NewExpense): string {
     shares: data.weightedShares?.map(({ userId, shares }) => [userId.toString(), shares]),
   });
 }
+
+export function parseVersion(value: string | undefined): number {
+  const version = Number(value);
+  if (!/^[1-9][0-9]*$/.test(value ?? '') || !Number.isSafeInteger(version)) {
+    throw new ValidationException([{ field: 'If-Match', reason: 'must_be_positive_integer' }]);
+  }
+  return version;
+}

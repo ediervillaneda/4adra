@@ -98,7 +98,7 @@ POST /groups
 | `GET /groups/{groupId}/expenses` | Lista gastos y filtros |
 | `GET /groups/{groupId}/expenses/{expenseId}` | Consulta gasto |
 | `PATCH /groups/{groupId}/expenses/{expenseId}` | Edita un gasto activo con el cuerpo completo del alta, `If-Match` e `Idempotency-Key` |
-| `DELETE /groups/{groupId}/expenses/{expenseId}` | Soft delete |
+| `DELETE /groups/{groupId}/expenses/{expenseId}` | Borrado lógico con `If-Match` obligatorio. Devuelve `200` también al repetir un borrado autorizado |
 | `POST /groups/{groupId}/expenses/{expenseId}/restore` | Restaura gasto |
 
 ```json

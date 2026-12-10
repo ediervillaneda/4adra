@@ -32,6 +32,8 @@ Un grupo debe conservar al menos un propietario, puede tener administradores, ga
 
 Un administrador no puede eliminar al propietario. Un Member puede editar o eliminar (soft delete) cualquier gasto activo del grupo, no solo los que registró.
 
+La eliminación comprueba la versión del gasto activo y lo excluye de los balances desde la siguiente consulta. Repetir la eliminación con permisos vigentes confirma el borrado sin cambiar de nuevo el gasto.
+
 ## Gastos y repartos
 
 Todo gasto requiere grupo, pagador, moneda, monto positivo, fecha y tipo de división. No se aceptan montos cero o negativos, monedas inexistentes ni grupos inexistentes.

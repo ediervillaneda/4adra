@@ -38,6 +38,70 @@ function getExpense(person: Person, groupId: string, expenseId: string): Promise
 }
 
 describe('Detalle de un gasto (Worker + D1 + Better Auth)', () => {
+  it('shouldSoftDeleteOnlyOnceAndExcludeTheExpenseFromReads', async () => {
+    const owner = await signIn('owner.borrado@example.com', 'Ana');
+    const member = await signIn('member.borrado@example.com', 'Juan');
+    const group = await createGroupAs(owner, 'Casa');
+    const otherGroup = await createGroupAs(owner, 'Playa');
+    const expenseId = await createExpense(owner, group);
+    const url = `${API}/groups/${group}/expenses/${expenseId}`;
+    const remove = (actor: Person, version = '1', path = url): Promise<Response> =>
+      SELF.fetch(path, {
+        method: 'DELETE',
+        headers: { cookie: actor.cookie, 'if-match': version },
+      });
+    const expectError = async (response: Response, status: number, code: string): Promise<void> => {
+      expect(response.status).toBe(status);
+      expect(await errorCode(response)).toBe(code);
+    };
+    await expectError(await remove(member), 404, 'GROUP_NOT_FOUND');
+    await joinAsMember(owner, member, group);
+    await expectError(
+      await remove(owner, '1', url.replace(group, otherGroup)),
+      404,
+      'EXPENSE_NOT_FOUND',
+    );
+    await expectError(await remove(member, '2'), 409, 'STALE_VERSION');
+
+    const stored = (): Promise<{ status: string; version: number; updated_at: string } | null> =>
+      env.DB.prepare('SELECT status, version, updated_at FROM expenses WHERE id = ?')
+        .bind(expenseId)
+        .first<{ status: string; version: number; updated_at: string }>();
+    await env.DB.prepare('UPDATE expenses SET updated_at = ? WHERE id = ?')
+      .bind('2000-01-01T00:00:00.000Z', expenseId)
+      .run();
+    const before = await stored();
+    const responses = await Promise.all([remove(member), remove(owner)]);
+    expect(responses.map(({ status }) => status)).toEqual([200, 200]);
+    const deleted = await stored();
+    expect(deleted).toMatchObject({ status: 'DELETED', version: 2 });
+    expect(deleted?.['updated_at']).not.toBe(before?.['updated_at']);
+    expect((await remove(member)).status).toBe(200);
+    expect(await stored()).toEqual(deleted);
+    await expectError(await getExpense(owner, group, expenseId), 404, 'EXPENSE_NOT_FOUND');
+    const headers = { cookie: owner.cookie };
+    expect(
+      await (await SELF.fetch(`${API}/groups/${group}/expenses`, { headers })).json(),
+    ).toMatchObject({ data: [] });
+    const balances: { data: { members: unknown[] } } = await (
+      await SELF.fetch(`${API}/groups/${group}/balances`, { headers })
+    ).json();
+    expect(balances.data.members).toContainEqual({
+      userId: owner.userId,
+      paid: '0',
+      consumed: '0',
+      balance: '0',
+    });
+
+    expect((await patchRole(owner, group, member.userId, 'READ_ONLY')).status).toBe(200);
+    await expectError(await remove(member), 403, 'PERMISSION_DENIED');
+    expect(
+      (await SELF.fetch(`${API}/groups/${group}/archive`, { method: 'POST', headers })).status,
+    ).toBe(200);
+    await expectError(await remove(owner), 409, 'GROUP_ARCHIVED');
+    expect(await stored()).toEqual(deleted);
+  });
+
   it('shouldPersistOnlyTheWinningConcurrentEditAndItsRevision', async () => {
     const ana = await signIn('ana.edicion@example.com', 'Ana');
     const casa = await createGroupAs(ana, 'Casa');

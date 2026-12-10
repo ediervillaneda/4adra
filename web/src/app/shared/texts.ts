@@ -151,6 +151,11 @@ export const TEXTS = {
     edit: 'Editar',
     editTitle: 'Editar gasto',
     editPermissionDenied: 'No tienes permiso para editar gastos en este grupo.',
+    delete: 'Eliminar',
+    deleteTitle: '¿Eliminar este gasto?',
+    deletePermissionDenied: 'No tienes permiso para eliminar gastos en este grupo.',
+    deleteMessage:
+      'El gasto desaparecerá de la lista del grupo y dejará de contar en los balances.',
     staleVersion: 'Este gasto cambió. Vuelve a abrirlo para ver lo nuevo.',
     title: 'Título',
     amount: 'Monto',

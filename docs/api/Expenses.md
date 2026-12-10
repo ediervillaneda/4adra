@@ -43,6 +43,7 @@ El backend determina el perfil activo del grupo, conserva su versión en el gast
 - En `PERCENTAGE` cada participante trae `percentage`: mayor que cero, hasta dos decimales, y suman 100. Cada parte se redondea con HALF_EVEN a la unidad mínima y la diferencia se ajusta por `UserId` ascendente; la respuesta devuelve `percentage` y `amount`.
 - En `SHARES` cada participante trae `shares`, un entero JSON entre 1 y 9 007 199 254 740 991. Si falta o es inválido, responde `400 INVALID_SPLIT`. El importe proporcional se redondea con HALF_EVEN y se ajusta de a una unidad mínima por `UserId` ascendente, sin restar a importes de cero. La respuesta devuelve `shares` y `amount`.
 - **Idempotencia:** `Idempotency-Key` es obligatoria y única por usuario. Repetirla con el mismo contenido devuelve el gasto ya creado (`201`, sin crear otro); repetirla con otro contenido responde `409 IDEMPOTENCY_CONFLICT`.
+- Si el gasto se eliminó después de crearlo, repetir la creación con la misma `Idempotency-Key` y el mismo contenido devuelve `201` con el gasto en estado `DELETED`. La creación sí ocurrió y responder con un error podría llevar al cliente a registrarlo de nuevo. Un reintento de edición sobre ese gasto devuelve `404 EXPENSE_NOT_FOUND`.
 - Responde `201` con el gasto, que incluye `split.participants` con el `amount` de cada uno. El balance se consulta en `GET /groups/{groupId}/balances` (`Balances.md`).
 - La lista (`GET`) devuelve todos los gastos activos, por `expenseDate` descendente y luego por `id` descendente. Por ahora ignora filtros y paginación.
 
@@ -77,16 +78,18 @@ Idempotency-Key: 005d7f6a-29ee-4f6b-a9df-dddcb24fcd57
 
 Owner, Administrator y Member pueden editar cualquier gasto activo de un grupo activo. El cuerpo completo es el mismo de `POST`, incluidas las validaciones y los cuatro tipos de reparto. Quien ya figuraba como pagador o participante puede seguir aunque haya salido del grupo. Toda persona nueva debe ser miembro activo.
 
-`If-Match` lleva el entero positivo de `resourceVersion` leído al abrir el gasto, sin comillas. Si falta o es inválido, se responde `400 VALIDATION_ERROR`. Si la versión ya cambió, se responde `409 STALE_VERSION`. La `Idempotency-Key` de edición es obligatoria y única por usuario entre ediciones. Repetir el mismo gasto y contenido devuelve `200` con el gasto actual, aunque la versión enviada sea anterior. Usar la clave con otro gasto o contenido da `409 IDEMPOTENCY_CONFLICT`.
+`If-Match` lleva el entero positivo de `resourceVersion` leído al abrir el gasto, sin comillas. Si falta o es inválido, se responde `400 VALIDATION_ERROR`. Si la versión ya cambió, se responde `409 STALE_VERSION`. La `Idempotency-Key` de edición es obligatoria y única por usuario entre ediciones. Repetir el mismo gasto y contenido devuelve `200` con el gasto actual, aunque la versión enviada sea anterior. Si ese gasto fue eliminado, la repetición devuelve `404 EXPENSE_NOT_FOUND`. Usar la clave con otro gasto o contenido da `409 IDEMPOTENCY_CONFLICT`.
 
 Una edición exitosa devuelve `200` con la versión incrementada, conserva el perfil histórico, el autor y la fecha de creación, y guarda el estado anterior del gasto y del reparto en la misma transacción. El detalle, la lista y los balances reflejan la edición en sus siguientes consultas.
 
 ```http
 DELETE /api/v1/groups/{groupId}/expenses/{expenseId}
-POST /api/v1/groups/{groupId}/expenses/{expenseId}/restore
+If-Match: 3
 ```
 
-Eliminar es `soft delete` y excluye el gasto del cálculo. Restaurar requiere permisos equivalentes y vuelve a calcular. Nunca se borra físicamente información financiera mediante estos endpoints.
+Owner, Administrator y Member de un grupo activo pueden eliminar cualquier gasto de ese grupo. Se usa la misma validación de `If-Match` que en PATCH. Un gasto activo con otra versión devuelve `409 STALE_VERSION`. D1 comprueba en la escritura que el grupo y la membresía sigan activos, que el rol permita el cambio y que coincida la versión.
+
+La respuesta es `200` con `data: { "deleted": true }` y `meta.requestId`. La primera eliminación establece `DELETED`, aumenta la versión y actualiza `updated_at`. Un reintento autorizado con un `If-Match` válido devuelve la misma confirmación sin modificar el gasto ni duplicar la auditoría, incluso con la versión original. El gasto queda fuera de la lista y los balances, y su detalle y cualquier edición devuelven `404 EXPENSE_NOT_FOUND`. Se conservan el gasto, el reparto y las revisiones. La restauración corresponde a la historia #10.
 
 ## Adjuntos
 
