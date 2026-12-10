@@ -25,7 +25,7 @@ interface ExpenseDetail {
 
 type DetailState =
   | { status: 'loading' }
-  | { status: 'content'; detail: ExpenseDetail }
+  | { status: 'content'; detail: ExpenseDetail; canEdit: boolean }
   | { status: 'notFound' }
   | { status: 'error' };
 
@@ -64,6 +64,11 @@ type DetailState =
             </mat-list-item>
           }
         </mat-list>
+        @if (current.canEdit) {
+          <a mat-button [routerLink]="['/grupos', groupId, 'gastos', expenseId, 'editar']">
+            {{ texts.expenses.edit }}
+          </a>
+        }
       }
       @case ('notFound') {
         <h1>{{ texts.expenses.notFoundTitle }}</h1>
@@ -104,6 +109,7 @@ export class ExpenseDetailComponent {
   private readonly expensesService = inject(ExpensesService);
   private readonly params = inject(ActivatedRoute).snapshot.paramMap;
   protected readonly groupId = this.params.get('groupId') ?? '';
+  protected readonly expenseId = this.params.get('expenseId') ?? '';
   protected readonly texts = TEXTS;
   protected readonly state = signal<DetailState>({ status: 'loading' });
 
@@ -114,11 +120,17 @@ export class ExpenseDetailComponent {
 
   private async load(): Promise<void> {
     try {
-      const [members, expense] = await Promise.all([
+      const [members, expense, group] = await Promise.all([
         this.groupsService.listMembers(this.groupId),
-        this.expensesService.getExpense(this.groupId, this.params.get('expenseId') ?? ''),
+        this.expensesService.getExpense(this.groupId, this.expenseId),
+        this.groupsService.getGroup(this.groupId),
       ]);
-      this.state.set({ status: 'content', detail: toDetail(expense, members) });
+      this.state.set({
+        status: 'content',
+        detail: toDetail(expense, members),
+        canEdit:
+          expense.status === 'ACTIVE' && group.status === 'ACTIVE' && group.role !== 'READ_ONLY',
+      });
     } catch (error) {
       // Grupo ajeno o inexistente: `listMembers` lo traduce a su propio error.
       if (error instanceof GroupNotFoundError) {

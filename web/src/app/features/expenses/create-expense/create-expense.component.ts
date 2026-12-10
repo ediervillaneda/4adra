@@ -9,18 +9,25 @@ import { MatCheckboxModule } from '@angular/material/checkbox';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { ExpenseValidationError, ExpensesService } from '../../../core/expenses/expenses.service';
-import { GroupsService } from '../../../core/groups/groups.service';
+import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
-import { ApiErrorEnvelope, GroupMember, GroupSummary, SplitType } from '../../../shared/api';
+import {
+  ApiErrorEnvelope,
+  Expense,
+  GroupSummary,
+  NewExpenseRequest,
+  SplitType,
+} from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
 import { formatMoney } from '../../../shared/money-format';
 import { percentRemainder, splitRemainder } from '../../../shared/split-remainder';
 
-/**
- * "Nuevo gasto" (historias #1 y #2 de la pieza 3): paga quien se elija (por omisión, quien lo
- * registra) y se reparte entre los miembros marcados (por omisión, todos los activos), en partes
- * iguales, por montos exactos, por porcentajes o por partes. El reparto lo calcula y lo valida el backend.
- */
+interface ExpensePerson {
+  userId: string;
+  displayName: string;
+}
+
+/** Formulario compartido para registrar o editar un gasto. El backend calcula el reparto. */
 @Component({
   selector: 'app-create-expense',
   imports: [
@@ -33,7 +40,7 @@ import { percentRemainder, splitRemainder } from '../../../shared/split-remainde
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1>{{ texts.expenses.createTitle }}</h1>
+    <h1>{{ expenseId ? texts.expenses.editTitle : texts.expenses.createTitle }}</h1>
     @if (loaded(); as loaded) {
       <form [formGroup]="form" (ngSubmit)="submit(loaded.group, loaded.members)">
         <mat-form-field appearance="outline">
@@ -116,12 +123,15 @@ import { percentRemainder, splitRemainder } from '../../../shared/split-remainde
           <p class="error" data-testid="form-error" role="alert">{{ error }}</p>
         }
         <div class="actions">
-          <a mat-button [routerLink]="['/grupos', loaded.group.id]">{{ texts.expenses.cancel }}</a>
-          <button mat-flat-button type="submit" [disabled]="saving()">
+          <a mat-button [routerLink]="returnRoute">{{ texts.expenses.cancel }}</a>
+          <button mat-flat-button type="submit" [disabled]="saving() || stale()">
             {{ texts.expenses.save }}
           </button>
         </div>
       </form>
+    } @else if (loadError(); as error) {
+      <p role="alert">{{ error }}</p>
+      <a mat-button [routerLink]="returnRoute">{{ texts.expenses.cancel }}</a>
     } @else {
       <p>{{ texts.loading }}</p>
     }
@@ -180,11 +190,21 @@ export class CreateExpenseComponent {
   private readonly currentProfile = inject(CurrentProfileStore);
   private readonly router = inject(Router);
   private readonly pendingTasks = inject(PendingTasks);
-  private readonly groupId = inject(ActivatedRoute).snapshot.paramMap.get('groupId') ?? '';
+  private readonly params = inject(ActivatedRoute).snapshot.paramMap;
+  private readonly groupId = this.params.get('groupId') ?? '';
+  protected readonly expenseId = this.params.get('expenseId');
+  protected readonly returnRoute = this.expenseId
+    ? ['/grupos', this.groupId, 'gastos', this.expenseId]
+    : ['/grupos', this.groupId];
+  private editedExpense: Expense | null = null;
   protected readonly texts = TEXTS;
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
-  protected readonly loaded = signal<{ group: GroupSummary; members: GroupMember[] } | null>(null);
+  protected readonly stale = signal(false);
+  protected readonly loadError = signal<string | null>(null);
+  protected readonly loaded = signal<{ group: GroupSummary; members: ExpensePerson[] } | null>(
+    null,
+  );
 
   protected readonly form = new FormGroup({
     title: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
@@ -232,17 +252,85 @@ export class CreateExpenseComponent {
       .subscribe(() => {
         this.form.controls.participants.updateValueAndValidity({ emitEvent: false });
       });
-    void this.pendingTasks.run(async () => {
-      const [group, members] = await Promise.all([
+    void this.pendingTasks.run(() => this.load());
+  }
+
+  private async load(): Promise<void> {
+    try {
+      const [group, members, expense] = await Promise.all([
         this.groupsService.getGroup(this.groupId),
         this.groupsService.listMembers(this.groupId),
-        this.currentProfile.load(),
+        this.expenseId ? this.expensesService.getExpense(this.groupId, this.expenseId) : null,
+        this.expenseId ? null : this.currentProfile.load(),
       ]);
-      this.form.patchValue({
-        paidBy: this.currentProfile.profile()?.id ?? '',
-        participants: members.map(({ userId }) => userId),
-      });
-      this.loaded.set({ group, members });
+      if (expense && (group.status === 'ARCHIVED' || group.role === 'READ_ONLY')) {
+        this.loadError.set(
+          group.status === 'ARCHIVED'
+            ? TEXTS.expenses.saveErrors['GROUP_ARCHIVED']
+            : TEXTS.expenses.editPermissionDenied,
+        );
+        return;
+      }
+      const people: ExpensePerson[] = [...members];
+      if (expense) {
+        this.editedExpense = expense;
+        this.prefill(expense);
+        const historical = new Set([
+          expense.paidBy,
+          ...expense.split.participants.map(({ userId }) => userId),
+        ]);
+        const formerMembers = [...historical]
+          .filter((userId) => !members.some((member) => member.userId === userId))
+          .sort();
+        for (const [index, userId] of formerMembers.entries()) {
+          people.push({
+            userId,
+            displayName:
+              formerMembers.length === 1
+                ? TEXTS.expenses.formerMember
+                : TEXTS.expenses.numberedFormerMember(index + 1),
+          });
+        }
+      } else {
+        this.form.patchValue({
+          paidBy: this.currentProfile.profile()?.id ?? '',
+          participants: members.map(({ userId }) => userId),
+        });
+      }
+      this.loaded.set({ group, members: people });
+    } catch (error) {
+      if (error instanceof GroupNotFoundError) {
+        this.loadError.set(TEXTS.expenses.saveErrors['GROUP_NOT_FOUND']);
+      } else if (error instanceof HttpErrorResponse) {
+        this.loadError.set(
+          error.status === 404 ? TEXTS.expenses.notFoundTitle : TEXTS.errors.generic,
+        );
+      } else {
+        throw error;
+      }
+    }
+  }
+
+  private prefill(expense: Expense): void {
+    const { type, participants } = expense.split;
+    this.form.patchValue({
+      title: expense.title,
+      description: expense.description ?? '',
+      amount: expense.originalAmount,
+      paidBy: expense.paidBy,
+      expenseDate: expense.expenseDate.slice(0, 10),
+      splitType: type,
+      participants: participants.map(({ userId }) => userId),
+      exactAmounts:
+        type === 'EXACT_AMOUNT'
+          ? Object.fromEntries(participants.map(({ userId, amount }) => [userId, amount]))
+          : {},
+      percentages: Object.fromEntries(
+        participants.map(({ userId, percentage }) => [userId, percentage ?? '']),
+      ),
+      shareCounts: Object.fromEntries(
+        participants.map(({ userId, shares }) => [userId, shares?.toString() ?? '']),
+      ),
     });
   }
 
@@ -341,11 +429,14 @@ export class CreateExpenseComponent {
   }
 
   /** PendingTasks: whenStable (app y pruebas) espera a que termine el envío. */
-  protected submit(group: GroupSummary, members: GroupMember[]): void {
+  protected submit(group: GroupSummary, members: ExpensePerson[]): void {
     void this.pendingTasks.run(() => this.save(group, members));
   }
 
-  private async save(group: GroupSummary, members: GroupMember[]): Promise<void> {
+  private async save(group: GroupSummary, members: ExpensePerson[]): Promise<void> {
+    if (this.saving() || this.stale()) {
+      return;
+    }
     const { title, amount, expenseDate, description, paidBy, participants, splitType } =
       this.form.getRawValue();
     if (participants.length === 0) {
@@ -358,37 +449,44 @@ export class CreateExpenseComponent {
     this.saving.set(true);
     this.saveError.set(null);
     try {
-      await this.expensesService.createExpense(
-        group.id,
-        {
-          title: title.trim(),
-          description: description.trim() === '' ? null : description.trim(),
-          paidBy,
-          amount: toApiAmount(amount),
-          currency: group.defaultCurrency,
-          expenseDate: `${expenseDate}T00:00:00Z`,
-          split: {
-            type: splitType,
-            // En el orden de la lista de miembros, no en el que se marcaron.
-            participants: members
-              .filter(({ userId }) => participants.includes(userId))
-              .map(({ userId }) => {
-                switch (splitType) {
-                  case 'EQUAL':
-                    return { userId };
-                  case 'EXACT_AMOUNT':
-                    return { userId, amount: toApiAmount(this.valueOf(userId)) };
-                  case 'PERCENTAGE':
-                    return { userId, percentage: toApiAmount(this.valueOf(userId)) };
-                  case 'SHARES':
-                    return { userId, shares: toApiShares(this.valueOf(userId)) };
-                }
-              }),
-          },
+      const request: NewExpenseRequest = {
+        title: title.trim(),
+        description: description.trim() === '' ? null : description.trim(),
+        paidBy,
+        amount: toApiAmount(amount),
+        currency: group.defaultCurrency,
+        expenseDate: `${expenseDate}T00:00:00Z`,
+        split: {
+          type: splitType,
+          // En el orden de la lista de miembros, no en el que se marcaron.
+          participants: members
+            .filter(({ userId }) => participants.includes(userId))
+            .map(({ userId }) => {
+              switch (splitType) {
+                case 'EQUAL':
+                  return { userId };
+                case 'EXACT_AMOUNT':
+                  return { userId, amount: toApiAmount(this.valueOf(userId)) };
+                case 'PERCENTAGE':
+                  return { userId, percentage: toApiAmount(this.valueOf(userId)) };
+                case 'SHARES':
+                  return { userId, shares: toApiShares(this.valueOf(userId)) };
+              }
+            }),
         },
-        this.idempotencyKey,
-      );
-      await this.router.navigate(['/grupos', group.id]);
+      };
+      if (this.editedExpense) {
+        await this.expensesService.updateExpense(
+          group.id,
+          this.editedExpense.id,
+          request,
+          this.idempotencyKey,
+          this.editedExpense.resourceVersion,
+        );
+      } else {
+        await this.expensesService.createExpense(group.id, request, this.idempotencyKey);
+      }
+      await this.router.navigate(this.returnRoute);
     } catch (error) {
       if (error instanceof ExpenseValidationError) {
         this.showServerErrors(error.fieldErrors);
@@ -401,7 +499,17 @@ export class CreateExpenseComponent {
       // Sin red y 5xx ya los avisa el banner global (authErrorInterceptor); el formulario queda
       // como estaba para reintentar.
       const body = error.error as Partial<ApiErrorEnvelope> | null;
-      this.saveError.set(TEXTS.expenses.saveErrors[body?.error?.code ?? ''] ?? null);
+      const code = body?.error?.code ?? '';
+      if (code === 'STALE_VERSION') {
+        this.stale.set(true);
+        this.saveError.set(TEXTS.expenses.staleVersion);
+      } else {
+        this.saveError.set(
+          code === 'PERMISSION_DENIED' && this.expenseId
+            ? TEXTS.expenses.editPermissionDenied
+            : (TEXTS.expenses.saveErrors[code] ?? null),
+        );
+      }
     } finally {
       this.saving.set(false);
     }

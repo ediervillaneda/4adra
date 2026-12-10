@@ -1,8 +1,14 @@
 import { Expense, ExpenseStatus, SplitType } from '../../domain/expense/Expense';
 import { Percentage } from '../../domain/expense/Percentage';
 import { ExpenseId } from '../../domain/expense/ExpenseId';
-import { ExpenseCreationResult, ExpenseRepository } from '../../domain/expense/ExpenseRepository';
+import {
+  ExpenseCreationResult,
+  ExpenseRepository,
+  ExpenseRevision,
+  ExpenseRevisionKey,
+} from '../../domain/expense/ExpenseRepository';
 import { GroupId } from '../../domain/group/GroupId';
+import { ROLES_THAT_WRITE_EXPENSES } from '../../domain/group/MemberRole';
 import { Money } from '../../domain/money/Money';
 import { UserId } from '../../domain/user/UserId';
 import { fromIsoDate, toIsoDate } from './isoDate';
@@ -109,6 +115,131 @@ export class D1ExpenseRepository implements ExpenseRepository {
     }
     const [previous] = await this.selectExpenses('WHERE e.id = ?', [stored.id]);
     return { status: 'REPLAYED', expense: previous as Expense };
+  }
+
+  findRevisionKey(actorId: UserId, key: string): Promise<ExpenseRevisionKey | null> {
+    return this.database
+      .prepare(
+        `SELECT expense_id AS expenseId, request_fingerprint AS fingerprint
+         FROM expense_revisions WHERE actor_id = ? AND idempotency_key = ?`,
+      )
+      .bind(actorId.toString(), key)
+      .first<ExpenseRevisionKey>();
+  }
+
+  async revise({
+    id,
+    expense,
+    actorId,
+    idempotencyKey,
+    fingerprint,
+    addedPeople,
+  }: ExpenseRevision): Promise<boolean> {
+    const expenseId = expense.id.toString();
+    const groupId = expense.groupId.toString();
+    const previousVersion = expense.version - 1;
+    const updatedAt = toIsoDate(expense.updatedAt);
+    const amount = expense.amount.toString();
+    // La revisión solo se inserta si la versión sigue vigente y la clave está libre.
+    // También comprueba que sigan vigentes el permiso del actor y las nuevas membresías.
+    // Su identificador vincula el UPDATE y los repartos a este intento dentro del mismo batch.
+    const [, update] = await this.database.batch([
+      this.database
+        .prepare(
+          `INSERT INTO expense_revisions (
+             id, expense_id, actor_id, edited_at, replaced_version, idempotency_key,
+             request_fingerprint, previous_expense, previous_splits
+           )
+           SELECT ?, e.id, ?, ?, e.version, ?, ?,
+             json_object(
+               'id', e.id, 'group_id', e.group_id, 'title', e.title, 'description', e.description,
+               'paid_by', e.paid_by, 'currency', e.currency, 'exchange_rate', e.exchange_rate,
+               'original_amount', e.original_amount, 'converted_amount', e.converted_amount,
+               'split_type', e.split_type, 'calculation_profile_id', e.calculation_profile_id,
+               'calculation_profile_version', e.calculation_profile_version,
+               'expense_date', e.expense_date, 'status', e.status, 'version', e.version,
+               'created_by', e.created_by, 'created_at', e.created_at, 'updated_at', e.updated_at,
+               'idempotency_key', e.idempotency_key, 'request_fingerprint', e.request_fingerprint
+             ),
+             (SELECT json_group_array(json_object(
+                'user_id', s.user_id, 'amount', s.amount, 'percentage', s.percentage, 'shares', s.shares
+              )) FROM expense_splits s WHERE s.expense_id = e.id)
+           FROM expenses e
+           WHERE e.id = ? AND e.group_id = ? AND e.status = 'ACTIVE' AND e.version = ?
+             AND EXISTS (SELECT 1 FROM groups g WHERE g.id = e.group_id AND g.status = 'ACTIVE')
+             AND EXISTS (
+               SELECT 1 FROM group_members m
+               WHERE m.group_id = e.group_id AND m.user_id = ? AND m.status = 'ACTIVE'
+                 AND m.role IN (SELECT value FROM json_each(?))
+             )
+             AND NOT EXISTS (
+               SELECT 1 FROM json_each(?) AS added
+               WHERE NOT EXISTS (
+                 SELECT 1 FROM group_members m
+                 WHERE m.group_id = e.group_id AND m.user_id = added.value AND m.status = 'ACTIVE'
+               )
+             )
+           ON CONFLICT (actor_id, idempotency_key) DO NOTHING`,
+        )
+        .bind(
+          id,
+          actorId.toString(),
+          updatedAt,
+          idempotencyKey,
+          fingerprint,
+          expenseId,
+          groupId,
+          previousVersion,
+          actorId.toString(),
+          JSON.stringify(ROLES_THAT_WRITE_EXPENSES),
+          JSON.stringify(addedPeople.map((userId) => userId.toString())),
+        ),
+      this.database
+        .prepare(
+          `UPDATE expenses SET title = ?, description = ?, paid_by = ?, currency = ?,
+             original_amount = ?, converted_amount = ?, expense_date = ?, split_type = ?,
+             updated_at = ?, version = version + 1
+           WHERE id = ? AND group_id = ? AND status = 'ACTIVE' AND version = ?
+             AND EXISTS (SELECT 1 FROM expense_revisions WHERE id = ?)`,
+        )
+        .bind(
+          expense.title,
+          expense.description,
+          expense.paidBy.toString(),
+          expense.amount.currency,
+          amount,
+          amount,
+          toIsoDate(expense.expenseDate),
+          expense.splitType,
+          updatedAt,
+          expenseId,
+          groupId,
+          previousVersion,
+          id,
+        ),
+      this.database
+        .prepare(
+          `DELETE FROM expense_splits WHERE expense_id = ?
+           AND EXISTS (SELECT 1 FROM expense_revisions WHERE id = ?)`,
+        )
+        .bind(expenseId, id),
+      ...expense.shares.map((share) =>
+        this.database
+          .prepare(
+            `INSERT INTO expense_splits (expense_id, user_id, amount, percentage, shares)
+             SELECT ?, ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM expense_revisions WHERE id = ?)`,
+          )
+          .bind(
+            expenseId,
+            share.userId.toString(),
+            share.amount.toString(),
+            share.percentage?.toString() ?? null,
+            share.shares ?? null,
+            id,
+          ),
+      ),
+    ]);
+    return update?.meta.changes === 1;
   }
 
   listActive(groupId: GroupId): Promise<Expense[]> {

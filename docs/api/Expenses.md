@@ -75,7 +75,11 @@ If-Match: 3
 Idempotency-Key: 005d7f6a-29ee-4f6b-a9df-dddcb24fcd57
 ```
 
-Se pueden actualizar campos permitidos, incluidos reparto y fecha. Al modificar un gasto, el backend conserva historial de auditoría y recalcula balances. La edición usa la versión histórica del perfil salvo que una migración explícita y auditada indique otra cosa.
+Owner, Administrator y Member pueden editar cualquier gasto activo de un grupo activo. El cuerpo completo es el mismo de `POST`, incluidas las validaciones y los cuatro tipos de reparto. Quien ya figuraba como pagador o participante puede seguir aunque haya salido del grupo. Toda persona nueva debe ser miembro activo.
+
+`If-Match` lleva el entero positivo de `resourceVersion` leído al abrir el gasto, sin comillas. Si falta o es inválido, se responde `400 VALIDATION_ERROR`. Si la versión ya cambió, se responde `409 STALE_VERSION`. La `Idempotency-Key` de edición es obligatoria y única por usuario entre ediciones. Repetir el mismo gasto y contenido devuelve `200` con el gasto actual, aunque la versión enviada sea anterior. Usar la clave con otro gasto o contenido da `409 IDEMPOTENCY_CONFLICT`.
+
+Una edición exitosa devuelve `200` con la versión incrementada, conserva el perfil histórico, el autor y la fecha de creación, y guarda el estado anterior del gasto y del reparto en la misma transacción. El detalle, la lista y los balances reflejan la edición en sus siguientes consultas.
 
 ```http
 DELETE /api/v1/groups/{groupId}/expenses/{expenseId}
@@ -97,13 +101,16 @@ La primera ruta recibe nombre, tipo MIME y tamaño esperado; devuelve una URL fi
 
 | Código | Situación |
 |---|---|
+| `VALIDATION_ERROR` (400) | Cuerpo o encabezados obligatorios inválidos |
+| `PERMISSION_DENIED` (403) | El actor tiene rol ReadOnly |
+| `GROUP_NOT_FOUND` (404) | El actor no es miembro activo del grupo |
 | `EXPENSE_NOT_FOUND` | Gasto inexistente, eliminado o fuera del grupo (`404`) |
 | `INVALID_SPLIT` (400) | Reparto no totaliza o tiene datos inválidos |
 | `INVALID_AMOUNT` (400) | Monto no positivo, decimal inválido o con más decimales que la moneda |
-| `MEMBER_NOT_ACTIVE` (422) | Pagador o participante no activo |
+| `MEMBER_NOT_ACTIVE` (422) | Pagador o participante sin membresía activa al crear o al incorporarlo a un gasto existente |
 | `CURRENCY_MISMATCH` (422) | Moneda o tasa no permitida |
 | `STALE_VERSION` (409) | Edición concurrente |
 | `GROUP_ARCHIVED` (409) | Grupo no permite mutaciones |
-| `IDEMPOTENCY_CONFLICT` (409) | Misma `Idempotency-Key` con otro contenido |
+| `IDEMPOTENCY_CONFLICT` (409) | Misma `Idempotency-Key` con otro contenido o, en edición, con otro gasto |
 
 Cada alta, edición, eliminación, restauración o modificación de adjuntos queda auditada y emite el evento de dominio correspondiente.

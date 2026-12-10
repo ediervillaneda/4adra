@@ -42,6 +42,8 @@ Solicitud de incorporación a un grupo, previa a la `Membership`: `Id`, `GroupId
 
 Pago registrado: `Id`, `GroupId`, `Title`, `Description`, `CategoryId`, `PaidBy`, `Currency`, `ExchangeRate`, `OriginalAmount`, `ConvertedAmount`, `ExpenseDate`, autor, fechas y estado. Conserva su información y tasa histórica.
 
+Cada edición incrementa la versión del gasto y agrega una fila de solo inserción a `expense_revisions` en la misma operación atómica que actualiza el gasto y sus repartos. La fila conserva la versión reemplazada, el estado anterior del gasto y sus repartos, quién lo editó, cuándo y los datos de idempotencia de la solicitud. La migración `0009_expense_revisions.sql` impide actualizar o eliminar las revisiones mediante triggers de D1.
+
 ### Split
 
 Distribución: `ExpenseId`, `UserId`, `SplitType`, `Amount`, `Percentage`, `Shares`.

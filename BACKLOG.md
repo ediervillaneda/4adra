@@ -23,7 +23,7 @@ Decisiones caras:
 5. [x] Como miembro, quiero repartir un gasto por montos exactos, para cuando cada uno consumió algo distinto. Requiere: #2
 6. [x] Como miembro, quiero repartir un gasto por porcentajes, para acuerdos como "60/40". Requiere: #2
 7. [x] Como miembro, quiero repartir un gasto por partes, para cuando alguien cuenta doble (por ejemplo, una pareja). Requiere: #2
-8. [ ] Como miembro, quiero editar un gasto, para corregir un error. Requiere: #4
+8. [x] Como miembro, quiero editar un gasto, para corregir un error. Requiere: #4
 9. [ ] Como miembro, quiero eliminar un gasto, para quitar uno registrado por error. Requiere: #4
 10. [ ] Como miembro, quiero ver los gastos eliminados y restaurarlos, para deshacer un borrado. Requiere: #9
 11. [ ] Como miembro, quiero que nadie salga del grupo ni sea removido mientras su balance no esté en cero, para que no se pierdan deudas. Requiere: #3

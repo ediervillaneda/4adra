@@ -35,3 +35,11 @@ export class ExpenseNotFoundException extends DomainError {
     super('Gasto no encontrado.');
   }
 }
+
+export class StaleVersionException extends DomainError {
+  readonly code = 'STALE_VERSION';
+
+  constructor() {
+    super('El gasto cambió desde que se consultó.');
+  }
+}
