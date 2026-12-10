@@ -23,13 +23,21 @@ import { canWriteExpenses } from '../../../core/groups/group-permissions';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (canWrite()) {
-      <a
-        mat-flat-button
-        class="new-expense"
-        data-testid="new-expense"
-        [routerLink]="['/grupos', group().id, 'gastos', 'nuevo']"
-        >{{ texts.expenses.create }}</a
-      >
+      <div class="expense-actions">
+        <a
+          mat-flat-button
+          data-testid="new-expense"
+          [routerLink]="['/grupos', group().id, 'gastos', 'nuevo']"
+          >{{ texts.expenses.create }}</a
+        >
+        <a
+          mat-button
+          data-testid="deleted-expenses"
+          [routerLink]="['/grupos', group().id, 'gastos', 'eliminados']"
+        >
+          {{ texts.expenses.deletedTitle }}
+        </a>
+      </div>
     }
     @if (expenses(); as expenses) {
       @if (expenses.length === 0) {
@@ -60,7 +68,11 @@ import { canWriteExpenses } from '../../../core/groups/group-permissions';
     .empty {
       color: var(--mat-sys-on-surface-variant);
     }
-    .new-expense {
+    .expense-actions {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
       margin-top: 16px;
     }
     .amount {

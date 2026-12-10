@@ -14,7 +14,8 @@ import { Email } from '../../src/domain/user/Email';
 import { InMemoryUserRepository } from '../support/InMemoryUserRepository';
 import { inMemoryGroupUseCases } from '../support/inMemoryGroupUseCases';
 
-type SchemaName = 'Expense' | 'Error' | 'ExpenseWriteRequest' | 'ExpenseDeleted';
+type SchemaName =
+  'Expense' | 'Error' | 'ExpenseWriteRequest' | 'ExpenseDeleted' | 'ExpenseRestored';
 
 function schemaValidator(schema: SchemaName): ValidateFunction {
   const openapiPath = path.resolve(__dirname, '../../../docs/api/openapi.yaml');
@@ -264,13 +265,48 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
     await expectError(await patch('1'), 404, 'EXPENSE_NOT_FOUND');
     await expectError(await patch('3', revision, crypto.randomUUID()), 404, 'EXPENSE_NOT_FOUND');
 
+    const deletedList = await call(`${expenses}?status=DELETED`);
+    expect(deletedList.status).toBe(200);
+    const deletedBody: { data: unknown[] } = await deletedList.json();
+    expect(deletedBody.data).toHaveLength(1);
+    expectValid(schemaValidator('Expense'), deletedBody.data[0]);
+    expect(deletedBody.data[0]).toMatchObject({ id, status: 'DELETED', resourceVersion: 3 });
+    await expectError(await call(`${expenses}?status=ARCHIVED`), 400, 'VALIDATION_ERROR');
+
+    const restore = (version?: string): Promise<Response> =>
+      call(`${editPath}/restore`, 'POST', undefined, '', version);
+    await expectError(await restore(), 400, 'VALIDATION_ERROR');
+    await expectError(await restore('"3"'), 400, 'VALIDATION_ERROR');
+    await expectError(await restore('2'), 409, 'STALE_VERSION');
+    writeAudit.mockClear();
+    for (let attempt = 0; attempt < 2; attempt++) {
+      const response = await restore('3');
+      expect(response.status).toBe(200);
+      expectValid(schemaValidator('ExpenseRestored'), await response.json());
+    }
+    expect(writeAudit).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ operation: 'POST', entityId: `${editPath}/restore` }),
+    );
+    expect((await remove('4')).status).toBe(200);
+    await expectError(await restore('3'), 409, 'STALE_VERSION');
+    await expectError(
+      await call(`${expenses}/exp_nada/restore`, 'POST', undefined, '', '1'),
+      404,
+      'EXPENSE_NOT_FOUND',
+    );
+
     actor = actorFor('usr_eva', 'Eva');
     await expectError(await call(expenses, 'POST', hotel), 404, 'GROUP_NOT_FOUND');
     await expectError(await call(expenses), 404, 'GROUP_NOT_FOUND');
+    await expectError(await call(`${expenses}?status=DELETED`), 404, 'GROUP_NOT_FOUND');
+    await expectError(await restore('5'), 404, 'GROUP_NOT_FOUND');
 
     actor = actorFor('usr_ana', 'Ana');
     await call(`/api/v1/groups/${group.data.id}/archive`, 'POST');
     await expectError(await call(expenses, 'POST', hotel), 409, 'GROUP_ARCHIVED');
     await expectError(await patch('2'), 409, 'GROUP_ARCHIVED');
+    await expectError(await call(`${expenses}?status=DELETED`), 409, 'GROUP_ARCHIVED');
+    await expectError(await restore('5'), 409, 'GROUP_ARCHIVED');
+    expect((await call(`${expenses}?status=ACTIVE`)).status).toBe(200);
   });
 });

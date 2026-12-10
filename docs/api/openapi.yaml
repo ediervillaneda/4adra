@@ -398,6 +398,20 @@ components:
         meta:
           $ref: '#/components/schemas/Meta'
 
+    ExpenseRestored:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [restored]
+          properties:
+            restored:
+              type: boolean
+              enum: [true]
+        meta:
+          $ref: '#/components/schemas/Meta'
+
     Expense:
       type: object
       properties:
@@ -1336,11 +1350,12 @@ paths:
         default:
           $ref: '#/components/responses/Error'
     get:
-      summary: Lista gastos del grupo con filtros
+      summary: Lista gastos activos o eliminados del grupo
       description: >
-        Por ahora devuelve todos los gastos activos, por expenseDate descendente y después por id
-        descendente; los filtros, limit y pageToken se ignoran (llegan en la Fase 3). Cualquier
-        miembro activo puede listar, también en un grupo archivado.
+        Ambos estados se ordenan por expenseDate descendente y después por id descendente.
+        ACTIVE (predeterminado) está disponible para cualquier miembro activo, incluso en grupos
+        archivados. DELETED requiere Owner, Administrator o Member de un grupo activo.
+        Los demás filtros, limit y pageToken se ignoran hasta la Fase 3.
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/PageToken'
@@ -1348,6 +1363,8 @@ paths:
           in: query
           schema:
             type: string
+            enum: [ACTIVE, DELETED]
+            default: ACTIVE
         - name: categoryId
           in: query
           schema:
@@ -1380,8 +1397,26 @@ paths:
                       $ref: '#/components/schemas/Expense'
                   meta:
                     $ref: '#/components/schemas/Meta'
+        '400':
+          description: VALIDATION_ERROR (status inválido)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: PERMISSION_DENIED (ReadOnly solicita DELETED)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         '404':
           description: GROUP_NOT_FOUND (el actor no es miembro activo)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: GROUP_ARCHIVED (se solicitó DELETED en un grupo archivado)
           content:
             application/json:
               schema:
@@ -1489,8 +1524,8 @@ paths:
     delete:
       summary: Elimina un gasto (Owner, Administrator o Member)
       description: >
-        Cambia el estado a DELETED e incrementa la versión. El gasto deja de aparecer en las
-        consultas y de contar en los balances. Si ya se eliminó, devuelve 200 sin cambios, aun
+        Cambia el estado a DELETED e incrementa la versión. El gasto deja de aparecer en la lista
+        activa y en el detalle, y deja de contar en los balances. Si ya se eliminó, devuelve 200 sin cambios, aun
         con una versión anterior, siempre que la solicitud siga autorizada.
       parameters:
         - name: If-Match
@@ -1544,6 +1579,10 @@ paths:
   /groups/{groupId}/expenses/{expenseId}/restore:
     post:
       summary: Restaura un gasto eliminado
+      description: >
+        Owner, Administrator y Member de un grupo activo pueden restaurarlo. Si está eliminado,
+        exige su versión actual, incrementa la versión y actualiza updatedAt. Conserva el reparto
+        incluso con exmiembros. Si ya está activo, responde 200 sin cambios ni auditoría adicional.
       parameters:
         - $ref: '#/components/parameters/GroupId'
         - name: expenseId
@@ -1551,10 +1590,45 @@ paths:
           required: true
           schema:
             type: string
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: If-Match
+          in: header
+          required: true
+          description: resourceVersion de la lista de eliminados, como entero decimal sin comillas.
+          schema:
+            type: string
+            pattern: '^[1-9][0-9]*$'
+            example: '3'
       responses:
         '200':
-          description: Gasto restaurado
+          description: Gasto restaurado o previamente activo
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ExpenseRestored'
+        '400':
+          description: VALIDATION_ERROR (If-Match ausente o inválido)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '403':
+          description: PERMISSION_DENIED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '404':
+          description: GROUP_NOT_FOUND o EXPENSE_NOT_FOUND
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: GROUP_ARCHIVED o STALE_VERSION (gasto eliminado con otra versión)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         default:
           $ref: '#/components/responses/Error'
 

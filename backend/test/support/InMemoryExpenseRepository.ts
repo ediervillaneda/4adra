@@ -3,7 +3,7 @@ import { ExpenseId } from '../../src/domain/expense/ExpenseId';
 import { GroupId } from '../../src/domain/group/GroupId';
 import {
   ExpenseCreationResult,
-  ExpenseDeletion,
+  ExpenseStatusChange,
   ExpenseRepository,
   ExpenseRevision,
   ExpenseRevisionKey,
@@ -16,22 +16,46 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
   readonly stored: Expense[] = [];
   private readonly keys = new Map<string, { expense: Expense; fingerprint: string }>();
 
-  private readonly deleted = new Set<Expense>();
+  softDelete(change: ExpenseStatusChange): Promise<boolean> {
+    return this.changeStatus(change, 'ACTIVE', 'DELETED');
+  }
 
-  softDelete({ groupId, expenseId, version }: ExpenseDeletion): Promise<boolean> {
+  restore(change: ExpenseStatusChange): Promise<boolean> {
+    return this.changeStatus(change, 'DELETED', 'ACTIVE');
+  }
+
+  private changeStatus(
+    { groupId, expenseId, version, at }: ExpenseStatusChange,
+    previousStatus: ExpenseStatus,
+    status: ExpenseStatus,
+  ): Promise<boolean> {
     const expense = this.findStored(groupId, expenseId);
-    if (!expense || this.deleted.has(expense) || expense.version !== version) {
+    if (!expense || expense.status !== previousStatus || expense.version !== version) {
       return Promise.resolve(false);
     }
-    this.deleted.add(expense);
+    this.stored[this.stored.indexOf(expense)] = Expense.restore({
+      id: expense.id,
+      groupId: expense.groupId,
+      title: expense.title,
+      description: expense.description,
+      paidBy: expense.paidBy,
+      amount: expense.amount,
+      exchangeRate: expense.exchangeRate,
+      expenseDate: expense.expenseDate,
+      splitType: expense.splitType,
+      shares: [...expense.shares],
+      calculationProfile: expense.calculationProfile,
+      status,
+      version: version + 1,
+      createdBy: expense.createdBy,
+      createdAt: expense.createdAt,
+      updatedAt: at,
+    });
     return Promise.resolve(true);
   }
 
   findStatus(groupId: GroupId, expenseId: ExpenseId): Promise<ExpenseStatus | null> {
-    const expense = this.findStored(groupId, expenseId);
-    return Promise.resolve(
-      expense && this.deleted.has(expense) ? 'DELETED' : (expense?.status ?? null),
-    );
+    return Promise.resolve(this.findStored(groupId, expenseId)?.status ?? null);
   }
 
   private findStored(groupId: GroupId, expenseId: ExpenseId): Expense | undefined {
@@ -74,7 +98,7 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
       (current) =>
         current.id.toString() === expenseId &&
         current.version === expense.version - 1 &&
-        !this.deleted.has(current),
+        current.status === 'ACTIVE',
     );
     if (index === -1 || this.revisionKeys.has(key)) {
       return Promise.resolve(false);
@@ -85,13 +109,25 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
   }
 
   listActive(groupId: GroupId): Promise<Expense[]> {
+    return this.listByStatus(groupId, 'ACTIVE');
+  }
+
+  listDeleted(groupId: GroupId): Promise<Expense[]> {
+    return this.listByStatus(groupId, 'DELETED');
+  }
+
+  private listByStatus(groupId: GroupId, status: ExpenseStatus): Promise<Expense[]> {
     return Promise.resolve(
-      this.stored.filter(
-        (expense) =>
-          expense.groupId.toString() === groupId.toString() &&
-          expense.status === 'ACTIVE' &&
-          !this.deleted.has(expense),
-      ),
+      this.stored
+        .filter(
+          (expense) =>
+            expense.groupId.toString() === groupId.toString() && expense.status === status,
+        )
+        .sort(
+          (a, b) =>
+            b.expenseDate.getTime() - a.expenseDate.getTime() ||
+            b.id.toString().localeCompare(a.id.toString()),
+        ),
     );
   }
 

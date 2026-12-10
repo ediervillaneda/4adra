@@ -16,7 +16,7 @@ Define el contrato HTTP público para el cliente web (PWA). Un Cloudflare Worker
 - Fechas: ISO 8601 en respuestas; TEXT ISO-8601 UTC en D1.
 - Monedas: ISO-4217; importes como cadenas decimales (`"125.50"`), nunca punto flotante.
 - IDs opacos; el cliente no interpreta su estructura.
-- Toda mutación exige encabezado `Idempotency-Key` UUID. Repetir clave y carga devuelve el mismo resultado.
+- Las mutaciones exigen el encabezado `Idempotency-Key` UUID, salvo la eliminación y la restauración de gastos, que requieren únicamente `If-Match`. La edición de gastos requiere ambos encabezados. Repetir clave y carga devuelve el mismo resultado.
 
 ## Respuestas y errores
 
@@ -95,11 +95,11 @@ POST /groups
 | Método y ruta | Descripción |
 |---|---|
 | `POST /groups/{groupId}/expenses` | Registra gasto y splits |
-| `GET /groups/{groupId}/expenses` | Lista gastos y filtros |
+| `GET /groups/{groupId}/expenses` | Lista gastos activos (predeterminado) o eliminados con `status=DELETED` en un grupo activo, para Owner, Administrator y Member |
 | `GET /groups/{groupId}/expenses/{expenseId}` | Consulta gasto |
 | `PATCH /groups/{groupId}/expenses/{expenseId}` | Edita un gasto activo con el cuerpo completo del alta, `If-Match` e `Idempotency-Key` |
 | `DELETE /groups/{groupId}/expenses/{expenseId}` | Borrado lógico con `If-Match` obligatorio. Devuelve `200` también al repetir un borrado autorizado |
-| `POST /groups/{groupId}/expenses/{expenseId}/restore` | Restaura gasto |
+| `POST /groups/{groupId}/expenses/{expenseId}/restore` | Restaura con `If-Match` obligatorio de la lista de eliminados. Devuelve `200` sin efectos si el gasto ya está activo y el actor tiene permiso |
 
 ```json
 POST /groups/grp_123/expenses

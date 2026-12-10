@@ -17,6 +17,7 @@ import { D1InvitationRepository } from '../infrastructure/d1/D1InvitationReposit
 import { D1InviteLinkRepository } from '../infrastructure/d1/D1InviteLinkRepository';
 import { D1ExpenseRepository } from '../infrastructure/d1/D1ExpenseRepository';
 import { DeleteExpenseUseCase } from '../application/expense/DeleteExpenseUseCase';
+import { RestoreExpenseUseCase } from '../application/expense/RestoreExpenseUseCase';
 import { UpdateExpenseUseCase } from '../application/expense/UpdateExpenseUseCase';
 import { CreateExpenseUseCase } from '../application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../application/expense/ListExpensesUseCase';
@@ -133,6 +134,11 @@ export function composeApp(env: Env): Hono<AppEnv> {
     authHandler: (request) => auth.handler(request),
     generateRequestId: () => crypto.randomUUID(),
     deleteExpenseUseCase: new DeleteExpenseUseCase(
+      groupRepository,
+      expenseRepository,
+      () => new Date(),
+    ),
+    restoreExpenseUseCase: new RestoreExpenseUseCase(
       groupRepository,
       expenseRepository,
       () => new Date(),

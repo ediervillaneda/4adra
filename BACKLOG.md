@@ -9,7 +9,7 @@ Stack: Cloudflare Worker + Hono + D1 + Better Auth (Google), y PWA en Angular 22
 
 Decisiones caras:
 - **Moneda:** todo gasto va en la moneda base del grupo, sin conversión. El gasto guarda su código de moneda, para sumar multimoneda en la Fase 2 sin romper el histórico.
-- **Permisos (`docs/Security.md`):** Owner, Administrator y Member crean, editan y eliminan cualquier gasto activo del grupo; ReadOnly solo consulta.
+- **Permisos (`docs/Security.md`):** Owner, Administrator y Member crean, editan y eliminan gastos activos y pueden listar y restaurar eliminados en grupos activos; ReadOnly solo consulta los activos.
 - **Sin categorías ni filtros:** la lista de gastos va del más reciente al más antiguo; categorías y filtros llegan en la Fase 3.
 - **Dinero:** decimal exacto, nunca `float`. Los balances se recalculan desde gastos y repartos; nunca se editan a mano.
 - **Sin conexión:** la PWA abre sin red, pero no sincroniza cambios hechos offline.
@@ -25,7 +25,7 @@ Decisiones caras:
 7. [x] Como miembro, quiero repartir un gasto por partes, para cuando alguien cuenta doble (por ejemplo, una pareja). Requiere: #2
 8. [x] Como miembro, quiero editar un gasto, para corregir un error. Requiere: #4
 9. [x] Como miembro, quiero eliminar un gasto, para quitar uno registrado por error. Requiere: #4
-10. [ ] Como miembro, quiero ver los gastos eliminados y restaurarlos, para deshacer un borrado. Requiere: #9
+10. [x] Como miembro, quiero ver los gastos eliminados y restaurarlos, para deshacer un borrado. Requiere: #9
 11. [ ] Como miembro, quiero que nadie salga del grupo ni sea removido mientras su balance no esté en cero, para que no se pierdan deudas. Requiere: #3
 12. [ ] Como Owner, quiero que un grupo solo se pueda archivar cuando todos sus balances estén en cero, para que no queden deudas congeladas en un grupo de solo lectura. Requiere: #3
 

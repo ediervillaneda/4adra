@@ -23,9 +23,11 @@ import {
   createGetExpenseHandler,
   createPostExpenseHandler,
   createDeleteExpenseHandler,
+  createRestoreExpenseHandler,
   createPatchExpenseHandler,
 } from './expenses/expensesController';
 import { DeleteExpenseUseCase } from '../../application/expense/DeleteExpenseUseCase';
+import { RestoreExpenseUseCase } from '../../application/expense/RestoreExpenseUseCase';
 import { UpdateExpenseUseCase } from '../../application/expense/UpdateExpenseUseCase';
 import { CreateExpenseUseCase } from '../../application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../../application/expense/ListExpensesUseCase';
@@ -85,6 +87,7 @@ export interface AppDependencies {
   getInviteLinkUseCase: GetInviteLinkUseCase;
   joinGroupWithInviteLinkUseCase: JoinGroupWithInviteLinkUseCase;
   deleteExpenseUseCase: DeleteExpenseUseCase;
+  restoreExpenseUseCase: RestoreExpenseUseCase;
   updateExpenseUseCase: UpdateExpenseUseCase;
   createExpenseUseCase: CreateExpenseUseCase;
   listExpensesUseCase: ListExpensesUseCase;
@@ -166,6 +169,10 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   app.delete(
     '/v1/groups/:groupId/expenses/:expenseId',
     createDeleteExpenseHandler(dependencies.deleteExpenseUseCase),
+  );
+  app.post(
+    '/v1/groups/:groupId/expenses/:expenseId/restore',
+    createRestoreExpenseHandler(dependencies.restoreExpenseUseCase),
   );
   app.patch(
     '/v1/groups/:groupId/expenses/:expenseId',

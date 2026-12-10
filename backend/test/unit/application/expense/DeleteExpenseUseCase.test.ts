@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CreateExpenseUseCase } from '../../../../src/application/expense/CreateExpenseUseCase';
 import { DeleteExpenseUseCase } from '../../../../src/application/expense/DeleteExpenseUseCase';
+import { RestoreExpenseUseCase } from '../../../../src/application/expense/RestoreExpenseUseCase';
 import { GroupId } from '../../../../src/domain/group/GroupId';
 import { InMemoryExpenseRepository } from '../../../support/InMemoryExpenseRepository';
 import { ana } from '../../../support/inviteLinkScenario';
@@ -8,6 +9,7 @@ import { invitationScenario, juan, NOW } from '../../../support/invitationScenar
 
 async function setUp(): Promise<{
   remove: DeleteExpenseUseCase;
+  restore: RestoreExpenseUseCase;
   expenses: InMemoryExpenseRepository;
   groups: ReturnType<typeof invitationScenario>['groups'];
 }> {
@@ -32,7 +34,12 @@ async function setUp(): Promise<{
       split: { type: 'EQUAL', participants: [{ userId: 'usr_ana' }] },
     },
   });
-  return { remove: new DeleteExpenseUseCase(groups, expenses, () => NOW), expenses, groups };
+  return {
+    remove: new DeleteExpenseUseCase(groups, expenses, () => NOW),
+    restore: new RestoreExpenseUseCase(groups, expenses, () => NOW),
+    expenses,
+    groups,
+  };
 }
 
 const COMMAND = { actor: juan, groupId: 'grp_casa', expenseId: 'exp_1', ifMatch: '1' };
@@ -61,5 +68,35 @@ describe('DeleteExpenseUseCase', () => {
       return false;
     });
     await expect(remove.execute(COMMAND)).rejects.toMatchObject({ code: 'GROUP_NOT_FOUND' });
+  });
+});
+
+describe('RestoreExpenseUseCase', () => {
+  it('shouldRestoreTheDeletedVersionAndRejectThatVersionAfterAnotherDeletion', async () => {
+    const { remove, restore } = await setUp();
+    const restoreCommand = { ...COMMAND, ifMatch: '2' };
+    expect(await remove.execute(COMMAND)).toBe(true);
+    expect(await restore.execute(restoreCommand)).toBe(true);
+    expect(await restore.execute(restoreCommand)).toBe(false);
+    expect(await remove.execute({ ...COMMAND, ifMatch: '3' })).toBe(true);
+    await expect(restore.execute(restoreCommand)).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  });
+
+  it.each([
+    [{ expenseId: ' ' }, 'EXPENSE_NOT_FOUND'],
+    [{ expenseId: 'exp_other' }, 'EXPENSE_NOT_FOUND'],
+    [{ ifMatch: undefined }, 'VALIDATION_ERROR'],
+  ])('should reject restore changes %j with %s', async (changes, code) => {
+    const { restore } = await setUp();
+    await expect(restore.execute({ ...COMMAND, ...changes })).rejects.toMatchObject({ code });
+  });
+
+  it('shouldRecheckAuthorizationBeforeRecognizingAReplay', async () => {
+    const { restore, expenses, groups } = await setUp();
+    vi.spyOn(expenses, 'restore').mockImplementation(async () => {
+      await groups.removeMember(GroupId.fromString(COMMAND.groupId), ana.userId, juan.userId, NOW);
+      return false;
+    });
+    await expect(restore.execute(COMMAND)).rejects.toMatchObject({ code: 'GROUP_NOT_FOUND' });
   });
 });
