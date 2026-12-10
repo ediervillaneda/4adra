@@ -137,7 +137,7 @@ export interface ApiErrorEnvelope {
   meta?: { requestId?: string };
 }
 
-export type SplitType = 'EQUAL' | 'EXACT_AMOUNT' | 'PERCENTAGE';
+export type SplitType = 'EQUAL' | 'EXACT_AMOUNT' | 'PERCENTAGE' | 'SHARES';
 
 /** Un gasto (schema Expense de docs/api/openapi.yaml). Los montos son decimales exactos en texto. */
 export interface Expense {
@@ -154,7 +154,7 @@ export interface Expense {
   expenseDate: string;
   split: {
     type: SplitType;
-    participants: { userId: string; amount: string; percentage?: string }[];
+    participants: { userId: string; amount: string; percentage?: string; shares?: number }[];
   };
   status: 'ACTIVE' | 'DELETED';
   resourceVersion: number;
@@ -173,8 +173,8 @@ export interface NewExpenseRequest {
   expenseDate: string;
   split: {
     type: SplitType;
-    /** `amount` solo en EXACT_AMOUNT; `percentage` solo en PERCENTAGE. */
-    participants: { userId: string; amount?: string; percentage?: string }[];
+    /** `amount` solo en EXACT_AMOUNT; `percentage` solo en PERCENTAGE; `shares` solo en SHARES. */
+    participants: { userId: string; amount?: string; percentage?: string; shares?: number }[];
   };
 }
 

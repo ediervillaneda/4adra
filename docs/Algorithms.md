@@ -64,9 +64,16 @@ Ejemplo: gasto de 90.00 con importes 40.00 y 50.00 es válido. 40.00 y 45.00 se 
 
 ### Shares Split
 
-`valorPorShare = monto / Σ shares`; cada importe es `sharesUsuario * valorPorShare`, seguido de asignación determinista de residuales. Las shares deben ser positivas.
+Cada participante aporta un número entero, positivo y seguro de partes (`shares`). Su importe es `monto * shares / Σ shares`, calculado con enteros de precisión arbitraria y redondeado de forma independiente con HALF_EVEN a la unidad mínima de la moneda.
 
-Ejemplo: gasto de 100.00 con shares 1 y 2 (`Σ shares = 3`) produce `valorPorShare = 33.333...`; redondeados de forma independiente, los importes son 33.33 y 66.67, sumando exactamente 100.00. Cuando el redondeo independiente no cierra el total exacto, se aplica la misma regla de residuales que en Equal Split (orden por `UserId` ascendente). Shares cero, negativas o no numéricas se rechazan.
+Si la suma queda por debajo del total, se suma una unidad mínima por participante en orden ascendente de `UserId` hasta cerrar el total. Si queda por encima, se resta una unidad mínima en ese mismo orden y se saltan los importes en cero para que ninguna parte quede negativa.
+
+Ejemplos, con importes en orden ascendente de `UserId`:
+
+- USD 100.00 con 1 y 2 partes → 33.33 y 66.67.
+- COP 100 con tres partes iguales → 34, 33 y 33.
+- USD 1.00 con seis partes iguales → 0.16, 0.16, 0.17, 0.17, 0.17 y 0.17.
+- COP 5 con dos partes iguales → 3 y 2.
 
 ### Custom Split
 

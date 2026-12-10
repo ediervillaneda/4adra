@@ -34,7 +34,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `ChangeMemberRole` (solo Owner; el grupo conserva al menos un Owner, `409 LAST_OWNER`).
 - [x] `RemoveMember` (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo). El bloqueo por balance ≠ 0 entra con los gastos (pieza 3).
 - [x] `LeaveGroup` (cualquier rol; el único Owner recibe `409 LAST_OWNER`). El bloqueo por balance ≠ 0 entra con los gastos (pieza 3).
-- [ ] `CreateExpense`, `UpdateExpense`, `DeleteExpense`, `RestoreExpense` — cualquier Member puede editar/eliminar cualquier gasto activo del grupo (`docs/Security.md`). `CreateExpense` (solo `EQUAL`, con `Idempotency-Key`, con pagador y participantes elegibles) y `ListExpenses` hechos en las historias #1 y #2 de la pieza 3; `GetExpense`, en la #4; el reparto `EXACT_AMOUNT`, en la #5; `PERCENTAGE`, en la #6.
+- [ ] `CreateExpense`, `UpdateExpense`, `DeleteExpense`, `RestoreExpense` — cualquier Member puede editar/eliminar cualquier gasto activo del grupo (`docs/Security.md`). `CreateExpense` (solo `EQUAL`, con `Idempotency-Key`, con pagador y participantes elegibles) y `ListExpenses` hechos en las historias #1 y #2 de la pieza 3; `GetExpense`, en la #4; el reparto `EXACT_AMOUNT`, en la #5; `PERCENTAGE`, en la #6; `SHARES`, en la #7.
 - [x] `CalculateBalances`: calculado en cada consulta (ADR-020), sin ciclo `BalanceDirty`; hecho en la historia #3 de la pieza 3.
 - [ ] `GenerateSettlementSuggestions`, `CreateSettlement`, `ConfirmSettlement`, `CancelSettlement`, `RejectSettlement`.
 - [ ] `UpdateProfile` (`GET/PATCH /me`).

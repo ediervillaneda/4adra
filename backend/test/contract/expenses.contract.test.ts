@@ -157,6 +157,32 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
     const percentageBody: { data: unknown } = await createdPercentage.json();
     expectValid(schemaValidator('Expense'), percentageBody.data);
     await expectError(await call(expenses, 'POST', percentage('90')), 400, 'INVALID_SPLIT');
+
+    const byShares = (shares: unknown): unknown => ({
+      ...hotel,
+      split: { type: 'SHARES', participants: [{ userId: 'usr_ana', shares }] },
+    });
+    const sharesKey = crypto.randomUUID();
+    const createdShares = await call(expenses, 'POST', byShares(1), sharesKey);
+    expect(createdShares.status).toBe(201);
+    const sharesBody: { data: unknown } = await createdShares.json();
+    expectValid(schemaValidator('Expense'), sharesBody.data);
+    expect(sharesBody.data).toMatchObject({
+      split: { type: 'SHARES', participants: [{ userId: 'usr_ana', shares: 1, amount: '100.00' }] },
+    });
+    const replayedShares = await call(expenses, 'POST', byShares(1), sharesKey);
+    expect(replayedShares.status).toBe(201);
+    const replayedSharesBody: { data: unknown } = await replayedShares.json();
+    expect(replayedSharesBody.data).toEqual(sharesBody.data);
+    await expectError(
+      await call(expenses, 'POST', byShares(2), sharesKey),
+      409,
+      'IDEMPOTENCY_CONFLICT',
+    );
+    for (const invalid of [undefined, '1', 1.5, 0, -1, Number.MAX_SAFE_INTEGER + 1]) {
+      await expectError(await call(expenses, 'POST', byShares(invalid)), 400, 'INVALID_SPLIT');
+    }
+
     await expectError(
       await call(expenses, 'POST', { ...hotel, title: '' }),
       400,

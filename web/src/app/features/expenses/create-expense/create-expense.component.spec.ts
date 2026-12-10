@@ -476,6 +476,68 @@ describe('CreateExpenseComponent', () => {
     );
   });
 
+  it('shouldSendNumericSharesWithSeparateValuesFromOtherSplitTypes', async () => {
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Hotel');
+    type(fixture, 'amount', '90000');
+    chooseSplit(fixture, 'EXACT_AMOUNT');
+    typeShare(fixture, 'Monto de Juan', '90000');
+    chooseSplit(fixture, 'SHARES');
+    const input = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+      'input[aria-label="Partes de Juan"]',
+    )!;
+    expect(input.value).toBe('');
+    expect(input.inputMode).toBe('numeric');
+    expect(remainder(fixture)).toBe('');
+    typeShare(fixture, 'Partes de Juan', '2');
+    typeShare(fixture, 'Partes de Ana Pérez', '1');
+
+    await submit(fixture);
+
+    expect(fakes.createExpense).toHaveBeenCalledWith(
+      'grp_casa',
+      expect.objectContaining({
+        split: {
+          type: 'SHARES',
+          participants: [
+            { userId: 'usr_juan', shares: 2 },
+            { userId: 'usr_ana', shares: 1 },
+          ],
+        },
+      }),
+      expect.any(String),
+    );
+  });
+
+  it('shouldClearARejectedSharesSplitWhenTheValueChanges', async () => {
+    const fixture = await render(fakes, true);
+    const http = TestBed.inject(HttpTestingController);
+    type(fixture, 'title', 'Hotel');
+    type(fixture, 'amount', '90000');
+    chooseSplit(fixture, 'SHARES');
+    typeShare(fixture, 'Partes de Juan', '1.5');
+    typeShare(fixture, 'Partes de Ana Pérez', '1');
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit'));
+    const request = http.expectOne('/api/v1/groups/grp_casa/expenses');
+    expect(request.request.serializeBody()).toContain('{"userId":"usr_juan"}');
+    request.flush(
+      { error: { code: 'INVALID_SPLIT', message: 'x' }, meta: { requestId: 'req_1' } },
+      { status: 400, statusText: 'Bad Request' },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(participantsError(fixture)).toBe(
+      'Cada persona marcada necesita un número entero de partes mayor que cero.',
+    );
+    typeShare(fixture, 'Partes de Juan', '2');
+    expect(participantsError(fixture)).toBe('');
+    http.verify();
+  });
+
   it('shouldExplainARejectedPercentageSplit', async () => {
     const fixture = await render(fakes, true);
     const http = TestBed.inject(HttpTestingController);

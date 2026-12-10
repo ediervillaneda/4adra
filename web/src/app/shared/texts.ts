@@ -155,6 +155,10 @@ export const TEXTS = {
     splitEqual: 'En partes iguales',
     splitExact: 'Por montos exactos',
     splitPercentage: 'Por porcentajes',
+    splitShares: 'Por partes',
+    sharesOf: (name: string) => `Partes de ${name}`,
+    shareCount: (shares: number) => (shares === 1 ? '1 parte' : `${shares} partes`),
+    invalidSharesSplit: 'Cada persona marcada necesita un número entero de partes mayor que cero.',
     percentageOf: (name: string) => `Porcentaje de ${name}`,
     /** "33.5" → "33,5 %". */
     percent: (value: string) => `${value.replace('.', ',')} %`,

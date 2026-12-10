@@ -8,6 +8,8 @@ export interface SplitShare {
   amount: Money;
   /** Solo en un reparto PERCENTAGE. */
   percentage?: Percentage;
+  /** Solo en un reparto SHARES. */
+  shares?: number;
 }
 
 /**
