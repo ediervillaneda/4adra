@@ -22,6 +22,8 @@ import { UpdateExpenseUseCase } from '../application/expense/UpdateExpenseUseCas
 import { CreateExpenseUseCase } from '../application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../application/expense/ListExpensesUseCase';
 import { GetGroupBalancesUseCase } from '../application/balance/GetGroupBalancesUseCase';
+import { GetSettlementSuggestionsUseCase } from '../application/balance/GetSettlementSuggestionsUseCase';
+import { MinimumTransactionsStrategy } from '../domain/settlement/MinimumTransactionsStrategy';
 import { generateInviteCode, hashInviteCode } from '../infrastructure/crypto/inviteCode';
 import { Email } from '../domain/user/Email';
 import { GetCurrentUserProfileUseCase } from '../application/user/GetCurrentUserProfileUseCase';
@@ -71,6 +73,12 @@ export function composeApp(env: Env): Hono<AppEnv> {
       : {}),
   });
 
+  const getGroupBalancesUseCase = new GetGroupBalancesUseCase(
+    groupRepository,
+    expenseRepository,
+    new ClassicBalanceStrategy(),
+    () => new Date(),
+  );
   return createApp({
     authenticationProvider: new BetterAuthAuthenticationProvider(betterAuthSessionLookup(auth)),
     auditLogWriter: new D1AuditLogWriter(env.DB, () => uuidv7()),
@@ -157,11 +165,10 @@ export function composeApp(env: Env): Hono<AppEnv> {
     ),
     listExpensesUseCase: new ListExpensesUseCase(groupRepository, expenseRepository),
     getExpenseUseCase: new GetExpenseUseCase(groupRepository, expenseRepository),
-    getGroupBalancesUseCase: new GetGroupBalancesUseCase(
-      groupRepository,
-      expenseRepository,
-      new ClassicBalanceStrategy(),
-      () => new Date(),
+    getGroupBalancesUseCase,
+    getSettlementSuggestionsUseCase: new GetSettlementSuggestionsUseCase(
+      getGroupBalancesUseCase,
+      new MinimumTransactionsStrategy(),
     ),
   });
 }

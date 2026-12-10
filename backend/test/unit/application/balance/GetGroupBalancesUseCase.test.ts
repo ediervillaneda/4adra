@@ -1,3 +1,5 @@
+import { GetSettlementSuggestionsUseCase } from '../../../../src/application/balance/GetSettlementSuggestionsUseCase';
+import { MinimumTransactionsStrategy } from '../../../../src/domain/settlement/MinimumTransactionsStrategy';
 import { ClassicBalanceStrategy } from '../../../../src/domain/balance/ClassicBalanceStrategy';
 import { describe, it, expect } from 'vitest';
 import { GetGroupBalancesUseCase } from '../../../../src/application/balance/GetGroupBalancesUseCase';
@@ -63,6 +65,19 @@ describe('GetGroupBalancesUseCase', () => {
         { userId: 'usr_ana', paid: '0', consumed: '50', balance: '-50' },
         { userId: 'usr_juan', paid: '100', consumed: '50', balance: '50' },
       ],
+    });
+
+    const suggestions = await new GetSettlementSuggestionsUseCase(
+      getBalances,
+      new MinimumTransactionsStrategy(),
+    ).execute({ actor: juan, groupId: 'grp_casa' });
+    expect(suggestions).toEqual({
+      groupId: 'grp_casa',
+      currency: 'COP',
+      calculationProfile: { id: 'default', version: 1 },
+      strategy: 'MINIMUM_TRANSACTIONS',
+      basedOnCalculatedAt: NOW.toISOString(),
+      suggestions: [{ fromUser: 'usr_ana', toUser: 'usr_juan', amount: '50' }],
     });
   });
 

@@ -194,3 +194,12 @@ export interface GroupBalances {
   isDirty: boolean;
   members: BalanceMember[];
 }
+
+export interface GroupSettlementSuggestions {
+  groupId: string;
+  currency: string;
+  calculationProfile: { id: string; version: number };
+  strategy: 'MINIMUM_TRANSACTIONS';
+  basedOnCalculatedAt: string;
+  suggestions: { fromUser: string; toUser: string; amount: string }[];
+}

@@ -18,7 +18,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [ ] Entidades: `User`, `Group`, `Membership`, `Invitation`, `Expense`, `Split`, `Settlement`, `Balance`, `Category`, `AuditLog` (`docs/DomainModel.md`).
 - [ ] `SplitStrategy`: `Equal`, `ExactAmount`, `Percentage`, `Shares` — con residuales deterministas por `UserId` ascendente (`docs/Algorithms.md`).
 - [ ] `BalanceCalculator` (estrategia `Classic`): `Σ Pagado = Σ Consumido`, `Σ Balance = 0`, idempotente (`docs/domain/Balance.md`).
-- [ ] `SettlementGenerator`/`DebtOptimizer` con estrategia `MinimumTransactions` (greedy determinista) (`docs/Algorithms.md`).
+- [x] `SettlementStrategy` con `MinimumTransactions` (greedy determinista) (`docs/Algorithms.md`).
 - [ ] `CurrencyConverter` con estrategia `HistoricRate` (tasa congelada por gasto).
 - [ ] `RoundingStrategy` `HalfEven` por defecto.
 - [ ] Errores de dominio específicos: `GroupNotFoundException`, `ExpenseNotFoundException`, `PermissionDeniedException`, `CurrencyMismatchException`, `InvalidSplitException` (`docs/Architecture.md`).
@@ -37,7 +37,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `CreateExpense`, `ListExpenses`, `GetExpense` y `UpdateExpense`, con los cuatro tipos de reparto del MVP. La edición requiere `If-Match` e `Idempotency-Key` (pieza 3, historia #8).
 - [x] `DeleteExpense` y `RestoreExpense` con `If-Match`, control de permisos y reintento sin efectos al alcanzar el estado solicitado.
 - [x] `CalculateBalances`: calculado en cada consulta (ADR-020), sin ciclo `BalanceDirty`; hecho en la historia #3 de la pieza 3.
-- [ ] `GenerateSettlementSuggestions`, `CreateSettlement`, `ConfirmSettlement`, `CancelSettlement`, `RejectSettlement`.
+- [x] `GetSettlementSuggestions` con `MinimumTransactions` sobre los balances actuales, sin persistencia (pieza 4, historia #1).
+- [ ] `CreateSettlement`, `ConfirmSettlement`, `CancelSettlement`, `RejectSettlement`.
 - [ ] `UpdateProfile` (`GET/PATCH /me`).
 - [ ] Idempotencia vía `Idempotency-Key` en las mutaciones que la requieren (`docs/Security.md`, `docs/ApiSpecification.md`).
 
@@ -79,7 +80,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Eliminar gastos desde el detalle, con confirmación, control de versión y reintento idempotente.
 - [x] Listar y restaurar gastos eliminados desde la pestaña Gastos, con control de versión y reintento idempotente.
 - [x] Ver balances del grupo.
-- [ ] Ver sugerencias de liquidación y confirmar una liquidación.
+- [x] Ver sugerencias de liquidación en la pestaña Balances (pieza 4, historia #1).
+- [ ] Confirmar una liquidación.
 - [ ] Estados sellados `Loading/Content/Empty/Error` en cada pantalla (`docs/CodingStandards.md`).
 - [ ] Ningún cálculo financiero implementado en el cliente (solo presentación de lo que devuelve el backend).
 

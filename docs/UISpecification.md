@@ -161,10 +161,12 @@ Convención de columnas: **Estados** asume siempre `Loading/Content/Empty/Error`
 | Pantalla | Estados particulares | Datos | Rol mínimo | Acciones principales |
 |---|---|---|---|---|
 | Balances del grupo | `Empty` = grupo sin actividad (todo en cero) | `GET /groups/{groupId}/balances` | Miembro activo | Ver posición de cada miembro |
-| Sugerencias de liquidación | `Empty` = nada que liquidar | `GET /groups/{groupId}/settlement-suggestions` | Miembro activo | Ver transferencias sugeridas, ir a Crear liquidación |
+| Quién paga a quién (debajo de la lista en la pestaña Balances) | Carga, error y «No hay nada que saldar» cuando la lista está vacía | `GET /groups/{groupId}/settlement-suggestions` | Miembro activo, incluso ReadOnly y en grupos archivados | Leer cada transferencia, p. ej. «Juan le paga a Ana $ 50.000» |
 | Crear liquidación | — | `POST /groups/{groupId}/settlements` | Miembro activo | Origen, destino, monto, método, nota |
 | Detalle de liquidación | `Error` si `SETTLEMENT_AMOUNT_EXCEEDS_DEBT`/`STALE_VERSION` al confirmar | `GET .../settlements/{id}` + `confirm\|cancel\|reject` | Pagador, destinatario, Owner o Administrator para confirmar | Confirmar, cancelar, rechazar |
 | Historial de liquidaciones | `Empty` = ninguna todavía | `GET /groups/{groupId}/settlements` | Miembro activo | Filtrar por estado/usuario |
+
+En ambas listas se usa «un exmiembro» para una sola persona y «un exmiembro 1», «un exmiembro 2», etc. si hay varias. Se comparten las etiquetas y se numeran por `UserId` ascendente entre quienes aparecen con saldo o en una sugerencia. Las frases de cada transferencia pueden ocupar varias líneas en celular.
 
 ### Fase 2 — Motor configurable
 

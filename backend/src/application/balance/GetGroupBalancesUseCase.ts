@@ -1,9 +1,17 @@
+import { CalculationProfileRef } from '../../domain/calculation/CalculationProfile';
 import { AuthenticatedActor } from '../../domain/auth/AuthenticatedActor';
-import { BalanceStrategy } from '../../domain/balance/BalanceStrategy';
+import { BalanceStrategy, MemberBalance } from '../../domain/balance/BalanceStrategy';
 import { ExpenseRepository } from '../../domain/expense/ExpenseRepository';
 import { GroupNotFoundException } from '../../domain/group/errors';
 import { GroupId } from '../../domain/group/GroupId';
 import { GroupRepository } from '../../domain/group/GroupRepository';
+
+interface GroupBalanceSnapshot {
+  currency: string;
+  calculationProfile: CalculationProfileRef;
+  calculatedAt: string;
+  balances: MemberBalance[];
+}
 
 export interface GroupBalancesView {
   groupId: string;
@@ -30,6 +38,25 @@ export class GetGroupBalancesUseCase {
     actor: AuthenticatedActor;
     groupId: string;
   }): Promise<GroupBalancesView> {
+    const { currency, calculatedAt, balances } = await this.calculate(command);
+    return {
+      groupId: command.groupId,
+      currency,
+      calculatedAt,
+      isDirty: false,
+      members: balances.map(({ userId, paid, consumed, balance }) => ({
+        userId: userId.toString(),
+        paid: paid.toString(),
+        consumed: consumed.toString(),
+        balance: balance.toString(),
+      })),
+    };
+  }
+
+  async calculate(command: {
+    actor: AuthenticatedActor;
+    groupId: string;
+  }): Promise<GroupBalanceSnapshot> {
     const groupId = GroupId.fromString(command.groupId);
     const memberGroup = await this.groupRepository.findForMember(groupId, command.actor.userId);
     if (memberGroup === null) {
@@ -43,16 +70,10 @@ export class GetGroupBalancesUseCase {
       await this.expenseRepository.listActive(groupId),
     );
     return {
-      groupId: command.groupId,
       currency,
+      calculationProfile: memberGroup.group.calculationProfile,
       calculatedAt: this.now().toISOString(),
-      isDirty: false,
-      members: balances.map(({ userId, paid, consumed, balance }) => ({
-        userId: userId.toString(),
-        paid: paid.toString(),
-        consumed: consumed.toString(),
-        balance: balance.toString(),
-      })),
+      balances,
     };
   }
 }

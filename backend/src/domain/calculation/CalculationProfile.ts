@@ -4,5 +4,5 @@ export interface CalculationProfileRef {
   version: number;
 }
 
-/** Perfil con el que nace todo grupo: reparto EQUAL y redondeo HALF_EVEN (docs/Algorithms.md). */
+/** Perfil con el que nace todo grupo: reparto EQUAL, liquidación MINIMUM_TRANSACTIONS y redondeo HALF_EVEN (docs/Algorithms.md). */
 export const DEFAULT_CALCULATION_PROFILE: CalculationProfileRef = { id: 'default', version: 1 };
