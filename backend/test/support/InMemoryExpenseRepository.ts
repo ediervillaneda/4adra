@@ -1,4 +1,5 @@
 import { Expense } from '../../src/domain/expense/Expense';
+import { ExpenseId } from '../../src/domain/expense/ExpenseId';
 import { GroupId } from '../../src/domain/group/GroupId';
 import {
   ExpenseCreationResult,
@@ -36,5 +37,10 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
           expense.groupId.toString() === groupId.toString() && expense.status === 'ACTIVE',
       ),
     );
+  }
+
+  async findActive(groupId: GroupId, expenseId: ExpenseId): Promise<Expense | null> {
+    const expenses = await this.listActive(groupId);
+    return expenses.find((expense) => expense.id.toString() === expenseId.toString()) ?? null;
   }
 }

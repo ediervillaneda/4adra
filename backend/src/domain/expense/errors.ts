@@ -26,3 +26,12 @@ export class IdempotencyConflictException extends DomainError {
     super('Esa clave de idempotencia ya se usó con otro contenido.');
   }
 }
+
+/** No hay un gasto activo con ese id en el grupo. */
+export class ExpenseNotFoundException extends DomainError {
+  readonly code = 'EXPENSE_NOT_FOUND';
+
+  constructor() {
+    super('Gasto no encontrado.');
+  }
+}

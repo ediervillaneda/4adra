@@ -34,8 +34,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `ChangeMemberRole` (solo Owner; el grupo conserva al menos un Owner, `409 LAST_OWNER`).
 - [x] `RemoveMember` (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo). El bloqueo por balance ≠ 0 entra con los gastos (pieza 3).
 - [x] `LeaveGroup` (cualquier rol; el único Owner recibe `409 LAST_OWNER`). El bloqueo por balance ≠ 0 entra con los gastos (pieza 3).
-- [ ] `CreateExpense`, `UpdateExpense`, `DeleteExpense`, `RestoreExpense` — cualquier Member puede editar/eliminar cualquier gasto activo del grupo (`docs/Security.md`). `CreateExpense` (solo `EQUAL`, con `Idempotency-Key`) y `ListExpenses` hechos en la historia #1 de la pieza 3.
-- [ ] `CalculateBalances` (recálculo idempotente, ciclo `BalanceDirty` → `BalanceRecalculated`, `docs/Algorithms.md`).
+- [ ] `CreateExpense`, `UpdateExpense`, `DeleteExpense`, `RestoreExpense` — cualquier Member puede editar/eliminar cualquier gasto activo del grupo (`docs/Security.md`). `CreateExpense` (solo `EQUAL`, con `Idempotency-Key`, con pagador y participantes elegibles) y `ListExpenses` hechos en las historias #1 y #2 de la pieza 3; `GetExpense`, en la #4.
+- [x] `CalculateBalances`: calculado en cada consulta (ADR-020), sin ciclo `BalanceDirty`; hecho en la historia #3 de la pieza 3.
 - [ ] `GenerateSettlementSuggestions`, `CreateSettlement`, `ConfirmSettlement`, `CancelSettlement`, `RejectSettlement`.
 - [ ] `UpdateProfile` (`GET/PATCH /me`).
 - [ ] Idempotencia vía `Idempotency-Key` en toda mutación (`docs/Security.md`, `docs/ApiSpecification.md`).
@@ -74,7 +74,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Salir del grupo (confirmación en el detalle, vuelve a Inicio).
 - [x] Editar el nombre y la descripción del grupo (`/grupos/:groupId/editar`, Owner y Administrador).
 - [ ] Crear/listar/editar/eliminar gastos con reparto Equal/ExactAmount/Percentage/Shares.
-- [ ] Ver balances del grupo.
+- [x] Ver balances del grupo.
 - [ ] Ver sugerencias de liquidación y confirmar una liquidación.
 - [ ] Estados sellados `Loading/Content/Empty/Error` en cada pantalla (`docs/CodingStandards.md`).
 - [ ] Ningún cálculo financiero implementado en el cliente (solo presentación de lo que devuelve el backend).

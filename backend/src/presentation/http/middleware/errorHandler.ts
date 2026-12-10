@@ -28,6 +28,7 @@ const STATUS_BY_CODE: Record<string, ContentfulStatusCode> = {
   MEMBER_NOT_ACTIVE: 422,
   CURRENCY_MISMATCH: 422,
   IDEMPOTENCY_CONFLICT: 409,
+  EXPENSE_NOT_FOUND: 404,
 };
 
 /** Traduce errores a HTTP con el sobre estándar; nunca filtra detalles internos. */

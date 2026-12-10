@@ -105,6 +105,14 @@ export class D1ExpenseRepository implements ExpenseRepository {
     );
   }
 
+  async findActive(groupId: GroupId, expenseId: ExpenseId): Promise<Expense | null> {
+    const [expense] = await this.selectExpenses(
+      "WHERE e.id = ? AND e.group_id = ? AND e.status = 'ACTIVE'",
+      [expenseId.toString(), groupId.toString()],
+    );
+    return expense ?? null;
+  }
+
   private async selectExpenses(condition: string, values: string[]): Promise<Expense[]> {
     const { results } = await this.database
       .prepare(

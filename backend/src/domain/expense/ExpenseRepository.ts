@@ -1,5 +1,6 @@
 import { GroupId } from '../group/GroupId';
 import { Expense } from './Expense';
+import { ExpenseId } from './ExpenseId';
 
 /** Resultado de guardar un gasto con su clave de idempotencia. */
 export type ExpenseCreationResult =
@@ -21,4 +22,6 @@ export interface ExpenseRepository {
   ): Promise<ExpenseCreationResult>;
   /** Gastos activos del grupo por `expenseDate` descendente y luego por id descendente. */
   listActive(groupId: GroupId): Promise<Expense[]>;
+  /** El gasto activo con ese id, solo si es de ese grupo; si no, `null`. */
+  findActive(groupId: GroupId, expenseId: ExpenseId): Promise<Expense | null>;
 }

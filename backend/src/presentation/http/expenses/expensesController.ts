@@ -1,6 +1,7 @@
 import { Handler } from 'hono';
 import { AppEnv } from '../AppEnv';
 import { CreateExpenseUseCase } from '../../../application/expense/CreateExpenseUseCase';
+import { GetExpenseUseCase } from '../../../application/expense/GetExpenseUseCase';
 import { ListExpensesUseCase } from '../../../application/expense/ListExpensesUseCase';
 import { readJsonBody } from '../readJsonBody';
 import { successEnvelope } from '../responseEnvelope';
@@ -29,5 +30,18 @@ export function createGetExpensesHandler(
       groupId: c.req.param('groupId'),
     });
     return c.json(successEnvelope(expenses, c.get('requestId')), 200);
+  };
+}
+
+export function createGetExpenseHandler(
+  useCase: GetExpenseUseCase,
+): Handler<AppEnv, '/v1/groups/:groupId/expenses/:expenseId'> {
+  return async (c) => {
+    const expense = await useCase.execute({
+      actor: c.get('actor'),
+      groupId: c.req.param('groupId'),
+      expenseId: c.req.param('expenseId'),
+    });
+    return c.json(successEnvelope(expense, c.get('requestId')), 200);
   };
 }
