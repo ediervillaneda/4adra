@@ -59,6 +59,33 @@ export class Money {
     );
   }
 
+  /** Redondea cada parte con HALF_EVEN y ajusta el residuo en el orden recibido. */
+  allocateByRoundedWeights(weights: readonly bigint[]): Money[] {
+    const total = weights.reduce((sum, weight) => sum + weight, 0n);
+    const parts = weights.map((weight) => {
+      const numerator = this.units * weight;
+      const quotient = numerator / total;
+      const doubledRemainder = 2n * (numerator % total);
+      const roundUp =
+        doubledRemainder > total || (doubledRemainder === total && quotient % 2n !== 0n);
+      return roundUp ? quotient + 1n : quotient;
+    });
+    let remainder = this.units - parts.reduce((sum, part) => sum + part, 0n);
+    // Cada redondeo aporta como máximo media unidad al residuo. Si sobra, hay suficientes
+    // partes redondeadas hacia arriba para corregirlo en una pasada, incluso al saltar ceros.
+    return parts.map((part) => {
+      if (remainder > 0n) {
+        remainder -= 1n;
+        return new Money(part + 1n, this.currency);
+      }
+      if (remainder < 0n && part > 0n) {
+        remainder += 1n;
+        return new Money(part - 1n, this.currency);
+      }
+      return new Money(part, this.currency);
+    });
+  }
+
   plus(other: Money): Money {
     this.ensureSameCurrency(other);
     return new Money(this.units + other.units, this.currency);

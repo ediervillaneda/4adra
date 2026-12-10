@@ -1,4 +1,5 @@
 import { Expense, ExpenseStatus, SplitType } from '../../domain/expense/Expense';
+import { Percentage } from '../../domain/expense/Percentage';
 import { ExpenseId } from '../../domain/expense/ExpenseId';
 import { ExpenseCreationResult, ExpenseRepository } from '../../domain/expense/ExpenseRepository';
 import { GroupId } from '../../domain/group/GroupId';
@@ -27,9 +28,11 @@ interface ExpenseShareRow {
   updated_at: string;
   share_user_id: string;
   share_amount: string;
+  share_percentage: string | null;
 }
 
-const SELECT_EXPENSE_SHARES = `SELECT e.*, s.user_id AS share_user_id, s.amount AS share_amount
+const SELECT_EXPENSE_SHARES = `SELECT e.*, s.user_id AS share_user_id, s.amount AS share_amount,
+  s.percentage AS share_percentage
   FROM expenses e JOIN expense_splits s ON s.expense_id = e.id`;
 
 export class D1ExpenseRepository implements ExpenseRepository {
@@ -78,10 +81,16 @@ export class D1ExpenseRepository implements ExpenseRepository {
       ...expense.shares.map((share) =>
         this.database
           .prepare(
-            `INSERT INTO expense_splits (expense_id, user_id, amount)
-             SELECT ?, ?, ? WHERE EXISTS (SELECT 1 FROM expenses WHERE id = ?)`,
+            `INSERT INTO expense_splits (expense_id, user_id, amount, percentage)
+             SELECT ?, ?, ?, ? WHERE EXISTS (SELECT 1 FROM expenses WHERE id = ?)`,
           )
-          .bind(id, share.userId.toString(), share.amount.toString(), id),
+          .bind(
+            id,
+            share.userId.toString(),
+            share.amount.toString(),
+            share.percentage?.toString() ?? null,
+            id,
+          ),
       ),
       this.database
         .prepare(
@@ -146,6 +155,9 @@ function toExpense(rows: ExpenseShareRow[]): Expense {
     shares: rows.map((share) => ({
       userId: UserId.fromString(share.share_user_id),
       amount: Money.parse(share.share_amount, row.currency),
+      ...(share.share_percentage === null
+        ? {}
+        : { percentage: Percentage.parse(share.share_percentage) }),
     })),
     calculationProfile: {
       id: row.calculation_profile_id,

@@ -62,7 +62,7 @@ El grupo y la membresía Owner de quien lo crea se insertan en el mismo `db.batc
 | `calculation_profiles` | PK `(id, version)`; triggers `BEFORE UPDATE` y `BEFORE DELETE` que abortan | Versiones publicadas inmutables (ADR-005). Semilla `default` v1: `EQUAL`, `CLASSIC`, `MINIMUM_TRANSACTIONS`, `HISTORIC_RATE`, `HALF_EVEN` (migración `0006`) |
 | `groups` (perfil) | `calculation_profile_id` (`'default'`) y `calculation_profile_version` (`1`) por defecto | SQLite no suma una FK compuesta con `ALTER TABLE`: la referencia al perfil la exige `expenses` |
 | `expenses` | FK `group_id`, `paid_by`, `created_by` → `users`; FK `(calculation_profile_id, calculation_profile_version)` → `calculation_profiles`; `UNIQUE (created_by, idempotency_key)`; índice `(group_id, status, expense_date)` | Exactamente un pagador; montos `TEXT` exactos con los decimales de la moneda; tasa (`1` por ahora), monto convertido y versión del perfil congelados al crear. `request_fingerprint` (contenido normalizado) distingue un reintento de un conflicto. Estados `ACTIVE`/`DELETED`. `category_id` llega con las categorías (Fase 3) |
-| `expense_splits` | PK `(expense_id, user_id)`; FK a `expenses` y `users` | La parte de cada participante (`TEXT`, puede ser `0`). Se escriben en el mismo `db.batch` que el gasto, y solo si el gasto se insertó |
+| `expense_splits` | PK `(expense_id, user_id)`; FK a `expenses` y `users` | La parte de cada participante (`TEXT`, puede ser `0`) y, en un reparto `PERCENTAGE`, su `percentage` (`TEXT`, migración `0007`). Se escriben en el mismo `db.batch` que el gasto, y solo si el gasto se insertó |
 
 ## Tablas previstas (se crean en la fase que las implemente)
 

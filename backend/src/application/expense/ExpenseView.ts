@@ -13,7 +13,10 @@ export interface ExpenseView {
   convertedAmount: string;
   calculationProfileVersion: number;
   expenseDate: string;
-  split: { type: SplitType; participants: { userId: string; amount: string }[] };
+  split: {
+    type: SplitType;
+    participants: { userId: string; amount: string; percentage?: string }[];
+  };
   status: string;
   resourceVersion: number;
   createdBy: string;
@@ -41,6 +44,7 @@ export function toExpenseView(expense: Expense): ExpenseView {
       participants: expense.shares.map((share) => ({
         userId: share.userId.toString(),
         amount: share.amount.toString(),
+        ...(share.percentage ? { percentage: share.percentage.toString() } : {}),
       })),
     },
     status: expense.status,

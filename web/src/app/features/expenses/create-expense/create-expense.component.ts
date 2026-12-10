@@ -11,15 +11,15 @@ import { MatInputModule } from '@angular/material/input';
 import { ExpenseValidationError, ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupsService } from '../../../core/groups/groups.service';
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
-import { ApiErrorEnvelope, GroupMember, GroupSummary } from '../../../shared/api';
+import { ApiErrorEnvelope, GroupMember, GroupSummary, SplitType } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
 import { formatMoney } from '../../../shared/money-format';
-import { splitRemainder } from '../../../shared/split-remainder';
+import { percentRemainder, splitRemainder } from '../../../shared/split-remainder';
 
 /**
  * "Nuevo gasto" (historias #1 y #2 de la pieza 3): paga quien se elija (por omisión, quien lo
  * registra) y se reparte entre los miembros marcados (por omisión, todos los activos), en partes
- * iguales o por montos exactos. El reparto lo calcula y lo valida el backend.
+ * iguales, por montos exactos o por porcentajes. El reparto lo calcula y lo valida el backend.
  */
 @Component({
   selector: 'app-create-expense',
@@ -71,6 +71,7 @@ import { splitRemainder } from '../../../shared/split-remainder';
           <select matNativeControl formControlName="splitType">
             <option value="EQUAL">{{ texts.expenses.splitEqual }}</option>
             <option value="EXACT_AMOUNT">{{ texts.expenses.splitExact }}</option>
+            <option value="PERCENTAGE">{{ texts.expenses.splitPercentage }}</option>
           </select>
         </mat-form-field>
         <fieldset class="participants">
@@ -83,13 +84,13 @@ import { splitRemainder } from '../../../shared/split-remainder';
                 (change)="toggleParticipant(member.userId, $event.checked)"
                 >{{ member.displayName }}</mat-checkbox
               >
-              @if (isExact() && isParticipant(member.userId)) {
+              @if (needsValue() && isParticipant(member.userId)) {
                 <input
                   class="exact"
                   inputmode="decimal"
-                  [attr.aria-label]="texts.expenses.amountOf(member.displayName)"
-                  [value]="exactAmountOf(member.userId)"
-                  (input)="setExactAmount(member.userId, $any($event.target).value)"
+                  [attr.aria-label]="inputLabel(member.displayName)"
+                  [value]="valueOf(member.userId)"
+                  (input)="setValue(member.userId, $any($event.target).value)"
                 />
               }
             </div>
@@ -195,9 +196,10 @@ export class CreateExpenseComponent {
       nonNullable: true,
       validators: [Validators.required],
     }),
-    splitType: new FormControl<'EQUAL' | 'EXACT_AMOUNT'>('EQUAL', { nonNullable: true }),
+    splitType: new FormControl<SplitType>('EQUAL', { nonNullable: true }),
     /** Lo escrito para cada persona, por `userId`. */
     exactAmounts: new FormControl<Record<string, string>>({}, { nonNullable: true }),
+    percentages: new FormControl<Record<string, string>>({}, { nonNullable: true }),
   });
 
   /**
@@ -212,12 +214,13 @@ export class CreateExpenseComponent {
     });
     // El "ya no es miembro" puede ser por el pagador: al cambiarlo, el rechazo deja de aplicar.
     // Lo mismo si cambia el total, cómo se reparte o algún monto.
-    const { paidBy, amount, splitType, exactAmounts } = this.form.controls;
+    const { paidBy, amount, splitType, exactAmounts, percentages } = this.form.controls;
     merge(
       paidBy.valueChanges,
       amount.valueChanges,
       splitType.valueChanges,
       exactAmounts.valueChanges,
+      percentages.valueChanges,
     )
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
@@ -255,29 +258,42 @@ export class CreateExpenseComponent {
     control.markAsTouched();
   }
 
-  protected isExact(): boolean {
-    return this.form.controls.splitType.value === 'EXACT_AMOUNT';
+  /** Montos exactos y porcentajes piden un dato por persona. */
+  protected needsValue(): boolean {
+    return this.form.controls.splitType.value !== 'EQUAL';
   }
 
-  protected exactAmountOf(userId: string): string {
-    return this.form.controls.exactAmounts.value[userId] ?? '';
+  protected inputLabel(name: string): string {
+    return this.form.controls.splitType.value === 'PERCENTAGE'
+      ? TEXTS.expenses.percentageOf(name)
+      : TEXTS.expenses.amountOf(name);
   }
 
-  protected setExactAmount(userId: string, amount: string): void {
-    const control = this.form.controls.exactAmounts;
-    control.setValue({ ...control.value, [userId]: amount });
+  protected valueOf(userId: string): string {
+    return this.valuesControl().value[userId] ?? '';
   }
 
-  /** "Faltan …", "Sobran …" o "Reparto completo", solo en montos exactos. */
+  protected setValue(userId: string, value: string): void {
+    const control = this.valuesControl();
+    control.setValue({ ...control.value, [userId]: value });
+  }
+
+  /** Cada tipo guarda lo suyo: cambiar de tipo no convierte un monto en porcentaje. */
+  private valuesControl(): FormControl<Record<string, string>> {
+    const { splitType, percentages, exactAmounts } = this.form.controls;
+    return splitType.value === 'PERCENTAGE' ? percentages : exactAmounts;
+  }
+
+  /** "Faltan …", "Sobran …" o "Reparto completo", en montos exactos y porcentajes. */
   protected remainder(group: GroupSummary): string | null {
-    if (!this.isExact()) {
+    if (!this.needsValue()) {
       return null;
     }
-    const remainder = splitRemainder(
-      this.form.controls.amount.value,
-      this.form.controls.participants.value.map((userId) => this.exactAmountOf(userId)),
-      group.defaultCurrency,
-    );
+    const percentage = this.form.controls.splitType.value === 'PERCENTAGE';
+    const parts = this.form.controls.participants.value.map((userId) => this.valueOf(userId));
+    const remainder = percentage
+      ? percentRemainder(parts)
+      : splitRemainder(this.form.controls.amount.value, parts, group.defaultCurrency);
     if (remainder === null) {
       return null;
     }
@@ -286,9 +302,13 @@ export class CreateExpenseComponent {
       case 'complete':
         return texts.splitComplete;
       case 'incomplete':
-        return texts.splitIncomplete;
+        return percentage ? texts.splitIncompletePercentage : texts.splitIncomplete;
       default:
-        return texts[remainder.kind](formatMoney(remainder.amount, group.defaultCurrency));
+        return texts[remainder.kind](
+          percentage
+            ? texts.percent(remainder.amount)
+            : formatMoney(remainder.amount, group.defaultCurrency),
+        );
     }
   }
 
@@ -333,11 +353,16 @@ export class CreateExpenseComponent {
             // En el orden de la lista de miembros, no en el que se marcaron.
             participants: members
               .filter(({ userId }) => participants.includes(userId))
-              .map(({ userId }) =>
-                splitType === 'EQUAL'
-                  ? { userId }
-                  : { userId, amount: toApiAmount(this.exactAmountOf(userId)) },
-              ),
+              .map(({ userId }) => {
+                switch (splitType) {
+                  case 'EQUAL':
+                    return { userId };
+                  case 'EXACT_AMOUNT':
+                    return { userId, amount: toApiAmount(this.valueOf(userId)) };
+                  case 'PERCENTAGE':
+                    return { userId, percentage: toApiAmount(this.valueOf(userId)) };
+                }
+              }),
           },
         },
         this.idempotencyKey,

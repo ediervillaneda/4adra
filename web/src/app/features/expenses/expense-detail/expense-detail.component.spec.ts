@@ -120,6 +120,22 @@ describe('ExpenseDetailComponent', () => {
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/grupos/grp_casa');
   });
 
+  it('shouldShowThePercentageOfEachShare', async () => {
+    const body = expense('usr_ana', []) as { split: unknown };
+    body.split = {
+      type: 'PERCENTAGE',
+      participants: [
+        { userId: 'usr_ana', amount: '66', percentage: '66.5' },
+        { userId: 'usr_juan', amount: '34', percentage: '33.5' },
+      ],
+    };
+    const element = await render(found(body));
+
+    expect(
+      Array.from(element.querySelectorAll('[data-testid="share-percentage"]')).map(text),
+    ).toEqual(['66,5 %', '33,5 %']);
+  });
+
   it('shouldShowFormerMembersAsUnExmiembro', async () => {
     const element = await render(
       found(
