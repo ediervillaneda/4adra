@@ -5,6 +5,8 @@ import { Money } from '../money/Money';
 import { UserId } from '../user/UserId';
 import { SplitShare } from './EqualSplitStrategy';
 import { ExactAmountSplitStrategy } from './ExactAmountSplitStrategy';
+import { Percentage } from './Percentage';
+import { PercentageSplitStrategy } from './PercentageSplitStrategy';
 
 /** Datos validados para registrar un gasto (docs/api/Expenses.md). */
 export interface NewExpense {
@@ -14,8 +16,10 @@ export interface NewExpense {
   amount: Money;
   expenseDate: Date;
   participants: UserId[];
-  /** Solo en un reparto EXACT_AMOUNT: la parte de cada participante, ya validada. Sin él, EQUAL. */
+  /** Solo en un reparto EXACT_AMOUNT: la parte de cada participante, ya validada. */
   exactShares?: SplitShare[];
+  /** Solo en un reparto PERCENTAGE: la parte de cada participante con su porcentaje. */
+  percentageShares?: SplitShare[];
 }
 
 const TITLE_MAX_LENGTH = 120;
@@ -73,6 +77,9 @@ export function validateNewExpense(input: unknown, groupCurrency: string): NewEx
     expenseDate,
     participants: split.participants,
     ...(split.type === 'EXACT_AMOUNT' ? { exactShares: parseExactShares(split, amount) } : {}),
+    ...(split.type === 'PERCENTAGE'
+      ? { percentageShares: parsePercentageShares(split, amount) }
+      : {}),
   };
 }
 
@@ -91,7 +98,7 @@ function isRateOneOrAbsent(value: unknown): boolean {
 }
 
 interface ParsedSplit {
-  type: 'EQUAL' | 'EXACT_AMOUNT';
+  type: 'EQUAL' | 'EXACT_AMOUNT' | 'PERCENTAGE';
   participants: UserId[];
   /** Los participantes tal como llegaron, en el mismo orden que `participants`. */
   entries: Record<string, unknown>[];
@@ -103,7 +110,7 @@ function parseSplit(value: unknown): ParsedSplit {
     typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
   const { type } = split;
   if (
-    (type !== 'EQUAL' && type !== 'EXACT_AMOUNT') ||
+    (type !== 'EQUAL' && type !== 'EXACT_AMOUNT' && type !== 'PERCENTAGE') ||
     !Array.isArray(split.participants) ||
     split.participants.length === 0
   ) {
@@ -140,4 +147,18 @@ function parseExactShares({ participants, entries }: ParsedSplit, amount: Money)
     }
   });
   return new ExactAmountSplitStrategy().split(amount, shares);
+}
+
+/** Un porcentaje positivo por participante, de hasta dos decimales, que sumen 100. */
+function parsePercentageShares(
+  { participants, entries }: ParsedSplit,
+  amount: Money,
+): SplitShare[] {
+  return new PercentageSplitStrategy().split(
+    amount,
+    participants.map((userId, index) => {
+      const text = entries[index]?.percentage;
+      return { userId, percentage: Percentage.parse(typeof text === 'string' ? text : '') };
+    }),
+  );
 }

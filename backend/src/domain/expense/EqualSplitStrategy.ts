@@ -1,10 +1,13 @@
 import { Money } from '../money/Money';
 import { UserId } from '../user/UserId';
+import { Percentage } from './Percentage';
 
 /** La parte de un gasto que consume un participante. */
 export interface SplitShare {
   userId: UserId;
   amount: Money;
+  /** Solo en un reparto PERCENTAGE. */
+  percentage?: Percentage;
 }
 
 /**

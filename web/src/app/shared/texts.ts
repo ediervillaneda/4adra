@@ -154,11 +154,18 @@ export const TEXTS = {
     splitType: 'Cómo se reparte',
     splitEqual: 'En partes iguales',
     splitExact: 'Por montos exactos',
+    splitPercentage: 'Por porcentajes',
+    percentageOf: (name: string) => `Porcentaje de ${name}`,
+    /** "33.5" → "33,5 %". */
+    percent: (value: string) => `${value.replace('.', ',')} %`,
+    invalidPercentageSplit:
+      'Cada persona marcada necesita un porcentaje mayor que cero, con hasta dos decimales, y la suma debe ser 100.',
     amountOf: (name: string) => `Monto de ${name}`,
     missing: (amount: string) => `Faltan ${amount} por repartir`,
     over: (amount: string) => `Sobran ${amount}`,
     splitComplete: 'Reparto completo',
     splitIncomplete: 'Falta el monto de alguien marcado',
+    splitIncompletePercentage: 'Falta el porcentaje de alguien marcado',
     invalidSplit:
       'Cada persona marcada necesita un monto mayor que cero y la suma debe ser el total. Escribe los montos sin puntos de miles.',
     payer: 'Pagó',

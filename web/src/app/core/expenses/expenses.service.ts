@@ -23,7 +23,8 @@ function messageFor(reason: string | undefined): string {
  * Un 400 de campos (VALIDATION_ERROR, INVALID_AMOUNT) o un 422 MEMBER_NOT_ACTIVE pasa a
  * ExpenseValidationError; el resto, tal cual.
  */
-function toExpenseValidationError(error: unknown, currency: string): unknown {
+function toExpenseValidationError(error: unknown, request: NewExpenseRequest): unknown {
+  const { currency } = request;
   const body =
     error instanceof HttpErrorResponse && (error.status === 400 || error.status === 422)
       ? (error.error as Partial<ApiErrorEnvelope> | null)
@@ -32,7 +33,11 @@ function toExpenseValidationError(error: unknown, currency: string): unknown {
     return new ExpenseValidationError({ participants: TEXTS.expenses.memberNotActive });
   }
   if (body?.error?.code === 'INVALID_SPLIT') {
-    return new ExpenseValidationError({ participants: TEXTS.expenses.invalidSplit });
+    const message =
+      request.split.type === 'PERCENTAGE'
+        ? TEXTS.expenses.invalidPercentageSplit
+        : TEXTS.expenses.invalidSplit;
+    return new ExpenseValidationError({ participants: message });
   }
   if (body?.error?.code === 'INVALID_AMOUNT') {
     return new ExpenseValidationError({ amount: TEXTS.expenses.invalidAmount(currency) });
@@ -92,7 +97,7 @@ export class ExpensesService {
       );
       return response.data;
     } catch (error) {
-      throw toExpenseValidationError(error, request.currency);
+      throw toExpenseValidationError(error, request);
     }
   }
 }

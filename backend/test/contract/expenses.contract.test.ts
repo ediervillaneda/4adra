@@ -148,6 +148,15 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
     const exactBody: { data: unknown } = await createdExact.json();
     expectValid(schemaValidator('Expense'), exactBody.data);
     await expectError(await call(expenses, 'POST', exact('99.00')), 400, 'INVALID_SPLIT');
+    const percentage = (value: string): unknown => ({
+      ...hotel,
+      split: { type: 'PERCENTAGE', participants: [{ userId: 'usr_ana', percentage: value }] },
+    });
+    const createdPercentage = await call(expenses, 'POST', percentage('100'));
+    expect(createdPercentage.status).toBe(201);
+    const percentageBody: { data: unknown } = await createdPercentage.json();
+    expectValid(schemaValidator('Expense'), percentageBody.data);
+    await expectError(await call(expenses, 'POST', percentage('90')), 400, 'INVALID_SPLIT');
     await expectError(
       await call(expenses, 'POST', { ...hotel, title: '' }),
       400,

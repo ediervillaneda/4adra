@@ -442,6 +442,64 @@ describe('CreateExpenseComponent', () => {
 
     expect(participantsError(fixture)).toBe('');
   });
+  it('shouldSendTheTypedPercentageOfEachCheckedParticipant', async () => {
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Hotel');
+    type(fixture, 'amount', '90000');
+    chooseSplit(fixture, 'PERCENTAGE');
+    expect(remainder(fixture)).toBe('Faltan 100 % por repartir');
+    typeShare(fixture, 'Porcentaje de Juan', '40');
+    expect(remainder(fixture)).toBe('Faltan 60 % por repartir');
+    typeShare(fixture, 'Porcentaje de Ana Pérez', '60,5');
+    expect(remainder(fixture)).toBe('Sobran 0,5 %');
+    typeShare(fixture, 'Porcentaje de Ana Pérez', '100');
+    typeShare(fixture, 'Porcentaje de Juan', '');
+    expect(remainder(fixture)).toBe('Falta el porcentaje de alguien marcado');
+    typeShare(fixture, 'Porcentaje de Juan', '40');
+    typeShare(fixture, 'Porcentaje de Ana Pérez', '60');
+    expect(remainder(fixture)).toBe('Reparto completo');
+
+    await submit(fixture);
+
+    expect(fakes.createExpense).toHaveBeenCalledWith(
+      'grp_casa',
+      expect.objectContaining({
+        split: {
+          type: 'PERCENTAGE',
+          participants: [
+            { userId: 'usr_juan', percentage: '40' },
+            { userId: 'usr_ana', percentage: '60' },
+          ],
+        },
+      }),
+      expect.any(String),
+    );
+  });
+
+  it('shouldExplainARejectedPercentageSplit', async () => {
+    const fixture = await render(fakes, true);
+    const http = TestBed.inject(HttpTestingController);
+    type(fixture, 'title', 'Hotel');
+    type(fixture, 'amount', '90000');
+    chooseSplit(fixture, 'PERCENTAGE');
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit'));
+    http
+      .expectOne('/api/v1/groups/grp_casa/expenses')
+      .flush(
+        { error: { code: 'INVALID_SPLIT', message: 'x' }, meta: { requestId: 'req_1' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(participantsError(fixture)).toBe(
+      'Cada persona marcada necesita un porcentaje mayor que cero, con hasta dos decimales, y la suma debe ser 100.',
+    );
+    http.verify();
+  });
 });
 
 function formError(fixture: ComponentFixture<CreateExpenseComponent>): string {
@@ -492,4 +550,17 @@ function remainder(fixture: ComponentFixture<CreateExpenseComponent>): string {
       ?.textContent.replace(/\s+/g, ' ')
       .trim() ?? ''
   );
+}
+
+function typeShare(
+  fixture: ComponentFixture<CreateExpenseComponent>,
+  label: string,
+  value: string,
+): void {
+  const element = (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>(
+    `input[aria-label="${label}"]`,
+  )!;
+  element.value = value;
+  element.dispatchEvent(new Event('input'));
+  fixture.detectChanges();
 }

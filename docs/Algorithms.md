@@ -52,7 +52,7 @@ Se asignan de forma determinista: ordenar participantes por `UserId` ascendente 
 
 ### Percentage Split
 
-`monto * porcentaje / 100`; validar que la suma sea 100 %. Aplicar la misma regla de residuales si la precisión de moneda lo requiere.
+`monto * porcentaje / 100`; validar que la suma sea 100 %. Cada parte se redondea con HALF_EVEN a la unidad mínima de la moneda; si la suma no cierra, se suma o resta una unidad por participante en orden ascendente de `UserId`, sin dejar partes negativas. Los porcentajes admiten hasta dos decimales. Ejemplo: 100 COP con 33.33, 33.33 y 33.34 da 34, 33 y 33.
 
 Ejemplo (`docs/examples/Expense.json`): Hotel de 500.00 USD con 50 % para cada uno de dos participantes produce 250.00 y 250.00. Un porcentaje individual negativo o una suma distinta de 100 se rechaza con `INVALID_SPLIT`.
 

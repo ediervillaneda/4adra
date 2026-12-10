@@ -15,6 +15,7 @@ Ver `docs/Workflows.md`.
 ## [Sin publicar]
 
 ### Agregado
+- Reparto por porcentajes (pieza 3, historia #6): "Por porcentajes" en "Nuevo gasto", con lo que falta o sobra para 100, y el porcentaje de cada parte en el detalle. `split.type: "PERCENTAGE"`; migración `0007` (columna `expense_splits.percentage`).
 - Reparto por montos exactos (pieza 3, historia #5): en "Nuevo gasto" se elige cómo repartir, se escribe lo que le toca a cada persona y se ve cuánto falta o sobra. La API admite `split.type: "EXACT_AMOUNT"`, sin migración.
 
 ## [0.6.0] - 2026-12-10

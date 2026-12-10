@@ -7,7 +7,7 @@ import { ExpenseId } from './ExpenseId';
 import { NewExpense } from './NewExpense';
 
 export type ExpenseStatus = 'ACTIVE' | 'DELETED';
-export type SplitType = 'EQUAL' | 'EXACT_AMOUNT';
+export type SplitType = 'EQUAL' | 'EXACT_AMOUNT' | 'PERCENTAGE';
 
 export interface ExpenseProps {
   id: ExpenseId;
@@ -52,8 +52,11 @@ export class Expense {
       amount: data.amount,
       exchangeRate: '1',
       expenseDate: data.expenseDate,
-      splitType: data.exactShares ? 'EXACT_AMOUNT' : 'EQUAL',
-      shares: data.exactShares ?? new EqualSplitStrategy().split(data.amount, data.participants),
+      splitType: data.exactShares ? 'EXACT_AMOUNT' : data.percentageShares ? 'PERCENTAGE' : 'EQUAL',
+      shares:
+        data.exactShares ??
+        data.percentageShares ??
+        new EqualSplitStrategy().split(data.amount, data.participants),
       calculationProfile,
       status: 'ACTIVE',
       version: 1,

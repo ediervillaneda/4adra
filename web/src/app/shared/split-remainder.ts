@@ -41,3 +41,11 @@ export function splitRemainder(
   const everyoneHasAmount = parts.every((part) => (units(part) ?? 0n) > 0n);
   return { kind: everyoneHasAmount ? 'complete' : 'incomplete', amount };
 }
+
+/** Lo mismo para porcentajes: cuánto falta o sobra para 100, con hasta dos decimales. */
+export function percentRemainder(parts: readonly string[]): SplitRemainder | null {
+  // Cualquier moneda con dos decimales sirve para contar centésimas.
+  const remainder = splitRemainder('100', parts, 'USD');
+  // "40.00" → "40", "0.50" → "0.5".
+  return remainder && { ...remainder, amount: remainder.amount.replace(/\.?0+$/, '') };
+}
