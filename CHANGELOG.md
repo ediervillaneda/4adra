@@ -15,6 +15,7 @@ Ver `docs/Workflows.md`.
 ## [Sin publicar]
 
 ### Agregado
+- Balance del grupo (pieza 3, historia #3): pestaña "Balances" con lo que pagó y consumió cada uno y quién debe o a quién le deben. `GET /api/v1/groups/{groupId}/balances`, calculado en cada consulta, sin migración (ADR-020).
 - Gastos (pieza 3, historia #2): elegir quién pagó y entre quiénes se reparte un gasto en partes iguales. El pagador puede ser cualquier miembro activo y quedar fuera del reparto. Sin cambios de contrato en la API. En "Nuevo gasto", selector "Pagó" y casillas "Se reparte entre"; un `422 MEMBER_NOT_ACTIVE` se muestra junto a las casillas y se quita al cambiar el pagador. Un grupo archivado, eliminado o sin permiso al guardar muestra el motivo junto a "Guardar".
 
 ## [0.5.0] - 2026-11-18

@@ -9,7 +9,10 @@ export class InvalidAmountException extends DomainError {
   }
 }
 
-/** Moneda distinta de la base del grupo, o tasa distinta de 1 (todavía no hay multimoneda). */
+/**
+ * Moneda distinta de la base del grupo, tasa distinta de 1 (todavía no hay multimoneda) u operación
+ * entre montos de monedas distintas.
+ */
 export class CurrencyMismatchException extends DomainError {
   readonly code = 'CURRENCY_MISMATCH';
 

@@ -1411,7 +1411,7 @@ paths:
 
   /groups/{groupId}/balances:
     get:
-      summary: Obtiene los balances materializados del grupo
+      summary: Obtiene el balance del grupo, calculado en cada consulta (ADR-020)
       parameters:
         - $ref: '#/components/parameters/GroupId'
       responses:
@@ -1429,7 +1429,7 @@ paths:
 
   /groups/{groupId}/balances/recalculate:
     post:
-      summary: Recálculo administrativo de balances (Owner/Administrator)
+      summary: Recálculo administrativo de balances (Owner/Administrator). Sin implementar (ADR-020)
       parameters:
         - $ref: '#/components/parameters/GroupId'
         - $ref: '#/components/parameters/IdempotencyKey'

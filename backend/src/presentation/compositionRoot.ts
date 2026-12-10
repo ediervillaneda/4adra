@@ -1,3 +1,4 @@
+import { ClassicBalanceStrategy } from '../domain/balance/ClassicBalanceStrategy';
 import { Hono } from 'hono';
 import { v7 as uuidv7 } from 'uuid';
 import { createApp } from './http/createApp';
@@ -16,6 +17,7 @@ import { D1InviteLinkRepository } from '../infrastructure/d1/D1InviteLinkReposit
 import { D1ExpenseRepository } from '../infrastructure/d1/D1ExpenseRepository';
 import { CreateExpenseUseCase } from '../application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../application/expense/ListExpensesUseCase';
+import { GetGroupBalancesUseCase } from '../application/balance/GetGroupBalancesUseCase';
 import { generateInviteCode, hashInviteCode } from '../infrastructure/crypto/inviteCode';
 import { Email } from '../domain/user/Email';
 import { GetCurrentUserProfileUseCase } from '../application/user/GetCurrentUserProfileUseCase';
@@ -134,5 +136,11 @@ export function composeApp(env: Env): Hono<AppEnv> {
       () => new Date(),
     ),
     listExpensesUseCase: new ListExpensesUseCase(groupRepository, expenseRepository),
+    getGroupBalancesUseCase: new GetGroupBalancesUseCase(
+      groupRepository,
+      expenseRepository,
+      new ClassicBalanceStrategy(),
+      () => new Date(),
+    ),
   });
 }

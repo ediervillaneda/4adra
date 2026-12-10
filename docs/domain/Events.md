@@ -25,7 +25,7 @@ Los eventos son inmutables, incluyen versión de payload y se publican después 
 | `CalculationProfileActivated` | Perfil nuevo activado para gastos futuros. |
 | `ExpenseCreated`, `ExpenseUpdated`, `ExpenseDeleted`, `ExpenseRestored` | Cambio de gasto. |
 | `AttachmentAdded`, `AttachmentRemoved` | Cambio de comprobante asociado. |
-| `BalanceMarkedDirty`, `BalanceRecalculated` | Estado o proyección de balances cambió. |
+| `BalanceMarkedDirty`, `BalanceRecalculated` | Estado o proyección de balances cambió. Sin emitir mientras el balance se calcule al consultar (ADR-020). |
 | `SettlementCreated`, `SettlementConfirmed`, `SettlementRejected`, `SettlementCancelled`, `SettlementCompensated` | Cambio de liquidación. |
 | `ExchangeRateCaptured` | Tasa aceptada para uso futuro. |
 

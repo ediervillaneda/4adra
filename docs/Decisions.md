@@ -367,6 +367,21 @@ Además, el "modo prueba" de Google no sirve como control de acceso:
 - **Botón de instalación:** no hay uno propio; Chrome lo ofrece.
 - **Offline:** no hay cola de operaciones sin conexión (Fase 3).
 
+## ADR-020 — El balance se calcula en cada consulta
+
+**Fecha:** 2026-12-10  
+**Estado:** Accepted (historia #3 de la pieza 3)
+
+**Contexto:** la documentación preveía una proyección guardada (`balances`) con estado `isDirty`, evento `BalanceRecalculated` y un recálculo administrativo. Los grupos tienen pocos gastos y todos están en D1.
+
+**Decisión:** `GET /groups/{groupId}/balances` calcula con `ClassicBalanceStrategy` desde los gastos activos y sus repartos. No hay tabla, migración ni `POST .../balances/recalculate`. La respuesta conserva el contrato: `calculatedAt` es el momento de la consulta e `isDirty` siempre es `false`.
+
+**Consecuencias:**
+- No hay proyección que sincronizar ni reconciliar.
+- El costo de cada consulta crece con los gastos del grupo. Si llega a pesar, se materializa sin cambiar el contrato.
+- La estrategia es pura y se puede reutilizar para el balance global de la Fase 3.
+- Las liquidaciones (pieza 4) entran como otra fuente del mismo cálculo.
+
 ## Cómo añadir una decisión
 
 Copiar el formato ADR, usar el siguiente identificador, enlazar documentos afectados y describir riesgos/alternativas consideradas. No usar este registro para tareas pequeñas de implementación ni para notas temporales.

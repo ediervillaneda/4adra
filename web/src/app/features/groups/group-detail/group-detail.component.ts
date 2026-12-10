@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ExpenseListComponent } from '../../expenses/expense-list/expense-list.component';
+import { BalanceListComponent } from '../../balances/balance-list/balance-list.component';
 import { MatDialog } from '@angular/material/dialog';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { GroupMember, GroupSummary } from '../../../shared/api';
@@ -43,6 +44,7 @@ type DetailState =
     MatListModule,
     MatTabsModule,
     ExpenseListComponent,
+    BalanceListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -76,6 +78,12 @@ type DetailState =
           <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false">
             <mat-tab [label]="texts.expenses.tabTitle">
               <app-expense-list [group]="content.group" [members]="content.members" />
+            </mat-tab>
+            <mat-tab [label]="texts.balances.tabTitle">
+              <!-- Contenido diferido: cada vez que se abre la pestaña se pide el balance al día. -->
+              <ng-template matTabContent>
+                <app-balance-list [group]="content.group" />
+              </ng-template>
             </mat-tab>
             <mat-tab [label]="texts.groups.membersTitle">
               @if (canInvite(content.group)) {

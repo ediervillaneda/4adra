@@ -1,3 +1,4 @@
+import { ClassicBalanceStrategy } from '../../src/domain/balance/ClassicBalanceStrategy';
 import { CreateGroupUseCase } from '../../src/application/group/CreateGroupUseCase';
 import { ListMyGroupsUseCase } from '../../src/application/group/ListMyGroupsUseCase';
 import { GetGroupUseCase } from '../../src/application/group/GetGroupUseCase';
@@ -18,6 +19,7 @@ import { InMemoryInviteLinkRepository } from './InMemoryInviteLinkRepository';
 import { InMemoryExpenseRepository } from './InMemoryExpenseRepository';
 import { CreateExpenseUseCase } from '../../src/application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../../src/application/expense/ListExpensesUseCase';
+import { GetGroupBalancesUseCase } from '../../src/application/balance/GetGroupBalancesUseCase';
 import { InMemoryGroupRepository } from './InMemoryGroupRepository';
 import { InMemoryInvitationRepository } from './InMemoryInvitationRepository';
 import { InMemoryUserRepository } from './InMemoryUserRepository';
@@ -42,6 +44,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   joinGroupWithInviteLinkUseCase: JoinGroupWithInviteLinkUseCase;
   createExpenseUseCase: CreateExpenseUseCase;
   listExpensesUseCase: ListExpensesUseCase;
+  getGroupBalancesUseCase: GetGroupBalancesUseCase;
 } {
   const users = new InMemoryUserRepository();
   const groups = new InMemoryGroupRepository(users);
@@ -98,5 +101,11 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
       now,
     ),
     listExpensesUseCase: new ListExpensesUseCase(groups, expenses),
+    getGroupBalancesUseCase: new GetGroupBalancesUseCase(
+      groups,
+      expenses,
+      new ClassicBalanceStrategy(),
+      now,
+    ),
   };
 }

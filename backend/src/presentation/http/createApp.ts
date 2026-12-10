@@ -51,6 +51,8 @@ import { GetCurrentUserProfileUseCase } from '../../application/user/GetCurrentU
 import { UpdateCurrentUserProfileUseCase } from '../../application/user/UpdateCurrentUserProfileUseCase';
 import { CreateGroupUseCase } from '../../application/group/CreateGroupUseCase';
 import { ListMyGroupsUseCase } from '../../application/group/ListMyGroupsUseCase';
+import { GetGroupBalancesUseCase } from '../../application/balance/GetGroupBalancesUseCase';
+import { createGetBalancesHandler } from './balances/balancesController';
 
 export interface AppDependencies {
   authenticationProvider: AuthenticationProvider;
@@ -75,6 +77,7 @@ export interface AppDependencies {
   joinGroupWithInviteLinkUseCase: JoinGroupWithInviteLinkUseCase;
   createExpenseUseCase: CreateExpenseUseCase;
   listExpensesUseCase: ListExpensesUseCase;
+  getGroupBalancesUseCase: GetGroupBalancesUseCase;
   /** Rutas de Better Auth (`/api/auth/*`): login con Google, callback, sesión, cierre. */
   authHandler: (request: Request) => Promise<Response>;
   generateRequestId: () => string;
@@ -147,6 +150,10 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   app.get(
     '/v1/groups/:groupId/expenses',
     createGetExpensesHandler(dependencies.listExpensesUseCase),
+  );
+  app.get(
+    '/v1/groups/:groupId/balances',
+    createGetBalancesHandler(dependencies.getGroupBalancesUseCase),
   );
 
   app.notFound((c) =>

@@ -71,7 +71,7 @@ El grupo y la membresía Owner de quien lo crea se insertan en el mismo `db.batc
 | `categories` | — | Catálogo global gestionado por la plataforma |
 | `exchange_rates` | Índice `(from_currency, to_currency, captured_at)` | Una tasa usada no cambia (triggers) |
 | `settlements` | `CHECK (from_user <> to_user)` | Estados `PENDING`/`CONFIRMED`/`REJECTED`/`CANCELLED` |
-| `balances` | PK `(group_id, user_id)` | Proyección regenerable; nunca se edita manualmente |
+| `balances` | PK `(group_id, user_id)` | Proyección regenerable; nunca se edita manualmente. No existe todavía: el balance se calcula al consultar (ADR-020) |
 | `notifications` | Índice `(user_id, created_at)` | Usuario, título, mensaje, lectura y fecha |
 | `app_settings` | — | JSON de monedas, regionalización, límites (ADR-011) y versiones mínimas |
 

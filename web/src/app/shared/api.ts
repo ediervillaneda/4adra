@@ -168,3 +168,20 @@ export interface NewExpenseRequest {
   expenseDate: string;
   split: { type: 'EQUAL'; participants: { userId: string }[] };
 }
+
+/** Posición de una persona en el grupo (schema BalanceMember): saldo positivo, le deben. */
+export interface BalanceMember {
+  userId: string;
+  paid: string;
+  consumed: string;
+  balance: string;
+}
+
+/** Respuesta de GET /api/v1/groups/{groupId}/balances (schema Balances). */
+export interface GroupBalances {
+  groupId: string;
+  currency: string;
+  calculatedAt: string;
+  isDirty: boolean;
+  members: BalanceMember[];
+}

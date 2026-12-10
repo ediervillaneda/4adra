@@ -128,6 +128,14 @@ export const TEXTS = {
       unknown: 'Valor inválido.',
     } as Record<string, string>,
   },
+  balances: {
+    tabTitle: 'Balances',
+    empty: 'Todavía no hay gastos que repartir',
+    totals: (paid: string, consumed: string) => `Pagó ${paid} · Consumió ${consumed}`,
+    owed: (amount: string) => `Le deben ${amount}`,
+    owes: (amount: string) => `Debe ${amount}`,
+    settled: 'Al día',
+  },
   expenses: {
     tabTitle: 'Gastos',
     empty: 'Todavía no hay gastos',

@@ -22,7 +22,7 @@ Balance = TotalPagado - TotalConsumido
 Σ Balance = 0
 ```
 
-Saldo positivo recibe; negativo paga. El recálculo parte de cero, recorre gastos activos y splits, acumula pagado y consumido, aplica liquidaciones confirmadas y persiste la proyección `balances` del grupo afectado.
+Saldo positivo recibe; negativo paga. El recálculo parte de cero, recorre gastos activos y splits, acumula pagado y consumido, y aplica liquidaciones confirmadas. Hoy el resultado se devuelve sin guardarse (ADR-020).
 
 ```text
 Balances = 0 -> gastos/splits -> pagado y consumido -> liquidaciones -> balances
@@ -31,6 +31,8 @@ Balances = 0 -> gastos/splits -> pagado y consumido -> liquidaciones -> balances
 Ejecutarlo varias veces no altera el resultado: es idempotente.
 
 ## Recálculo y concurrencia
+
+> **Estado actual (ADR-020):** el balance se calcula en cada consulta desde los gastos activos y sus repartos. No hay tabla `balances`, marca `BalanceDirty` ni recálculo; lo descrito abajo sobre la proyección queda diferido.
 
 Crear, editar, eliminar o restaurar un gasto y confirmar una liquidación marcan el grupo `BalanceDirty` (evento `BalanceMarkedDirty`, ver `docs/domain/Balance.md` y `docs/domain/Events.md`). El backend recalcula de forma atómica respecto a la proyección `balances` y, al terminar, persiste `calculatedAt`, limpia la marca `isDirty` y publica `BalanceRecalculated`.
 
