@@ -7,6 +7,7 @@ import { ExpenseId } from './ExpenseId';
 import { NewExpense } from './NewExpense';
 
 export type ExpenseStatus = 'ACTIVE' | 'DELETED';
+export type SplitType = 'EQUAL' | 'EXACT_AMOUNT';
 
 export interface ExpenseProps {
   id: ExpenseId;
@@ -17,6 +18,7 @@ export interface ExpenseProps {
   amount: Money;
   exchangeRate: string;
   expenseDate: Date;
+  splitType: SplitType;
   shares: SplitShare[];
   calculationProfile: CalculationProfileRef;
   status: ExpenseStatus;
@@ -50,7 +52,8 @@ export class Expense {
       amount: data.amount,
       exchangeRate: '1',
       expenseDate: data.expenseDate,
-      shares: new EqualSplitStrategy().split(data.amount, data.participants),
+      splitType: data.exactShares ? 'EXACT_AMOUNT' : 'EQUAL',
+      shares: data.exactShares ?? new EqualSplitStrategy().split(data.amount, data.participants),
       calculationProfile,
       status: 'ACTIVE',
       version: 1,
@@ -95,6 +98,10 @@ export class Expense {
 
   get expenseDate(): Date {
     return this.props.expenseDate;
+  }
+
+  get splitType(): SplitType {
+    return this.props.splitType;
   }
 
   get shares(): readonly SplitShare[] {

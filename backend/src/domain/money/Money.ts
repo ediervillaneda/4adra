@@ -76,6 +76,10 @@ export class Money {
     }
   }
 
+  equals(other: Money): boolean {
+    return this.currency === other.currency && this.units === other.units;
+  }
+
   /** Decimal canónico con los decimales de la moneda: "150000" (COP), "100.00" (USD). */
   toString(): string {
     const decimals = decimalsOf(this.currency);

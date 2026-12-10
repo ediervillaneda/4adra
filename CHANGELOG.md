@@ -14,6 +14,9 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+### Agregado
+- Reparto por montos exactos (pieza 3, historia #5): en "Nuevo gasto" se elige cómo repartir, se escribe lo que le toca a cada persona y se ve cuánto falta o sobra. La API admite `split.type: "EXACT_AMOUNT"`, sin migración.
+
 ## [0.6.0] - 2026-12-10
 
 ### Agregado

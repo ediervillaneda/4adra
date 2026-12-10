@@ -1,4 +1,4 @@
-import { Expense, ExpenseStatus } from '../../domain/expense/Expense';
+import { Expense, ExpenseStatus, SplitType } from '../../domain/expense/Expense';
 import { ExpenseId } from '../../domain/expense/ExpenseId';
 import { ExpenseCreationResult, ExpenseRepository } from '../../domain/expense/ExpenseRepository';
 import { GroupId } from '../../domain/group/GroupId';
@@ -16,6 +16,7 @@ interface ExpenseShareRow {
   currency: string;
   exchange_rate: string;
   original_amount: string;
+  split_type: SplitType;
   calculation_profile_id: string;
   calculation_profile_version: number;
   expense_date: string;
@@ -49,7 +50,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
              original_amount, converted_amount, split_type, calculation_profile_id,
              calculation_profile_version, expense_date, status, version, created_by, created_at,
              updated_at, idempotency_key, request_fingerprint)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 'EQUAL', ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
            ON CONFLICT (created_by, idempotency_key) DO NOTHING`,
         )
         .bind(
@@ -62,6 +63,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
           expense.exchangeRate,
           amount,
           amount,
+          expense.splitType,
           expense.calculationProfile.id,
           expense.calculationProfile.version,
           toIsoDate(expense.expenseDate),
@@ -140,6 +142,7 @@ function toExpense(rows: ExpenseShareRow[]): Expense {
     amount: Money.parse(row.original_amount, row.currency),
     exchangeRate: row.exchange_rate,
     expenseDate: fromIsoDate(row.expense_date),
+    splitType: row.split_type,
     shares: rows.map((share) => ({
       userId: UserId.fromString(share.share_user_id),
       amount: Money.parse(share.share_amount, row.currency),

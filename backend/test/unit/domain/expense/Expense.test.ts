@@ -138,6 +138,7 @@ describe('Expense', () => {
       amount: Money.parse('500.00', 'USD'),
       exchangeRate: '1',
       expenseDate: new Date('2026-11-14T00:00:00.000Z'),
+      splitType: 'EQUAL',
       shares: [
         { userId: UserId.fromString('user-a'), amount: Money.parse('250.00', 'USD') },
         { userId: UserId.fromString('user-b'), amount: Money.parse('250.00', 'USD') },

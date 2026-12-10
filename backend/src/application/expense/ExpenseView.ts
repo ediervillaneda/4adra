@@ -1,4 +1,4 @@
-import { Expense } from '../../domain/expense/Expense';
+import { Expense, SplitType } from '../../domain/expense/Expense';
 
 /** Un gasto tal como lo devuelve la API (schema Expense de docs/api/openapi.yaml). */
 export interface ExpenseView {
@@ -13,7 +13,7 @@ export interface ExpenseView {
   convertedAmount: string;
   calculationProfileVersion: number;
   expenseDate: string;
-  split: { type: 'EQUAL'; participants: { userId: string; amount: string }[] };
+  split: { type: SplitType; participants: { userId: string; amount: string }[] };
   status: string;
   resourceVersion: number;
   createdBy: string;
@@ -37,7 +37,7 @@ export function toExpenseView(expense: Expense): ExpenseView {
     calculationProfileVersion: expense.calculationProfile.version,
     expenseDate: expense.expenseDate.toISOString(),
     split: {
-      type: 'EQUAL',
+      type: expense.splitType,
       participants: expense.shares.map((share) => ({
         userId: share.userId.toString(),
         amount: share.amount.toString(),
