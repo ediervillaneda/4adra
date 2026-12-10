@@ -63,7 +63,11 @@ import { CreateGroupUseCase } from '../../application/group/CreateGroupUseCase';
 import { ListMyGroupsUseCase } from '../../application/group/ListMyGroupsUseCase';
 import { GetExpenseUseCase } from '../../application/expense/GetExpenseUseCase';
 import { GetGroupBalancesUseCase } from '../../application/balance/GetGroupBalancesUseCase';
-import { createGetBalancesHandler } from './balances/balancesController';
+import { GetSettlementSuggestionsUseCase } from '../../application/balance/GetSettlementSuggestionsUseCase';
+import {
+  createGetBalancesHandler,
+  createGetSettlementSuggestionsHandler,
+} from './balances/balancesController';
 
 export interface AppDependencies {
   authenticationProvider: AuthenticationProvider;
@@ -92,6 +96,7 @@ export interface AppDependencies {
   createExpenseUseCase: CreateExpenseUseCase;
   listExpensesUseCase: ListExpensesUseCase;
   getGroupBalancesUseCase: GetGroupBalancesUseCase;
+  getSettlementSuggestionsUseCase: GetSettlementSuggestionsUseCase;
   getExpenseUseCase: GetExpenseUseCase;
   /** Rutas de Better Auth (`/api/auth/*`): login con Google, callback, sesión, cierre. */
   authHandler: (request: Request) => Promise<Response>;
@@ -185,6 +190,11 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   app.get(
     '/v1/groups/:groupId/balances',
     createGetBalancesHandler(dependencies.getGroupBalancesUseCase),
+  );
+
+  app.get(
+    '/v1/groups/:groupId/settlement-suggestions',
+    createGetSettlementSuggestionsHandler(dependencies.getSettlementSuggestionsUseCase),
   );
 
   app.notFound((c) =>

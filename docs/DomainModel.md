@@ -76,12 +76,12 @@ Posición regenerable por usuario y grupo: `GroupId`, `UserId`, `Paid`, `Consume
 - `BalanceCalculator`: recalcular y validar balances.
 - `DebtOptimizer`: minimizar pagos, eliminar ciclos y sugerir transferencias.
 - `CurrencyConverter`: convertir y congelar tasas.
-- `SettlementGenerator`: construir liquidaciones óptimas.
+- `SettlementStrategy`: generar sugerencias a partir de balances en moneda base. La implementación `MinimumTransactions` empareja al mayor deudor con el mayor acreedor y resuelve empates por `UserId` ascendente. Cada sugerencia contiene origen, destino y monto, sin crear una entidad `Settlement`.
 - `CalculationEngine`: resuelve estrategias versionadas de reparto, balance, moneda, redondeo y liquidación.
 
 ## Perfiles de cálculo
 
-`CalculationProfile` es un perfil versionado con `Id`, `Name`, versión, estrategias de reparto, liquidación, moneda, balance y redondeo. Un grupo referencia el perfil activo. Todo gasto conserva la versión aplicada al crearse para garantizar reproducibilidad.
+`CalculationProfile` es un perfil versionado con `Id`, `Name`, versión, estrategias de reparto, liquidación, moneda, balance y redondeo. Un grupo referencia el perfil activo. Todo gasto conserva la versión aplicada al crearse para garantizar reproducibilidad. El perfil publicado `default` v1 define `MINIMUM_TRANSACTIONS` como estrategia de liquidación.
 
 ## Agregado e invariantes
 

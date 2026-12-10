@@ -24,6 +24,8 @@ import { UpdateExpenseUseCase } from '../../src/application/expense/UpdateExpens
 import { CreateExpenseUseCase } from '../../src/application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../../src/application/expense/ListExpensesUseCase';
 import { GetGroupBalancesUseCase } from '../../src/application/balance/GetGroupBalancesUseCase';
+import { GetSettlementSuggestionsUseCase } from '../../src/application/balance/GetSettlementSuggestionsUseCase';
+import { MinimumTransactionsStrategy } from '../../src/domain/settlement/MinimumTransactionsStrategy';
 import { InMemoryGroupRepository } from './InMemoryGroupRepository';
 import { InMemoryInvitationRepository } from './InMemoryInvitationRepository';
 import { InMemoryUserRepository } from './InMemoryUserRepository';
@@ -52,6 +54,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   updateExpenseUseCase: UpdateExpenseUseCase;
   listExpensesUseCase: ListExpensesUseCase;
   getGroupBalancesUseCase: GetGroupBalancesUseCase;
+  getSettlementSuggestionsUseCase: GetSettlementSuggestionsUseCase;
   getExpenseUseCase: GetExpenseUseCase;
 } {
   const users = new InMemoryUserRepository();
@@ -60,6 +63,12 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   const links = new InMemoryInviteLinkRepository(groups);
   const expenses = new InMemoryExpenseRepository();
   const hashCode = (code: string): Promise<string> => Promise.resolve(`sha256(${code})`);
+  const getGroupBalancesUseCase = new GetGroupBalancesUseCase(
+    groups,
+    expenses,
+    new ClassicBalanceStrategy(),
+    now,
+  );
   let sequence = 0;
   return {
     createGroupUseCase: new CreateGroupUseCase(
@@ -118,11 +127,10 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
     ),
     listExpensesUseCase: new ListExpensesUseCase(groups, expenses),
     getExpenseUseCase: new GetExpenseUseCase(groups, expenses),
-    getGroupBalancesUseCase: new GetGroupBalancesUseCase(
-      groups,
-      expenses,
-      new ClassicBalanceStrategy(),
-      now,
+    getGroupBalancesUseCase,
+    getSettlementSuggestionsUseCase: new GetSettlementSuggestionsUseCase(
+      getGroupBalancesUseCase,
+      new MinimumTransactionsStrategy(),
     ),
   };
 }

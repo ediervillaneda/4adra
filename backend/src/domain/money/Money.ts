@@ -103,6 +103,11 @@ export class Money {
     }
   }
 
+  compare(other: Money): number {
+    this.ensureSameCurrency(other);
+    return this.units < other.units ? -1 : Number(this.units > other.units);
+  }
+
   equals(other: Money): boolean {
     return this.currency === other.currency && this.units === other.units;
   }

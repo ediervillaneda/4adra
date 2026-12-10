@@ -487,8 +487,46 @@ components:
           items:
             $ref: '#/components/schemas/BalanceMember'
 
+    SettlementSuggestionsResponse:
+      type: object
+      required: [data, meta]
+      properties:
+        data:
+          type: object
+          required: [groupId, currency, calculationProfile, strategy, basedOnCalculatedAt, suggestions]
+          properties:
+            groupId:
+              type: string
+            currency:
+              $ref: '#/components/schemas/CurrencyCode'
+            calculationProfile:
+              type: object
+              required: [id, version]
+              properties:
+                id:
+                  type: string
+                  example: default
+                version:
+                  type: integer
+                  example: 1
+            strategy:
+              type: string
+              enum: [MINIMUM_TRANSACTIONS]
+            basedOnCalculatedAt:
+              type: string
+              format: date-time
+            suggestions:
+              type: array
+              items:
+                $ref: '#/components/schemas/SettlementSuggestion'
+        meta:
+          allOf:
+            - $ref: '#/components/schemas/Meta'
+            - required: [requestId]
+
     SettlementSuggestion:
       type: object
+      required: [fromUser, toUser, amount]
       properties:
         fromUser:
           type: string
@@ -1703,41 +1741,33 @@ paths:
   /groups/{groupId}/settlement-suggestions:
     get:
       summary: Genera sugerencias de liquidación sin persistir pagos
+      description: Accesible a todo miembro activo, incluso ReadOnly y en grupos archivados.
       parameters:
         - $ref: '#/components/parameters/GroupId'
         - name: profileId
           in: query
+          description: Ignorado. La simulación de perfiles queda diferida.
           schema:
             type: string
         - name: includeZeroBalances
           in: query
+          description: Ignorado. Las sugerencias siempre tienen un importe positivo.
           schema:
             type: boolean
             default: false
       responses:
         '200':
-          description: Sugerencias
+          description: Sugerencias a partir del balance calculado en esta consulta
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  data:
-                    type: object
-                    properties:
-                      groupId:
-                        type: string
-                      currency:
-                        $ref: '#/components/schemas/CurrencyCode'
-                      strategy:
-                        type: string
-                      basedOnCalculatedAt:
-                        type: string
-                        format: date-time
-                      suggestions:
-                        type: array
-                        items:
-                          $ref: '#/components/schemas/SettlementSuggestion'
+                $ref: '#/components/schemas/SettlementSuggestionsResponse'
+        '404':
+          description: Grupo inexistente o sin membresía activa del solicitante
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
         default:
           $ref: '#/components/responses/Error'
 

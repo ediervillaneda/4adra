@@ -39,7 +39,11 @@ function text(element: Element | null): string {
   return element?.textContent?.replace(/\s+/g, ' ').trim() ?? '';
 }
 
-async function render(balances: BalanceMember[], members = MEMBERS): Promise<HTMLElement> {
+async function render(
+  balances: BalanceMember[],
+  members = MEMBERS,
+  suggestions: { fromUser: string; toUser: string; amount: string }[] | 'error' = [],
+): Promise<HTMLElement> {
   TestBed.configureTestingModule({
     imports: [BalanceListComponent],
     providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -48,6 +52,9 @@ async function render(balances: BalanceMember[], members = MEMBERS): Promise<HTM
   fixture.componentRef.setInput('group', CASA);
   fixture.detectChanges();
   const http = TestBed.inject(HttpTestingController);
+  expect(text(fixture.nativeElement.querySelector('[role="status"]'))).toBe(
+    TEXTS.balances.suggestionsLoading,
+  );
   // Los miembros se piden junto con el balance, para no usar una lista vieja.
   http
     .expectOne('/api/v1/groups/grp_casa/members')
@@ -62,6 +69,12 @@ async function render(balances: BalanceMember[], members = MEMBERS): Promise<HTM
     },
     meta: { requestId: 'req_1' },
   });
+  const request = http.expectOne('/api/v1/groups/grp_casa/settlement-suggestions');
+  if (suggestions === 'error') {
+    request.flush(null, { status: 500, statusText: 'Server Error' });
+  } else {
+    request.flush({ data: { currency: 'COP', suggestions }, meta: { requestId: 'req_1' } });
+  }
   await fixture.whenStable();
   fixture.detectChanges();
   return fixture.nativeElement as HTMLElement;
@@ -82,6 +95,40 @@ function rows(element: HTMLElement): string[][] {
 }
 
 describe('BalanceListComponent', () => {
+  it('shouldShowSuggestedTransfersAndReuseFormerMemberNumbersFromTheBalanceList', async () => {
+    const element = await render(
+      [
+        balance('usr_ana', '50000', '0', '50000'),
+        balance('usr_ex_b', '0', '30000', '-30000'),
+        balance('usr_ex_a', '0', '20000', '-20000'),
+      ],
+      MEMBERS,
+      [
+        { fromUser: 'usr_ex_b', toUser: 'usr_ana', amount: '30000' },
+        { fromUser: 'usr_ex_a', toUser: 'usr_ana', amount: '20000' },
+      ],
+    );
+
+    expect(text(element.querySelector('h3'))).toBe('Quién paga a quién');
+    expect(rows(element).map(([name]) => name)).toEqual([
+      'Ana',
+      'un exmiembro 1',
+      'un exmiembro 2',
+    ]);
+    expect(Array.from(element.querySelectorAll('[data-testid="suggestion-item"]'), text)).toEqual([
+      'un exmiembro 2 le paga a Ana $ 30.000',
+      'un exmiembro 1 le paga a Ana $ 20.000',
+    ]);
+  });
+
+  it('shouldShowAnErrorForSuggestionsWhileKeepingTheBalancesVisible', async () => {
+    const element = await render([balance('usr_ana', '30', '30', '0')], MEMBERS, 'error');
+    expect(rows(element)).toHaveLength(1);
+    expect(text(element.querySelector('[data-testid="suggestions-error"]'))).toBe(
+      TEXTS.errors.generic,
+    );
+  });
+
   it('shouldShowPaidConsumedAndWhetherEachMemberIsOwedOwesOrIsSettled', async () => {
     const element = await render([
       balance('usr_juan', '0', '30000', '-30000'),
@@ -107,6 +154,9 @@ describe('BalanceListComponent', () => {
       'Todavía no hay gastos que repartir',
     );
     expect(rows(element)).toEqual([]);
+    expect(text(element.querySelector('[data-testid="suggestions-empty"]'))).toBe(
+      'No hay nada que saldar',
+    );
   });
 
   it('shouldShowAFormerMemberAsUnExmiembro', async () => {
@@ -131,7 +181,7 @@ describe('BalanceListComponent', () => {
     expect(rows(element).map(([name, , , status]) => [name, status])).toEqual([['Ana', 'Al día']]);
   });
 
-  it('shouldShowTheGenericErrorWhenTheBalanceCannotBeLoaded', async () => {
+  it('shouldShowOneGenericErrorAndHideSuggestionsWhenTheBalanceCannotBeLoaded', async () => {
     TestBed.configureTestingModule({
       imports: [BalanceListComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -146,15 +196,20 @@ describe('BalanceListComponent', () => {
     http
       .expectOne('/api/v1/groups/grp_casa/balances')
       .flush(null, { status: 500, statusText: 'Server Error' });
+    http
+      .expectOne('/api/v1/groups/grp_casa/settlement-suggestions')
+      .flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
     fixture.detectChanges();
 
     expect(text(fixture.nativeElement.querySelector('[data-testid="balances-error"]'))).toBe(
       TEXTS.errors.generic,
     );
+    expect(fixture.nativeElement.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('section.suggestions')).toBeNull();
   });
 
-  it('shouldShowTheGenericErrorWhenTheGroupIsNoLongerAccessible', async () => {
+  it('shouldShowOneGenericErrorAndHideSuggestionsWhenTheGroupIsNoLongerAccessible', async () => {
     TestBed.configureTestingModule({
       imports: [BalanceListComponent],
       providers: [provideHttpClient(), provideHttpClientTesting()],
@@ -164,7 +219,7 @@ describe('BalanceListComponent', () => {
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     const body = { error: { code: 'GROUP_NOT_FOUND', message: 'x' }, meta: { requestId: 'req_1' } };
-    for (const path of ['members', 'balances']) {
+    for (const path of ['members', 'balances', 'settlement-suggestions']) {
       http
         .expectOne(`/api/v1/groups/grp_casa/${path}`)
         .flush(body, { status: 404, statusText: 'Not Found' });
@@ -175,5 +230,7 @@ describe('BalanceListComponent', () => {
     expect(text(fixture.nativeElement.querySelector('[data-testid="balances-error"]'))).toBe(
       TEXTS.errors.generic,
     );
+    expect(fixture.nativeElement.querySelectorAll('[role="alert"]')).toHaveLength(1);
+    expect(fixture.nativeElement.querySelector('section.suggestions')).toBeNull();
   });
 });

@@ -14,7 +14,7 @@ import { Email } from '../../src/domain/user/Email';
 import { InMemoryUserRepository } from '../support/InMemoryUserRepository';
 import { inMemoryGroupUseCases } from '../support/inMemoryGroupUseCases';
 
-type SchemaName = 'Balances' | 'Error';
+type SchemaName = 'Balances' | 'SettlementSuggestionsResponse' | 'Error';
 
 function schemaValidator(schema: SchemaName): ValidateFunction {
   const openapiPath = path.resolve(__dirname, '../../../docs/api/openapi.yaml');
@@ -106,6 +106,23 @@ describe('Contrato de balances contra docs/api/openapi.yaml', () => {
     expect(body.data).toMatchObject({
       isDirty: false,
       members: [{ userId: 'usr_ana', paid: '100.00', consumed: '100.00', balance: '0.00' }],
+    });
+
+    const suggestions = await call(
+      `/api/v1/groups/${group.data.id}/settlement-suggestions?profileId=other&includeZeroBalances=true`,
+    );
+    expect(suggestions.status).toBe(200);
+    const suggestionsBody: unknown = await suggestions.json();
+    expectValid(schemaValidator('SettlementSuggestionsResponse'), suggestionsBody);
+    expect(suggestionsBody).toMatchObject({
+      data: {
+        groupId: group.data.id,
+        currency: 'USD',
+        calculationProfile: { id: 'default', version: 1 },
+        strategy: 'MINIMUM_TRANSACTIONS',
+        basedOnCalculatedAt: now().toISOString(),
+        suggestions: [],
+      },
     });
 
     const missing = await call('/api/v1/groups/grp_ajeno/balances');

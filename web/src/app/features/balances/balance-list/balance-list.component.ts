@@ -1,6 +1,7 @@
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   OnInit,
   PendingTasks,
   inject,
@@ -11,7 +12,13 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { MatListModule } from '@angular/material/list';
 import { BalancesService } from '../../../core/balances/balances.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
-import { BalanceMember, GroupBalances, GroupMember, GroupSummary } from '../../../shared/api';
+import {
+  BalanceMember,
+  GroupBalances,
+  GroupMember,
+  GroupSettlementSuggestions,
+  GroupSummary,
+} from '../../../shared/api';
 import { formatMoney } from '../../../shared/money-format';
 import { TEXTS } from '../../../shared/texts';
 
@@ -54,8 +61,39 @@ interface BalanceRow {
         </mat-list>
       }
     }
+    @if (!failed()) {
+      <section class="suggestions" aria-labelledby="settlement-suggestions-title">
+        <h3 id="settlement-suggestions-title">{{ texts.balances.suggestionsTitle }}</h3>
+        @if (suggestionsFailed()) {
+          <p class="empty" data-testid="suggestions-error" role="alert">
+            {{ texts.errors.generic }}
+          </p>
+        } @else if (suggestionLines(); as lines) {
+          @if (lines.length) {
+            <ul>
+              @for (line of lines; track $index) {
+                <li data-testid="suggestion-item">{{ line }}</li>
+              }
+            </ul>
+          } @else {
+            <p class="empty" data-testid="suggestions-empty">
+              {{ texts.balances.suggestionsEmpty }}
+            </p>
+          }
+        } @else {
+          <p class="empty" role="status">{{ texts.balances.suggestionsLoading }}</p>
+        }
+      </section>
+    }
   `,
   styles: `
+    .suggestions {
+      padding-inline: 1rem;
+      overflow-wrap: anywhere;
+    }
+    .suggestions ul {
+      padding-inline-start: 1.25rem;
+    }
     .empty,
     .settled {
       color: var(--mat-sys-on-surface-variant);
@@ -77,31 +115,81 @@ export class BalanceListComponent implements OnInit {
   private readonly groupsService = inject(GroupsService);
   private readonly pendingTasks = inject(PendingTasks);
   protected readonly texts = TEXTS;
-  /** `null` mientras carga; vacío si no hay gastos que repartir. */
-  protected readonly rows = signal<BalanceRow[] | null>(null);
+  private readonly balanceView = signal<{ balances: GroupBalances; members: GroupMember[] } | null>(
+    null,
+  );
+  private readonly suggestionView = signal<GroupSettlementSuggestions | null>(null);
   protected readonly failed = signal(false);
+  protected readonly suggestionsFailed = signal(false);
+
+  private readonly names = computed(() => {
+    const view = this.balanceView();
+    const names = new Map(view?.members.map(({ userId, displayName }) => [userId, displayName]));
+    const former = new Set(
+      view?.balances.members.filter(({ balance }) => !isZero(balance)).map(({ userId }) => userId),
+    );
+    for (const { fromUser, toUser } of this.suggestionView()?.suggestions ?? []) {
+      former.add(fromUser);
+      former.add(toUser);
+    }
+    const formerIds = [...former].filter((id) => !names.has(id)).sort();
+    formerIds.forEach((id, index) => {
+      names.set(
+        id,
+        formerIds.length === 1
+          ? TEXTS.expenses.formerMember
+          : TEXTS.expenses.numberedFormerMember(index + 1),
+      );
+    });
+    return names;
+  });
+
+  protected readonly rows = computed(() => {
+    const view = this.balanceView();
+    return view ? toRows(view.balances, view.members, this.names()) : null;
+  });
+
+  protected readonly suggestionLines = computed(() => {
+    const view = this.suggestionView();
+    if (!view || !this.balanceView()) {
+      return null;
+    }
+    const names = this.names();
+    return view.suggestions.map(({ fromUser, toUser, amount }) =>
+      TEXTS.balances.suggestion(
+        names.get(fromUser) ?? TEXTS.expenses.formerMember,
+        names.get(toUser) ?? TEXTS.expenses.formerMember,
+        formatMoney(amount, view.currency),
+      ),
+    );
+  });
 
   ngOnInit(): void {
-    // PendingTasks: whenStable (app y pruebas) espera a que llegue el balance.
-    void this.pendingTasks.run(() => this.load());
-  }
-
-  /** Miembros y balance se piden juntos: quien entró después de abrir el grupo sale con su nombre. */
-  private async load(): Promise<void> {
     const groupId = this.group().id;
-    try {
-      const [members, balances] = await Promise.all([
-        this.groupsService.listMembers(groupId),
-        this.balancesService.getBalances(groupId),
-      ]);
-      this.rows.set(toRows(balances, members));
-    } catch (error) {
-      // Cualquier otro error que no sea HTTP o de grupo inaccesible es un defecto y se relanza.
-      if (!(error instanceof HttpErrorResponse || error instanceof GroupNotFoundError)) {
-        throw error;
+    void this.pendingTasks.run(async () => {
+      try {
+        const [members, balances] = await Promise.all([
+          this.groupsService.listMembers(groupId),
+          this.balancesService.getBalances(groupId),
+        ]);
+        this.balanceView.set({ balances, members });
+      } catch (error) {
+        if (!(error instanceof HttpErrorResponse || error instanceof GroupNotFoundError)) {
+          throw error;
+        }
+        this.failed.set(true);
       }
-      this.failed.set(true);
-    }
+    });
+    void this.pendingTasks.run(async () => {
+      try {
+        this.suggestionView.set(await this.balancesService.getSettlementSuggestions(groupId));
+      } catch (error) {
+        if (!(error instanceof HttpErrorResponse)) {
+          throw error;
+        }
+        this.suggestionsFailed.set(true);
+      }
+    });
   }
 }
 
@@ -112,6 +200,7 @@ export class BalanceListComponent implements OnInit {
 function toRows(
   { currency, members: balances }: GroupBalances,
   members: GroupMember[],
+  names: ReadonlyMap<string, string>,
 ): BalanceRow[] {
   if (balances.every(({ paid, consumed }) => isZero(paid) && isZero(consumed))) {
     return [];
@@ -123,18 +212,21 @@ function toRows(
   };
   return balances
     .filter(({ userId, balance }) => order.includes(userId) || !isZero(balance))
-    .sort((left, right) => positionOf(left) - positionOf(right))
-    .map((entry) => toRow(entry, currency, members));
+    .sort(
+      (left, right) =>
+        positionOf(left) - positionOf(right) ||
+        (left.userId < right.userId ? -1 : Number(left.userId > right.userId)),
+    )
+    .map((entry) => toRow(entry, currency, names));
 }
 
 function toRow(
   { userId, paid, consumed, balance }: BalanceMember,
   currency: string,
-  members: GroupMember[],
+  names: ReadonlyMap<string, string>,
 ): BalanceRow {
   const texts = TEXTS.balances;
-  const name =
-    members.find((member) => member.userId === userId)?.displayName ?? TEXTS.expenses.formerMember;
+  const name = names.get(userId) ?? TEXTS.expenses.formerMember;
   const paidText = texts.paid(formatMoney(paid, currency));
   const consumedText = texts.consumed(formatMoney(consumed, currency));
   // El signo del texto decimal decide la frase; el monto se muestra sin él, sin hacer cuentas.

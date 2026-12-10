@@ -136,6 +136,10 @@ export const TEXTS = {
     owed: (amount: string) => `Le deben ${amount}`,
     owes: (amount: string) => `Debe ${amount}`,
     settled: 'Al día',
+    suggestionsTitle: 'Quién paga a quién',
+    suggestionsLoading: 'Cargando sugerencias…',
+    suggestionsEmpty: 'No hay nada que saldar',
+    suggestion: (from: string, to: string, amount: string) => `${from} le paga a ${to} ${amount}`,
   },
   expenses: {
     tabTitle: 'Gastos',

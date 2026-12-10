@@ -37,7 +37,7 @@ Ejecutarlo varias veces no altera el resultado: es idempotente.
 Crear, editar, eliminar o restaurar un gasto y confirmar una liquidación marcan el grupo `BalanceDirty` (evento `BalanceMarkedDirty`, ver `docs/domain/Balance.md` y `docs/domain/Events.md`). El backend recalcula de forma atómica respecto a la proyección `balances` y, al terminar, persiste `calculatedAt`, limpia la marca `isDirty` y publica `BalanceRecalculated`.
 
 - Un recálculo administrativo (`POST /groups/{groupId}/balances/recalculate`) es idempotente: si ya hay uno en curso, responde `409 BALANCE_RECALCULATION_IN_PROGRESS` o reutiliza la operación existente mediante `Idempotency-Key`, según `docs/api/Balances.md`.
-- Las sugerencias de liquidación (`GET /groups/{groupId}/settlement-suggestions`) nunca se generan sobre una proyección `isDirty`: el backend recalcula antes o informa el estado de recálculo en curso.
+- Las sugerencias de liquidación (`GET /groups/{groupId}/settlement-suggestions`) usan el balance calculado en la misma consulta (ADR-020).
 - Si el recálculo falla, se conserva o restaura la última proyección conocida y se registra el incidente; no se acepta una edición manual del balance como corrección.
 
 ## Estrategias de reparto
@@ -117,9 +117,9 @@ La estrategia por defecto es `MinimumTransactions` mediante una variante greedy 
 2. Ordenar acreedores por saldo descendente y `UserId` ascendente; ordenar deudores por deuda absoluta descendente y `UserId` ascendente.
 3. Tomar el primer acreedor y deudor, transferir `min(acreencia, deuda)`.
 4. Actualizar y retirar los que lleguen a cero.
-5. Repetir hasta que no existan deudas.
+5. Devolver los saldos restantes a sus listas y repetir desde el paso 2 hasta que no existan deudas.
 
-Ejemplo: Ana +300, Juan -100, Pedro -200 produce Juan → Ana 100 y Pedro → Ana 200. Complejidad esperada: `O(n log n)` usando colas priorizadas.
+Ejemplo: Ana +300, Juan -100, Pedro -200 produce Pedro → Ana 200 y luego Juan → Ana 100. Se reordenan las listas de acreedores y deudores en cada paso, con un coste de `O(n² log n)` en el peor caso.
 
 Nunca producir ciclos evitables (`A -> B`, `B -> C`, `C -> A`). La estrategia debe devolver sugerencias; registrar/confirmar una liquidación es una operación separada.
 
@@ -156,7 +156,7 @@ Siempre: `Σ Pagado = Σ Consumido` y `Σ Balance = 0` en moneda base del grupo.
 | Repartos Equal/Percentage/Exact/Shares/Custom | O(n) |
 | Conversión de moneda (por gasto) | O(1) |
 | Recalcular balances | O(g + s + l) |
-| Optimización de deudas | O(n log n) |
+| Optimización de deudas | O(n² log n) |
 
 Donde `n` es el número de participantes del reparto y `g`, `s`, `l` son gastos, splits y liquidaciones activos del grupo, respectivamente.
 

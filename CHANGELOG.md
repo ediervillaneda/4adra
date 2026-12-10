@@ -14,6 +14,9 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+### Agregado
+- «Quién paga a quién» en la pestaña Balances (pieza 4, historia #1). Muestra transferencias sugeridas en moneda base para miembros activos, incluso en grupos archivados.
+
 ## [0.7.0] - 2026-12-10
 
 ### Agregado

@@ -130,7 +130,7 @@ El servidor valida miembros activos, congela tasa y versión del perfil, y guard
 |---|---|
 | `GET /groups/{groupId}/balances` | Obtiene el balance calculado al consultar (ADR-020) |
 | `POST /groups/{groupId}/balances/recalculate` | Recálculo administrativo autorizado |
-| `GET /groups/{groupId}/settlement-suggestions` | Genera sugerencias sin persistir pagos |
+| `GET /groups/{groupId}/settlement-suggestions` | Genera sugerencias en moneda base a partir del balance de la consulta. Acceso para cualquier miembro activo, incluido ReadOnly y en grupos archivados. Devuelve `404 GROUP_NOT_FOUND` a quienes carecen de membresía activa. Ignora `profileId` e `includeZeroBalances` |
 | `POST /groups/{groupId}/settlements` | Registra liquidación pendiente |
 | `GET /groups/{groupId}/settlements` | Lista liquidaciones |
 | `POST /groups/{groupId}/settlements/{settlementId}/confirm` | Confirma liquidación |
