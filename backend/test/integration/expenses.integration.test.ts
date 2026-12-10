@@ -102,6 +102,30 @@ describe('Gastos (Worker + D1 + Better Auth)', () => {
     expect(list.data.map(({ id }) => id)).toEqual([body.data.id]);
   });
 
+  it('shouldCreateAnExpensePaidByAnotherMemberAmongSomeMembersAndListItWithThatPayer', async () => {
+    const ana = await signIn('ana.otro@example.com', 'Ana');
+    const juan = await signIn('juan.otro@example.com', 'Juan');
+    const eva = await signIn('eva.otro@example.com', 'Eva');
+    const casa = await createGroupAs(ana, 'Casa');
+    await joinAsMember(ana, juan, casa);
+    await joinAsMember(ana, eva, casa);
+
+    // Juan registra lo que pagó Ana, y Ana no entra en el reparto.
+    const created = await postExpense(juan, casa, equalExpense(ana, [juan, eva]));
+
+    expect(created.status).toBe(201);
+    const body: ExpenseBody = await created.json();
+    expect(body.data.paidBy).toBe(ana.userId);
+    expect(body.data.split.participants.map(({ amount }) => amount)).toEqual(['50', '50']);
+    expect(body.data.split.participants.map(({ userId }) => userId).sort()).toEqual(
+      [juan.userId, eva.userId].sort(),
+    );
+    const list: { data: { id: string; paidBy: string }[] } = await (
+      await listExpenses(eva, casa)
+    ).json();
+    expect(list.data.map(({ id, paidBy }) => [id, paidBy])).toEqual([[body.data.id, ana.userId]]);
+  });
+
   it('shouldListExpensesNewestFirst', async () => {
     const ana = await signIn('ana.orden@example.com', 'Ana');
     const casa = await createGroupAs(ana, 'Casa');

@@ -81,6 +81,28 @@ describe('CreateExpenseUseCase', () => {
     expect(expenses.stored.map((expense) => expense.id.toString())).toEqual(['exp_1']);
   });
 
+  it('shouldCreateAnExpensePaidByAnActiveMemberOtherThanTheActor', async () => {
+    const { createExpense, expenses } = setUp();
+
+    const view = await createExpense.execute({
+      actor: juan,
+      groupId: 'grp_casa',
+      idempotencyKey: KEY,
+      input: mercado({
+        paidBy: 'usr_ana',
+        split: { type: 'EQUAL', participants: [{ userId: 'usr_juan' }, { userId: 'usr_eva' }] },
+      }),
+    });
+
+    expect(view.paidBy).toBe('usr_ana');
+    expect(view.createdBy).toBe('usr_juan');
+    expect(view.split.participants).toEqual([
+      { userId: 'usr_eva', amount: '50' },
+      { userId: 'usr_juan', amount: '50' },
+    ]);
+    expect(expenses.stored.map((expense) => expense.paidBy.toString())).toEqual(['usr_ana']);
+  });
+
   it('shouldRejectAPayerOrParticipantWhoIsNotAnActiveMemberWithoutStoringAnything', async () => {
     const { createExpense, expenses } = setUp();
     const notMember: unknown = expect.objectContaining({ code: 'MEMBER_NOT_ACTIVE' });

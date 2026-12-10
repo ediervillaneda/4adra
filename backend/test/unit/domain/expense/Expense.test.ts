@@ -57,6 +57,76 @@ describe('Expense', () => {
     ]);
   });
 
+  it('shouldSplitEquallyOnlyAmongTheChosenParticipantsWithTheRemainderByUserId', () => {
+    // El grupo tiene a, b, c y d; el gasto se reparte solo entre d, a y b.
+    const data = validateNewExpense(
+      {
+        title: 'Cena',
+        paidBy: 'user-a',
+        amount: '100',
+        currency: 'COP',
+        expenseDate: '2026-11-17T00:00:00Z',
+        split: {
+          type: 'EQUAL',
+          participants: [{ userId: 'user-d' }, { userId: 'user-a' }, { userId: 'user-b' }],
+        },
+      },
+      'COP',
+    );
+
+    const expense = Expense.create(
+      ExpenseId.fromString('expense-2'),
+      GroupId.fromString('group-1'),
+      data,
+      { id: 'default', version: 1 },
+      UserId.fromString('user-a'),
+      NOW,
+    );
+
+    expect(
+      expense.shares.map((share) => [share.userId.toString(), share.amount.toString()]),
+    ).toEqual([
+      ['user-a', '34'],
+      ['user-b', '33'],
+      ['user-d', '33'],
+    ]);
+  });
+
+  it('shouldGiveNoShareToAPayerWhoIsNotAParticipant', () => {
+    const data = validateNewExpense(
+      {
+        title: 'Regalo',
+        paidBy: 'user-c',
+        amount: '100.00',
+        currency: 'USD',
+        expenseDate: '2026-11-17T00:00:00Z',
+        split: {
+          type: 'EQUAL',
+          participants: [{ userId: 'user-b' }, { userId: 'user-a' }, { userId: 'user-d' }],
+        },
+      },
+      'USD',
+    );
+
+    const expense = Expense.create(
+      ExpenseId.fromString('expense-3'),
+      GroupId.fromString('group-1'),
+      data,
+      { id: 'default', version: 1 },
+      UserId.fromString('user-c'),
+      NOW,
+    );
+
+    expect(expense.paidBy.toString()).toBe('user-c');
+    expect(
+      expense.shares.map((share) => [share.userId.toString(), share.amount.toString()]),
+    ).toEqual([
+      ['user-a', '33.34'],
+      ['user-b', '33.33'],
+      ['user-d', '33.33'],
+    ]);
+  });
+
   it('shouldRestoreAPersistedExpenseAsItWasStored', () => {
     const later = new Date('2026-11-19T08:00:00.000Z');
     const expense = Expense.restore({

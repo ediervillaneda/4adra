@@ -5,7 +5,7 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { CreateExpenseComponent } from './create-expense.component';
-import { ExpensesService } from '../../../core/expenses/expenses.service';
+import { ExpenseValidationError, ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupsService } from '../../../core/groups/groups.service';
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
 import { ANA_PROFILE } from '../../../core/profile/profile.fixtures';
@@ -91,6 +91,31 @@ function type(
   element.value = value;
   element.dispatchEvent(new Event('input'));
   fixture.detectChanges();
+}
+
+function payerSelect(fixture: ComponentFixture<CreateExpenseComponent>): HTMLSelectElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+    'select[formControlName="paidBy"]',
+  )!;
+}
+
+function participantBoxes(
+  fixture: ComponentFixture<CreateExpenseComponent>,
+): { name: string; box: HTMLInputElement }[] {
+  return Array.from(
+    (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="participant"]'),
+  ).map((element) => ({
+    name: element.textContent.trim(),
+    box: element.querySelector<HTMLInputElement>('input[type="checkbox"]')!,
+  }));
+}
+
+function participantsError(fixture: ComponentFixture<CreateExpenseComponent>): string {
+  return (
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('[data-testid="participants-error"]')
+      ?.textContent.trim() ?? ''
+  );
 }
 
 async function submit(fixture: ComponentFixture<CreateExpenseComponent>): Promise<void> {
@@ -212,7 +237,132 @@ describe('CreateExpenseComponent', () => {
     expect(fakes.navigate).not.toHaveBeenCalled();
     http.verify();
   });
+
+  it('shouldPreselectMeAsPayerAndEveryActiveMemberAsParticipant', async () => {
+    const fixture = await render(fakes);
+
+    expect(payerSelect(fixture).value).toBe('usr_ana');
+    expect(
+      Array.from(payerSelect(fixture).options).map((option) => option.textContent.trim()),
+    ).toEqual(['Juan', 'Ana Pérez']);
+    expect(participantBoxes(fixture).map(({ name, box }) => [name, box.checked])).toEqual([
+      ['Juan', true],
+      ['Ana Pérez', true],
+    ]);
+    expect(participantsError(fixture)).toBe('');
+  });
+
+  it('shouldSendTheChosenPayerAndOnlyTheCheckedParticipants', async () => {
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Cena');
+    type(fixture, 'amount', '90000');
+
+    // Paga Juan y Juan queda fuera del reparto.
+    payerSelect(fixture).value = 'usr_juan';
+    payerSelect(fixture).dispatchEvent(new Event('change'));
+    participantBoxes(fixture)[0]!.box.click();
+    fixture.detectChanges();
+    await submit(fixture);
+
+    expect(fakes.createExpense).toHaveBeenCalledWith(
+      'grp_casa',
+      expect.objectContaining({
+        paidBy: 'usr_juan',
+        split: { type: 'EQUAL', participants: [{ userId: 'usr_ana' }] },
+      }),
+      expect.any(String),
+    );
+  });
+
+  it('shouldShowAMessageNextToParticipantsAndSendNothingWhenNoneIsChecked', async () => {
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Cena');
+    type(fixture, 'amount', '90000');
+
+    for (const { box } of participantBoxes(fixture)) {
+      box.click();
+    }
+    fixture.detectChanges();
+    await submit(fixture);
+
+    expect(participantsError(fixture)).toBe('Elige al menos una persona.');
+    expect(fakes.createExpense).not.toHaveBeenCalled();
+    expect(fakes.navigate).not.toHaveBeenCalled();
+  });
+
+  it('shouldShowTheRejectionWhenAMemberIsNoLongerActive', async () => {
+    const fixture = await render(fakes, true);
+    const http = TestBed.inject(HttpTestingController);
+    type(fixture, 'title', 'Cena');
+    type(fixture, 'amount', '90000');
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit'));
+    http.expectOne('/api/v1/groups/grp_casa/expenses').flush(
+      {
+        error: {
+          code: 'MEMBER_NOT_ACTIVE',
+          message: 'El pagador o un participante no es miembro.',
+        },
+        meta: { requestId: 'req_1' },
+      },
+      { status: 422, statusText: 'Unprocessable Entity' },
+    );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(participantsError(fixture)).toBe(
+      'Quien pagó o alguien del reparto ya no es miembro del grupo. Vuelve a abrir el formulario.',
+    );
+    expect(fakes.navigate).not.toHaveBeenCalled();
+    http.verify();
+  });
+  it('shouldDropTheInactiveMemberRejectionWhenThePayerChanges', async () => {
+    fakes.createExpense.mockRejectedValueOnce(
+      new ExpenseValidationError({ participants: 'Ya no es miembro.' }),
+    );
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Cena');
+    type(fixture, 'amount', '90000');
+    await submit(fixture);
+    expect(participantsError(fixture)).toBe('Ya no es miembro.');
+
+    payerSelect(fixture).value = 'usr_juan';
+    payerSelect(fixture).dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(participantsError(fixture)).toBe('');
+  });
+
+  it.each([
+    [409, 'GROUP_ARCHIVED', 'El grupo está archivado.'],
+    [403, 'PERMISSION_DENIED', 'No tienes permiso para registrar gastos en este grupo.'],
+    [404, 'GROUP_NOT_FOUND', 'Grupo no encontrado'],
+  ])('shouldSayWhyTheExpenseWasNotSavedOn%i%s', async (status, code, message) => {
+    fakes.createExpense.mockRejectedValueOnce(
+      new HttpErrorResponse({ status, error: { error: { code, message: code } } }),
+    );
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Cena');
+    type(fixture, 'amount', '90000');
+
+    await submit(fixture);
+    expect(formError(fixture)).toBe(message);
+    expect(fakes.navigate).not.toHaveBeenCalled();
+
+    await submit(fixture);
+    expect(formError(fixture)).toBe('');
+  });
 });
+
+function formError(fixture: ComponentFixture<CreateExpenseComponent>): string {
+  return (
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('[data-testid="form-error"]')
+      ?.textContent.trim() ?? ''
+  );
+}
 
 function errorNextTo(element: HTMLElement, field: string): string {
   return (
