@@ -1,37 +1,34 @@
-# Backlog — Pieza 3: gastos y balances
+# Backlog — Pieza 4: liquidaciones
 
 > Lo escribe `/backlog` y lo actualiza cada historia que se cierra. Se lee antes de cualquier trabajo (ver `CLAUDE.md` § "Flujo de trabajo"). La historia en curso se detalla en `PLAN.md`.
 
 ## Contexto
-4adra es la PWA para repartir gastos entre personas invitadas. Esta es la pieza 3 de 4 hacia la primera versión funcional: (1) base de la PWA → (2) grupos y miembros → **(3) gastos y balances** → (4) liquidaciones.
+4adra es la PWA para repartir gastos entre personas invitadas. Esta es la pieza 4 de 4 hacia la primera versión funcional: (1) base de la PWA → (2) grupos y miembros → (3) gastos y balances → **(4) liquidaciones**: saldar las deudas de un grupo dentro de 4adra.
 
 Stack: Cloudflare Worker + Hono + D1 + Better Auth (Google), y PWA en Angular 22 (ver `CLAUDE.md`).
 
 Decisiones caras:
-- **Moneda:** todo gasto va en la moneda base del grupo, sin conversión. El gasto guarda su código de moneda, para sumar multimoneda en la Fase 2 sin romper el histórico.
-- **Permisos (`docs/Security.md`):** Owner, Administrator y Member crean, editan y eliminan gastos activos y pueden listar y restaurar eliminados en grupos activos; ReadOnly solo consulta los activos.
-- **Sin categorías ni filtros:** la lista de gastos va del más reciente al más antiguo; categorías y filtros llegan en la Fase 3.
-- **Dinero:** decimal exacto, nunca `float`. Los balances se recalculan desde gastos y repartos; nunca se editan a mano.
+- **Estados de un pago:** pendiente → confirmado, rechazado o cancelado. Solo un pago confirmado cambia los balances; nunca modifica gastos.
+- **Quién confirma:** el destinatario, un Owner o un Administrator. Quien paga nunca confirma su propio pago, aunque sea Owner o Administrator.
+- **Entre quiénes y cuánto:** de cualquier deudor a cualquier acreedor, no solo las transferencias sugeridas; se admiten pagos parciales y nunca uno mayor que la deuda.
+- **Exmiembros con saldo:** editar, eliminar o restaurar un gasto puede dar saldo a quien ya salió, así que se admiten pagos con exmiembros; confirma la otra parte (si es quien recibe) o un Owner.
+- **Grupos ya archivados con saldo:** se quedan así; no se desarchivan.
+- **Moneda:** los pagos van en la moneda base del grupo, sin conversión.
+- **Dinero:** decimal exacto, nunca `float`. Los balances nunca se editan a mano.
 - **Sin conexión:** la PWA abre sin red, pero no sincroniza cambios hechos offline.
 - **Idioma:** solo español.
 
 ## Backlog
-1. [x] Como miembro, quiero registrar un gasto que pagué, repartido en partes iguales entre todos los miembros, y verlo en la lista del grupo, para llevar la cuenta.
-2. [x] Como miembro, quiero elegir quién pagó y entre quiénes se reparte un gasto, para registrar gastos que pagó otro o que no son de todos. Requiere: #1
-3. [x] Como miembro, quiero ver el balance del grupo (cuánto pagó y consumió cada uno, y a quién le deben o quién debe), para saber cómo vamos. Requiere: #1
-4. [x] Como miembro, quiero abrir un gasto y ver cuánto le toca a cada participante, para entender el reparto. Requiere: #1
-5. [x] Como miembro, quiero repartir un gasto por montos exactos, para cuando cada uno consumió algo distinto. Requiere: #2
-6. [x] Como miembro, quiero repartir un gasto por porcentajes, para acuerdos como "60/40". Requiere: #2
-7. [x] Como miembro, quiero repartir un gasto por partes, para cuando alguien cuenta doble (por ejemplo, una pareja). Requiere: #2
-8. [x] Como miembro, quiero editar un gasto, para corregir un error. Requiere: #4
-9. [x] Como miembro, quiero eliminar un gasto, para quitar uno registrado por error. Requiere: #4
-10. [x] Como miembro, quiero ver los gastos eliminados y restaurarlos, para deshacer un borrado. Requiere: #9
-11. [ ] Como miembro, quiero que nadie salga del grupo ni sea removido mientras su balance no esté en cero, para que no se pierdan deudas. Requiere: #3
-12. [ ] Como Owner, quiero que un grupo solo se pueda archivar cuando todos sus balances estén en cero, para que no queden deudas congeladas en un grupo de solo lectura. Requiere: #3
+1. [x] Como miembro, quiero ver quién debe pagarle a quién y cuánto, para saldar con pocas transferencias.
+2. [x] Como miembro que debe, quiero registrar un pago, que quede pendiente en el historial y que lo confirmen, para que baje mi deuda. Requiere: #1
+3. [x] Como parte de un pago pendiente, quiero cancelarlo o rechazarlo, para descartar uno equivocado. Requiere: #2
+4. [x] Como miembro, quiero que nadie salga del grupo ni sea removido mientras su balance no esté en cero, para que no se pierdan deudas. Requiere: #2
+5. [x] Como Owner, quiero que un grupo solo se pueda archivar cuando todos sus balances estén en cero, para que no queden deudas congeladas en un grupo de solo lectura. Requiere: #2
 
 ## Notas
-- **Balance calculado (#3, ADR-020):** se calcula en cada consulta desde gastos y repartos, sin tabla `balances` ni estado `isDirty`, con un cálculo reutilizable para el balance global de la Fase 3.
-- **Salir y archivar con saldo (#11 y #12):** las liquidaciones llegan en la pieza 4. Publicar estas reglas antes dejaría sin una forma normal de saldar a los miembros y grupos con deuda; conviene publicarlas junto con las liquidaciones.
-- **Archivado (#12):** cambia el contrato de `POST /groups/{groupId}/archive` (error nuevo) y requiere autorización. `/story` debe decidir también si se puede desarchivar (hoy es irreversible) y qué pasa con los grupos ya archivados con saldo.
-- La pieza 2 (grupos y miembros) se publicó en la versión 0.4.0.
-- En un grupo archivado los gastos también son de solo lectura (`409 GROUP_ARCHIVED`), como el resto de sus cambios.
+- **Corregir un pago ya confirmado:** queda fuera de este backlog, sin decidir. Los documentos hablan de un "pago compensatorio", pero eso choca con la regla de pagar solo deudas existentes.
+- **Contratos:** las historias #4 y #5 cambian el comportamiento de salir, remover y archivar (error nuevo) y requieren autorización en `/story`.
+- **Anteriores:** la pieza 3 se publicó en la versión 0.7.0 (historias #1 a #10). Sus historias #11 y #12 son aquí la #4 y la #5. La pieza 2 se publicó en la 0.4.0.
+- **Balance calculado (ADR-020):** se calcula en cada consulta, sin tabla `balances`; los pagos confirmados entran en ese mismo cálculo.
+- **Deuda anotada:** al archivar un grupo, un pago pendiente queda pendiente para siempre: ya no se puede cancelar ni rechazar. Opciones sin decidir: cancelar los pendientes al archivar, o permitir cancelarlos en grupos archivados.
+- **Deuda anotada:** reintentar la creación de un gasto ya guardado puede responder `MEMBER_NOT_ACTIVE` si un participante salió entre los dos intentos.

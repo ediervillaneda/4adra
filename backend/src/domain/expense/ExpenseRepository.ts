@@ -9,7 +9,11 @@ export type ExpenseCreationResult =
   /** El autor ya había usado la clave con el mismo contenido: el gasto de entonces, sin crear otro. */
   | { status: 'REPLAYED'; expense: Expense }
   /** El autor ya había usado la clave con otro contenido. */
-  | { status: 'IDEMPOTENCY_CONFLICT' };
+  | { status: 'IDEMPOTENCY_CONFLICT' }
+  | { status: 'MEMBER_NOT_ACTIVE' }
+  | { status: 'GROUP_NOT_FOUND' }
+  | { status: 'GROUP_ARCHIVED' }
+  | { status: 'PERMISSION_DENIED' };
 
 export interface ExpenseRevision {
   id: string;

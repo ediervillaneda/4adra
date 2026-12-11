@@ -18,7 +18,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [ ] Entidades: `User`, `Group`, `Membership`, `Invitation`, `Expense`, `Split`, `Settlement`, `Balance`, `Category`, `AuditLog` (`docs/DomainModel.md`).
 - [ ] `SplitStrategy`: `Equal`, `ExactAmount`, `Percentage`, `Shares` — con residuales deterministas por `UserId` ascendente (`docs/Algorithms.md`).
 - [ ] `BalanceCalculator` (estrategia `Classic`): `Σ Pagado = Σ Consumido`, `Σ Balance = 0`, idempotente (`docs/domain/Balance.md`).
-- [ ] `SettlementGenerator`/`DebtOptimizer` con estrategia `MinimumTransactions` (greedy determinista) (`docs/Algorithms.md`).
+- [x] `SettlementStrategy` con `MinimumTransactions` (greedy determinista) (`docs/Algorithms.md`).
 - [ ] `CurrencyConverter` con estrategia `HistoricRate` (tasa congelada por gasto).
 - [ ] `RoundingStrategy` `HalfEven` por defecto.
 - [ ] Errores de dominio específicos: `GroupNotFoundException`, `ExpenseNotFoundException`, `PermissionDeniedException`, `CurrencyMismatchException`, `InvalidSplitException` (`docs/Architecture.md`).
@@ -27,17 +27,20 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 
 - [x] `CreateGroup` (y `ListMyGroups`).
 - [x] `GetGroup` y `ListGroupMembers` (solo para miembros activos; si no, `GROUP_NOT_FOUND`).
-- [x] `ArchiveGroup` (solo Owner; archivar de nuevo responde igual; un grupo archivado rechaza cualquier cambio con `409 GROUP_ARCHIVED`).
+- [x] `ArchiveGroup` (solo Owner y con todos los balances en cero, incluidos los de exmiembros; archivar de nuevo responde igual. La escritura comprueba los gastos activos y los pagos confirmados del cálculo (pieza 4, historia #5)).
 - [x] `InviteMember` (Owner/Administrator; solo correos de la lista de acceso; reinvitar devuelve la pendiente vigente).
 - [x] `ListMyInvitations`, `AcceptInvitation`, `DeclineInvitation` (solo el destinatario; una invitación ajena es `INVITATION_NOT_FOUND`; aceptar crea el perfil si falta y no duplica una membresía activa).
 - [x] `CreateInviteLink`, `GetInviteLink`, `JoinGroupWithInviteLink` (crear: Owner/Administrator, reemplaza el anterior; unirse: entra como Member, crea el perfil si falta y no duplica una membresía activa).
 - [x] `ChangeMemberRole` (solo Owner; el grupo conserva al menos un Owner, `409 LAST_OWNER`).
-- [x] `RemoveMember` (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo). El bloqueo por balance ≠ 0 entra con los gastos (pieza 3).
-- [x] `LeaveGroup` (cualquier rol; el único Owner recibe `409 LAST_OWNER`). El bloqueo por balance ≠ 0 entra con los gastos (pieza 3).
+- [x] `RemoveMember` (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo). Si el balance es distinto de cero, responde `409 MEMBER_HAS_BALANCE` (pieza 4, historia #4).
+- [x] `LeaveGroup` (cualquier rol; el único Owner recibe `409 LAST_OWNER`). Si el balance es distinto de cero, responde `409 MEMBER_HAS_BALANCE` (pieza 4, historia #4).
 - [x] `CreateExpense`, `ListExpenses`, `GetExpense` y `UpdateExpense`, con los cuatro tipos de reparto del MVP. La edición requiere `If-Match` e `Idempotency-Key` (pieza 3, historia #8).
+- [x] La escritura de `CreateExpense` comprueba que el grupo siga activo y el autor conserve una membresía activa con permiso (pieza 4, historia #5).
 - [x] `DeleteExpense` y `RestoreExpense` con `If-Match`, control de permisos y reintento sin efectos al alcanzar el estado solicitado.
 - [x] `CalculateBalances`: calculado en cada consulta (ADR-020), sin ciclo `BalanceDirty`; hecho en la historia #3 de la pieza 3.
-- [ ] `GenerateSettlementSuggestions`, `CreateSettlement`, `ConfirmSettlement`, `CancelSettlement`, `RejectSettlement`.
+- [x] `GetSettlementSuggestions` con `MinimumTransactions` sobre los balances actuales, sin persistencia (pieza 4, historia #1).
+- [x] Registro, listado y confirmación de pagos pendientes (pieza 4, historia #2).
+- [x] Cancelación y rechazo de pagos pendientes, con control de versión, idempotencia y auditoría (pieza 4, historia #3).
 - [ ] `UpdateProfile` (`GET/PATCH /me`).
 - [ ] Idempotencia vía `Idempotency-Key` en las mutaciones que la requieren (`docs/Security.md`, `docs/ApiSpecification.md`).
 
@@ -48,7 +51,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `D1InvitationRepository` (migración `0004_invitations`; aceptar cierra la invitación y crea la membresía en un solo `db.batch`).
 - [x] `D1InviteLinkRepository` (migración `0005_invite_links`; solo el hash del código; reemplazar el enlace anterior y crear el nuevo en un solo `db.batch`).
 - [x] `D1ExpenseRepository` guarda el gasto, su reparto y, al editar, la revisión anterior en un solo `db.batch` (migración `0009`).
-- [ ] `D1MembershipRepository`, `D1SettlementRepository`, `D1BalanceRepository`, con sus migraciones SQL (`docs/examples/D1Schema.sql`).
+- [x] `D1SettlementRepository` persiste pagos y aplica transiciones condicionales con auditoría en el mismo batch (migraciones `0010` y `0011`).
+- [ ] `D1MembershipRepository`, `D1BalanceRepository`, con sus migraciones SQL (`docs/examples/D1Schema.sql`).
 - [x] ~~IDs deterministas `{groupId}_{userId}` para `groupMembers` (ADR-010)~~: en D1 lo reemplaza `UNIQUE (group_id, user_id)` en `group_members`.
 - [x] `BetterAuthAuthenticationProvider` (sesión por cookie, Google) — Fase 0.
 - [ ] Adaptador de adjuntos en R2 (binding del Worker) con URL firmada de 15 minutos (ADR-011).
@@ -63,6 +67,9 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 
 ### PWA (MVP)
 
+- [x] Cancelar y rechazar pagos pendientes desde el historial según los permisos de la API (pieza 4, historia #3), con confirmación en diálogo y actualización de estado.
+- [ ] Verificar manualmente la cancelación y el rechazo con dos cuentas a 400 px.
+
 - [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 1 — MVP" (autenticación/perfil, grupos y miembros, gastos, balances y liquidaciones).
 - [ ] Autenticación ("Continuar con Google" con el cliente de Better Auth) y perfil.
 - [x] Crear y listar grupos (Inicio y `/grupos/nuevo`).
@@ -74,12 +81,16 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Cambiar el rol de un miembro (diálogo "Cambiar rol" en el detalle, solo Owner).
 - [x] Remover a un miembro (confirmación en el detalle), y reingreso por invitación o enlace.
 - [x] Salir del grupo (confirmación en el detalle, vuelve a Inicio).
+- [x] Mostrar el motivo en los diálogos de salida y remoción cuando hay saldo pendiente. Ambos permanecen abiertos (pieza 4, historia #4).
+- [x] Mostrar el motivo en el diálogo de archivado si queda algún saldo. El diálogo permanece abierto (pieza 4, historia #5).
 - [x] Editar el nombre y la descripción del grupo (`/grupos/:groupId/editar`, Owner y Administrador).
 - [x] Crear, listar, consultar y editar gastos con reparto Equal, ExactAmount, Percentage o Shares.
 - [x] Eliminar gastos desde el detalle, con confirmación, control de versión y reintento idempotente.
 - [x] Listar y restaurar gastos eliminados desde la pestaña Gastos, con control de versión y reintento idempotente.
 - [x] Ver balances del grupo.
-- [ ] Ver sugerencias de liquidación y confirmar una liquidación.
+- [x] Ver sugerencias de liquidación en la pestaña Balances (pieza 4, historia #1).
+- [x] Registrar un pago, verlo pendiente y confirmarlo para actualizar balances y sugerencias (pieza 4, historia #2).
+- [ ] Verificar manualmente el flujo de pago con dos cuentas a 400 px.
 - [ ] Estados sellados `Loading/Content/Empty/Error` en cada pantalla (`docs/CodingStandards.md`).
 - [ ] Ningún cálculo financiero implementado en el cliente (solo presentación de lo que devuelve el backend).
 

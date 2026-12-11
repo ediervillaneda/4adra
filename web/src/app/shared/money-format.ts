@@ -18,12 +18,20 @@ export function formatMoney(amount: string, currency: string): string {
 
 /** El día del gasto (guardado a las 00:00 Z) en UTC, para que no cambie con la zona horaria: "17 nov 2026". */
 export function formatExpenseDate(isoDate: string): string {
+  return formatCalendarDate(isoDate, 'UTC');
+}
+
+export function formatPaymentDate(isoDate: string): string {
+  return formatCalendarDate(isoDate);
+}
+
+function formatCalendarDate(isoDate: string, timeZone?: string): string {
   // Por partes: cada motor arma distinto el texto completo ("17 de nov de 2026", "17 nov. 2026").
   const parts = new Intl.DateTimeFormat(LOCALE, {
     day: 'numeric',
     month: 'short',
     year: 'numeric',
-    timeZone: 'UTC',
+    ...(timeZone ? { timeZone } : {}),
   }).formatToParts(new Date(isoDate));
   const part = (type: Intl.DateTimeFormatPartTypes): string =>
     parts.find((candidate) => candidate.type === type)?.value.replace('.', '') ?? '';

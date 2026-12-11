@@ -41,14 +41,14 @@ Define el contrato HTTP público para el cliente web (PWA). Un Cloudflare Worker
 | 401 | `UNAUTHENTICATED` | Cookie de sesión ausente, alterada o expirada |
 | 403 | `PERMISSION_DENIED` | Permisos insuficientes |
 | 404 | `GROUP_NOT_FOUND` | Recurso inexistente o no visible |
-| 409 | `STALE_VERSION`, `CONFLICT`, `GROUP_ARCHIVED`, `IDEMPOTENCY_CONFLICT` | Conflicto de concurrencia o de estado |
+| 409 | `STALE_VERSION`, `CONFLICT`, `GROUP_ARCHIVED`, `GROUP_HAS_BALANCES`, `IDEMPOTENCY_CONFLICT` | Conflicto de concurrencia o de estado |
 | 422 | `CURRENCY_MISMATCH`, `MEMBER_NOT_ACTIVE` | Regla de dominio incumplida |
 | 429 | `RATE_LIMITED` | Límite de solicitudes |
 | 500 | `INTERNAL_ERROR` | Error inesperado |
 
 Listas: `limit` entre 1 y 100 (25 por defecto) y `pageToken` para paginación.
 
-La tabla anterior es un resumen; cada recurso documenta su catálogo completo de códigos en `docs/api/*.md` (por ejemplo `MEMBER_ALREADY_ACTIVE`, `LAST_OWNER`, `OUTSTANDING_BALANCE` en `Members.md`, o `SELF_SETTLEMENT`, `SETTLEMENT_AMOUNT_EXCEEDS_DEBT` en `Settlements.md`).
+La tabla anterior es un resumen; cada recurso documenta su catálogo completo de códigos en `docs/api/*.md` (por ejemplo `MEMBER_ALREADY_ACTIVE`, `LAST_OWNER`, `MEMBER_HAS_BALANCE` en `Members.md`, o `SELF_SETTLEMENT`, `SETTLEMENT_AMOUNT_EXCEEDS_DEBT` en `Settlements.md`).
 
 ## Recursos
 
@@ -67,7 +67,7 @@ La tabla anterior es un resumen; cada recurso documenta su catálogo completo de
 | `GET /groups` | Lista grupos del usuario |
 | `GET /groups/{groupId}` | Consulta grupo |
 | `PATCH /groups/{groupId}` | Edita el nombre y la descripción (Owner/Administrator; la moneda base no cambia) |
-| `POST /groups/{groupId}/archive` | Archiva el grupo (solo Owner; irreversible desde la app): queda de solo lectura y sus mutaciones responden `409 GROUP_ARCHIVED` |
+| `POST /groups/{groupId}/archive` | Archiva el grupo (solo Owner; irreversible desde la app) si todos los balances, incluidos los de exmiembros, están en cero. Si queda saldo, devuelve `409 GROUP_HAS_BALANCES`. Si ya estaba archivado, devuelve `200` sin cambios |
 | `GET /groups/{groupId}/members` | Lista miembros |
 | `POST /groups/{groupId}/members/invitations` | Invita miembro |
 | `GET /invitations` | Lista las invitaciones pendientes y vigentes dirigidas al correo del actor |
@@ -77,8 +77,8 @@ La tabla anterior es un resumen; cada recurso documenta su catálogo completo de
 | `GET /invite-links/{code}` | Muestra a qué grupo invita un enlace vigente |
 | `POST /invite-links/{code}/join` | El actor entra como Member al grupo del enlace |
 | `PATCH /groups/{groupId}/members/{userId}` | Cambia el rol de un miembro activo (Owner) |
-| `DELETE /groups/{groupId}/members/{userId}` | Remueve a un miembro activo (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo) |
-| `POST /groups/{groupId}/leave` | El actor abandona el grupo (cualquier rol; un Owner, solo si queda otro Owner; sin deuda pendiente desde la pieza 3) |
+| `DELETE /groups/{groupId}/members/{userId}` | Remueve a un miembro activo (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo; exige balance cero) |
+| `POST /groups/{groupId}/leave` | El actor abandona el grupo (cualquier rol; un Owner, solo si queda otro Owner; exige balance cero) |
 
 ```json
 POST /groups
@@ -90,11 +90,13 @@ POST /groups
 }
 ```
 
+Salir y remover devuelven `409 MEMBER_HAS_BALANCE` cuando el balance de la persona es positivo o negativo. El cálculo incluye los gastos activos y los pagos confirmados. Si cambian durante la operación, se vuelve a evaluar antes de modificar la membresía.
+
 ### Gastos
 
 | Método y ruta | Descripción |
 |---|---|
-| `POST /groups/{groupId}/expenses` | Registra gasto y splits |
+| `POST /groups/{groupId}/expenses` | Registra un gasto y su reparto. Al escribir verifica el estado del grupo, la membresía activa y el rol del autor |
 | `GET /groups/{groupId}/expenses` | Lista gastos activos (predeterminado) o eliminados con `status=DELETED` en un grupo activo, para Owner, Administrator y Member |
 | `GET /groups/{groupId}/expenses/{expenseId}` | Consulta gasto |
 | `PATCH /groups/{groupId}/expenses/{expenseId}` | Edita un gasto activo con el cuerpo completo del alta, `If-Match` e `Idempotency-Key` |
@@ -130,11 +132,12 @@ El servidor valida miembros activos, congela tasa y versión del perfil, y guard
 |---|---|
 | `GET /groups/{groupId}/balances` | Obtiene el balance calculado al consultar (ADR-020) |
 | `POST /groups/{groupId}/balances/recalculate` | Recálculo administrativo autorizado |
-| `GET /groups/{groupId}/settlement-suggestions` | Genera sugerencias sin persistir pagos |
-| `POST /groups/{groupId}/settlements` | Registra liquidación pendiente |
-| `GET /groups/{groupId}/settlements` | Lista liquidaciones |
-| `POST /groups/{groupId}/settlements/{settlementId}/confirm` | Confirma liquidación |
-| `POST /groups/{groupId}/settlements/{settlementId}/cancel` | Cancela una pendiente |
+| `GET /groups/{groupId}/settlement-suggestions` | Genera sugerencias en moneda base a partir del balance de la consulta. Acceso para cualquier miembro activo, incluido ReadOnly y en grupos archivados. Devuelve `404 GROUP_NOT_FOUND` a quienes carecen de membresía activa. Ignora `profileId` e `includeZeroBalances` |
+| `POST /groups/{groupId}/settlements` | Registra un pago en moneda base con `Idempotency-Key` |
+| `GET /groups/{groupId}/settlements` | Lista el historial para cualquier miembro activo, incluido Solo lectura y grupos archivados |
+| `POST /groups/{groupId}/settlements/{settlementId}/confirm` | Confirma un pendiente con `If-Match` e `Idempotency-Key` |
+| `POST /groups/{groupId}/settlements/{settlementId}/cancel` | Cancela un pendiente con `If-Match` e `Idempotency-Key`, sin cuerpo |
+| `POST /groups/{groupId}/settlements/{settlementId}/reject` | Rechaza un pendiente con `If-Match` e `Idempotency-Key`, sin cuerpo |
 
 ```json
 POST /groups/grp_123/settlements
@@ -142,13 +145,11 @@ POST /groups/grp_123/settlements
   "fromUser": "usr_juan",
   "toUser": "usr_ana",
   "amount": "250.00",
-  "currency": "USD",
-  "method": "BANK_TRANSFER",
   "note": "Hotel"
 }
 ```
 
-Una confirmada no se modifica; una corrección se registra como operación compensatoria.
+Solo quien recibe, un Owner o un Administrator puede confirmar o rechazar, con excepción de quien paga. Cancela quien paga o, si es exmiembro, quien recibe o un Owner. Registrar y confirmar validan los saldos vigentes de ambas partes. Solo la confirmación cambia los balances y las sugerencias en las siguientes consultas. Las respuestas incluyen `canConfirm`, `canCancel` y `canReject`. Ver [Liquidaciones](api/Settlements.md) para los permisos y errores.
 
 ### Categorías
 

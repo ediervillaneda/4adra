@@ -1,3 +1,7 @@
+import { GetGroupBalancesUseCase } from '../../src/application/balance/GetGroupBalancesUseCase';
+import { ClassicBalanceStrategy } from '../../src/domain/balance/ClassicBalanceStrategy';
+import { InMemoryExpenseRepository } from './InMemoryExpenseRepository';
+import { InMemorySettlementRepository } from './InMemorySettlementRepository';
 import { AuthenticatedActor } from '../../src/domain/auth/AuthenticatedActor';
 import { Group } from '../../src/domain/group/Group';
 import { GroupId } from '../../src/domain/group/GroupId';
@@ -39,6 +43,7 @@ interface SeededInvitation {
 export interface InvitationScenario {
   users: InMemoryUserRepository;
   groups: InMemoryGroupRepository;
+  balances: GetGroupBalancesUseCase;
   invitations: InMemoryInvitationRepository;
   seedInvitation: (seed: SeededInvitation) => void;
   joinAs: (groupId: string, role: MemberRole) => void;
@@ -90,6 +95,13 @@ export function invitationScenario(): InvitationScenario {
   return {
     users,
     groups,
+    balances: new GetGroupBalancesUseCase(
+      groups,
+      new InMemoryExpenseRepository(),
+      new ClassicBalanceStrategy(),
+      () => NOW,
+      new InMemorySettlementRepository(),
+    ),
     invitations,
     seedInvitation: (seed): void => {
       const createdAt = seed.createdAt ?? SENT;

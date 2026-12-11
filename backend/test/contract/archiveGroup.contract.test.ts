@@ -14,7 +14,7 @@ import { Email } from '../../src/domain/user/Email';
 import { InMemoryUserRepository } from '../support/InMemoryUserRepository';
 import { inMemoryGroupUseCases } from '../support/inMemoryGroupUseCases';
 
-type SchemaName = 'Group' | 'Error';
+type SchemaName = 'Group' | 'Error' | 'ArchiveConflict';
 
 function schemaValidator(schema: SchemaName): ValidateFunction {
   const openapiPath = path.resolve(__dirname, '../../../docs/api/openapi.yaml');
@@ -24,9 +24,13 @@ function schemaValidator(schema: SchemaName): ValidateFunction {
   >;
   const ajv = new Ajv({ strict: false });
   ajv.addSchema(openapiDocument, 'openapi.yaml');
-  const validate = ajv.getSchema(`openapi.yaml#/components/schemas/${schema}`);
+  const pointer =
+    schema === 'ArchiveConflict'
+      ? '/paths/~1groups~1{groupId}~1archive/post/responses/409/content/application~1json/schema'
+      : `/components/schemas/${schema}`;
+  const validate = ajv.getSchema(`openapi.yaml#${pointer}`);
   if (!validate) {
-    throw new Error(`No se pudo resolver components/schemas/${schema} en openapi.yaml`);
+    throw new Error(`No se pudo resolver ${pointer} en openapi.yaml`);
   }
   return validate;
 }
@@ -77,6 +81,8 @@ describe('Contrato de archivar el grupo contra docs/api/openapi.yaml', () => {
             headers: {
               cookie: 'better-auth.session_token=valid',
               'content-type': 'application/json',
+              'idempotency-key': crypto.randomUUID(),
+              'if-match': '1',
             },
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           },
@@ -88,7 +94,7 @@ describe('Contrato de archivar el grupo contra docs/api/openapi.yaml', () => {
       expect(response.status).toBe(status);
       const errorBody: { error: { code: string } } = await response.json();
       expect(errorBody.error.code).toBe(code);
-      expectValid(schemaValidator('Error'), errorBody);
+      expectValid(schemaValidator(status === 409 ? 'ArchiveConflict' : 'Error'), errorBody);
     };
 
     const group: { data: { id: string } } = await (
@@ -107,6 +113,23 @@ describe('Contrato de archivar el grupo contra docs/api/openapi.yaml', () => {
     await expectError(await call(archive, 'POST'), 404, 'GROUP_NOT_FOUND');
 
     actor = actorFor('usr_ana', 'Ana');
+    const expense = await call(`/api/v1/groups/${group.data.id}/expenses`, 'POST', {
+      title: 'Mercado',
+      paidBy: 'usr_ana',
+      amount: '100',
+      currency: 'COP',
+      expenseDate: '2026-11-12T00:00:00Z',
+      split: { type: 'EQUAL', participants: [{ userId: 'usr_juan' }] },
+    });
+    expect(expense.status).toBe(201);
+    const {
+      data: { id },
+    }: { data: { id: string } } = await expense.json();
+    await expectError(await call(archive, 'POST'), 409, 'GROUP_HAS_BALANCES');
+    expect((await call(`/api/v1/groups/${group.data.id}/expenses/${id}`, 'DELETE')).status).toBe(
+      200,
+    );
+
     const archived = await call(archive, 'POST');
     expect(archived.status).toBe(200);
     const archivedBody: { data: { status: string } } = await archived.json();

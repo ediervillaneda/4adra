@@ -18,7 +18,7 @@ Especifica los algoritmos financieros oficiales. Una misma entrada debe dar exac
 ## Balance
 
 ```text
-Balance = TotalPagado - TotalConsumido
+Balance = TotalPagado - TotalConsumido + TotalEnviado - TotalRecibido
 Σ Balance = 0
 ```
 
@@ -34,10 +34,10 @@ Ejecutarlo varias veces no altera el resultado: es idempotente.
 
 > **Estado actual (ADR-020):** el balance se calcula en cada consulta desde los gastos activos y sus repartos. No hay tabla `balances`, marca `BalanceDirty` ni recálculo; lo descrito abajo sobre la proyección queda diferido.
 
-Crear, editar, eliminar o restaurar un gasto y confirmar una liquidación marcan el grupo `BalanceDirty` (evento `BalanceMarkedDirty`, ver `docs/domain/Balance.md` y `docs/domain/Events.md`). El backend recalcula de forma atómica respecto a la proyección `balances` y, al terminar, persiste `calculatedAt`, limpia la marca `isDirty` y publica `BalanceRecalculated`.
+La siguiente consulta refleja las mutaciones financieras aplicadas. `calculatedAt` corresponde a esa consulta e `isDirty` es siempre `false` (ADR-020).
 
 - Un recálculo administrativo (`POST /groups/{groupId}/balances/recalculate`) es idempotente: si ya hay uno en curso, responde `409 BALANCE_RECALCULATION_IN_PROGRESS` o reutiliza la operación existente mediante `Idempotency-Key`, según `docs/api/Balances.md`.
-- Las sugerencias de liquidación (`GET /groups/{groupId}/settlement-suggestions`) nunca se generan sobre una proyección `isDirty`: el backend recalcula antes o informa el estado de recálculo en curso.
+- Las sugerencias de liquidación (`GET /groups/{groupId}/settlement-suggestions`) usan el balance calculado en la misma consulta (ADR-020).
 - Si el recálculo falla, se conserva o restaura la última proyección conocida y se registra el incidente; no se acepta una edición manual del balance como corrección.
 
 ## Estrategias de reparto
@@ -117,9 +117,9 @@ La estrategia por defecto es `MinimumTransactions` mediante una variante greedy 
 2. Ordenar acreedores por saldo descendente y `UserId` ascendente; ordenar deudores por deuda absoluta descendente y `UserId` ascendente.
 3. Tomar el primer acreedor y deudor, transferir `min(acreencia, deuda)`.
 4. Actualizar y retirar los que lleguen a cero.
-5. Repetir hasta que no existan deudas.
+5. Devolver los saldos restantes a sus listas y repetir desde el paso 2 hasta que no existan deudas.
 
-Ejemplo: Ana +300, Juan -100, Pedro -200 produce Juan → Ana 100 y Pedro → Ana 200. Complejidad esperada: `O(n log n)` usando colas priorizadas.
+Ejemplo: Ana +300, Juan -100, Pedro -200 produce Pedro → Ana 200 y luego Juan → Ana 100. Se reordenan las listas de acreedores y deudores en cada paso, con un coste de `O(n² log n)` en el peor caso.
 
 Nunca producir ciclos evitables (`A -> B`, `B -> C`, `C -> A`). La estrategia debe devolver sugerencias; registrar/confirmar una liquidación es una operación separada.
 
@@ -135,9 +135,9 @@ Si una estrategia tiene requisitos adicionales, debe validarlos antes de ejecuta
 
 ### Confirmación y deuda vigente
 
-Una sugerencia del optimizador no persiste nada; solo al crear una `Settlement` (`PENDING`) y confirmarla se afecta el balance. La confirmación revalida, dentro de la misma operación consistente, que la deuda aplicable sigue vigente: si el saldo cambió entre la creación y la confirmación y el importe ya no es válido, se responde `409 SETTLEMENT_AMOUNT_EXCEEDS_DEBT` y el cliente debe consultar balances antes de reintentar (`docs/api/Settlements.md`). El importe de la liquidación se valida contra la deuda expresada en la moneda base del grupo; la moneda de la liquidación debe ser una de las permitidas por el grupo.
+Una sugerencia del optimizador no persiste nada; solo al crear una `Settlement` (`PENDING`) y confirmarla se afecta el balance. La confirmación revalida, dentro de la misma operación consistente, que la deuda aplicable sigue vigente: si el saldo cambió entre la creación y la confirmación y el importe ya no es válido, se responde `409 SETTLEMENT_AMOUNT_EXCEEDS_DEBT` y el cliente debe consultar balances antes de reintentar (`docs/api/Settlements.md`). Registrar y confirmar validan el importe contra la deuda y el saldo a favor vigentes, ambos en la moneda base del grupo.
 
-Confirmar, cancelar y rechazar son idempotentes y auditables; una liquidación `CONFIRMED` nunca se edita, cancela ni elimina — una corrección se registra como una nueva liquidación compensatoria (`SettlementCompensated`), enlazada a la original cuando aplique.
+Registrar y confirmar son operaciones idempotentes y auditables. Una liquidación `CONFIRMED` es inmutable.
 
 ## Validaciones globales y casos límite
 
@@ -146,8 +146,8 @@ Siempre: `Σ Pagado = Σ Consumido` y `Σ Balance = 0` en moneda base del grupo.
 - Grupo vacío o un participante: balances cero.
 - Gasto consumido solo por su pagador: no crea deuda.
 - Gasto eliminado: no se borra físicamente y se excluye del cálculo.
-- Liquidaciones parciales y completas se aplican en el orden determinista de creación/confirmación.
-- Cambiar gasto, split, moneda o liquidación marca el grupo `BalanceDirty`; el backend recalcula el grupo.
+- Los pagos parciales y completos aportan al saldo una vez confirmados.
+- El cálculo lee los gastos activos con sus repartos y aplica los totales de pagos confirmados en la misma moneda.
 
 ## Complejidad y pruebas
 
@@ -156,7 +156,7 @@ Siempre: `Σ Pagado = Σ Consumido` y `Σ Balance = 0` en moneda base del grupo.
 | Repartos Equal/Percentage/Exact/Shares/Custom | O(n) |
 | Conversión de moneda (por gasto) | O(1) |
 | Recalcular balances | O(g + s + l) |
-| Optimización de deudas | O(n log n) |
+| Optimización de deudas | O(n² log n) |
 
 Donde `n` es el número de participantes del reparto y `g`, `s`, `l` son gastos, splits y liquidaciones activos del grupo, respectivamente.
 

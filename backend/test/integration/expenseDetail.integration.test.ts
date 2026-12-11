@@ -91,6 +91,8 @@ describe('Detalle de un gasto (Worker + D1 + Better Auth)', () => {
       paid: '0',
       consumed: '0',
       balance: '0',
+      sent: '0',
+      received: '0',
     });
 
     expect((await patchRole(owner, group, member.userId, 'READ_ONLY')).status).toBe(200);
@@ -175,6 +177,8 @@ describe('Detalle de un gasto (Worker + D1 + Better Auth)', () => {
       paid: '90000',
       consumed: '90000',
       balance: '0',
+      sent: '0',
+      received: '0',
     });
     expect((await request(owner, path, 'DELETE', '3')).status).toBe(200);
     const stale = await restore(owner);

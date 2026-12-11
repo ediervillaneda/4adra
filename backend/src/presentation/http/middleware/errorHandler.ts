@@ -13,6 +13,8 @@ const STATUS_BY_CODE: Record<string, ContentfulStatusCode> = {
   PERMISSION_DENIED: 403,
   MEMBER_NOT_FOUND: 404,
   LAST_OWNER: 409,
+  MEMBER_HAS_BALANCE: 409,
+  GROUP_HAS_BALANCES: 409,
   CANNOT_REMOVE_SELF: 409,
   GROUP_ARCHIVED: 409,
   STALE_VERSION: 409,
@@ -30,6 +32,9 @@ const STATUS_BY_CODE: Record<string, ContentfulStatusCode> = {
   CURRENCY_MISMATCH: 422,
   IDEMPOTENCY_CONFLICT: 409,
   EXPENSE_NOT_FOUND: 404,
+  SETTLEMENT_NOT_FOUND: 404,
+  SETTLEMENT_AMOUNT_EXCEEDS_DEBT: 409,
+  INVALID_SETTLEMENT_STATE: 409,
 };
 
 /** Traduce errores a HTTP con el sobre estándar; nunca filtra detalles internos. */

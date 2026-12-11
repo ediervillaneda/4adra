@@ -78,8 +78,9 @@ Formulario -> ViewModel -> Worker (/api/v1) -> validación/autorización
 ### Liquidar
 
 ```text
-Solicitud -> Worker (/api/v1) -> SettlementUseCase -> DebtOptimizer
--> SettlementRepository -> D1 -> balance actualizado -> SettlementCreated
+Solicitud -> Worker (/api/v1) -> CreateSettlementUseCase o ConfirmSettlementUseCase
+-> ClassicBalanceStrategy (saldo vigente) -> SettlementRepository -> D1 (escritura condicional y auditoría)
+Consulta de balances o sugerencias -> ClassicBalanceStrategy (gastos activos y pagos confirmados)
 ```
 
 ## Repositorios e inyección de dependencias

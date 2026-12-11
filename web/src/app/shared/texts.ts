@@ -70,6 +70,8 @@ export const TEXTS = {
     leaveGroupMessage:
       'Dejarás de ver el grupo. Podrás volver si te invitan de nuevo o entras con un enlace.',
     leaveGroupErrors: {
+      MEMBER_HAS_BALANCE: 'Para salir del grupo, primero debes quedar al día.',
+      STALE_VERSION: 'El balance del grupo cambió. Vuelve a intentarlo.',
       LAST_OWNER: LAST_OWNER_MESSAGE,
       GROUP_ARCHIVED: GROUP_ARCHIVED_MESSAGE,
     } as Record<string, string>,
@@ -78,6 +80,8 @@ export const TEXTS = {
     archiveGroupMessage:
       'No se puede deshacer. El grupo pasará a "Archivados": sus miembros lo seguirán viendo, pero nadie podrá cambiarlo.',
     archiveGroupErrors: {
+      GROUP_HAS_BALANCES: 'Para archivar el grupo, primero todos deben quedar al día.',
+      STALE_VERSION: 'El balance del grupo cambió. Vuelve a intentarlo.',
       PERMISSION_DENIED: 'Solo el Propietario puede archivar el grupo.',
     } as Record<string, string>,
     archivedBanner: 'Grupo archivado: puedes ver sus datos y sus miembros, pero no cambiarlos.',
@@ -86,6 +90,8 @@ export const TEXTS = {
     removeMemberMessage:
       'Dejará de ver el grupo. Podrá volver si lo invitas de nuevo o entra con un enlace.',
     removeMemberErrors: {
+      MEMBER_HAS_BALANCE: 'Para remover a esta persona, primero debe quedar al día.',
+      STALE_VERSION: 'El balance del grupo cambió. Vuelve a intentarlo.',
       CANNOT_REMOVE_SELF: 'No puedes removerte a ti mismo; para irte, sal del grupo.',
       MEMBER_NOT_FOUND: 'Esa persona ya no es miembro del grupo.',
       PERMISSION_DENIED: 'No tienes permiso para remover a esta persona.',
@@ -133,9 +139,59 @@ export const TEXTS = {
     empty: 'Todavía no hay gastos que repartir',
     paid: (amount: string) => `Pagó ${amount}`,
     consumed: (amount: string) => `Consumió ${amount}`,
+    payments: (sent: string, received: string) => `Pagos: envió ${sent} · recibió ${received}`,
     owed: (amount: string) => `Le deben ${amount}`,
     owes: (amount: string) => `Debe ${amount}`,
     settled: 'Al día',
+    suggestionsTitle: 'Quién paga a quién',
+    suggestionsLoading: 'Cargando sugerencias…',
+    suggestionsEmpty: 'No hay nada que saldar',
+    suggestion: (from: string, to: string, amount: string) => `${from} le paga a ${to} ${amount}`,
+  },
+  settlements: {
+    tabTitle: 'Liquidaciones',
+    loading: 'Cargando pagos…',
+    loadError: 'No se pudo cargar el historial de pagos.',
+    retry: 'Reintentar',
+    empty: 'Todavía no hay pagos registrados.',
+    register: 'Registrar pago',
+    confirm: 'Confirmar',
+    confirmTitle: 'Confirmar pago',
+    confirmMessage: (transfer: string) =>
+      `¿Confirmas este pago? ${transfer}. El pago se aplicará a los balances del grupo.`,
+    cancel: 'Cancelar',
+    cancelTitle: 'Cancelar pago',
+    cancelMessage: (transfer: string) => `¿Quieres cancelar este pago? ${transfer}.`,
+    reject: 'Rechazar',
+    rejectTitle: 'Rechazar pago',
+    rejectMessage: (transfer: string) => `¿Quieres rechazar este pago? ${transfer}.`,
+    dismiss: 'Volver',
+    status: {
+      PENDING: 'Pendiente',
+      CONFIRMED: 'Confirmado',
+      CANCELLED: 'Cancelado',
+      REJECTED: 'Rechazado',
+    },
+    from: 'Quién paga',
+    to: 'Quién recibe',
+    choose: 'Selecciona una persona',
+    amount: (currency: string) => `Monto (${currency})`,
+    note: 'Nota (opcional)',
+    transfer: (from: string, to: string, amount: string) => `${from} pagó ${amount} a ${to}`,
+    errors: {
+      SETTLEMENT_AMOUNT_EXCEEDS_DEBT:
+        'El pago supera la deuda de quien paga o el saldo a favor de quien recibe.',
+      SELF_SETTLEMENT: 'Elige personas distintas para enviar y recibir el pago.',
+      INVALID_SETTLEMENT_AMOUNT:
+        'Escribe un monto positivo válido. Usa un punto para los decimales.',
+      PERMISSION_DENIED: 'No tienes permiso para realizar esta acción.',
+      GROUP_ARCHIVED: GROUP_ARCHIVED_MESSAGE,
+      STALE_VERSION: 'El pago o los balances cambiaron.',
+      INVALID_SETTLEMENT_STATE: 'El pago ya no está pendiente.',
+      SETTLEMENT_NOT_FOUND: 'No se encontró el pago.',
+      VALIDATION_ERROR: 'Revisa los datos del pago e intenta de nuevo.',
+      IDEMPOTENCY_CONFLICT: 'El intento ya se usó para otro pago.',
+    } as Readonly<Record<string, string>>,
   },
   expenses: {
     tabTitle: 'Gastos',

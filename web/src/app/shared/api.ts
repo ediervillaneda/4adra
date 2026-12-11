@@ -183,6 +183,8 @@ export interface BalanceMember {
   userId: string;
   paid: string;
   consumed: string;
+  sent: string;
+  received: string;
   balance: string;
 }
 
@@ -193,4 +195,34 @@ export interface GroupBalances {
   calculatedAt: string;
   isDirty: boolean;
   members: BalanceMember[];
+}
+
+export interface GroupSettlementSuggestions {
+  groupId: string;
+  currency: string;
+  calculationProfile: { id: string; version: number };
+  strategy: 'MINIMUM_TRANSACTIONS';
+  basedOnCalculatedAt: string;
+  suggestions: { fromUser: string; toUser: string; amount: string }[];
+}
+
+export interface NewSettlementRequest {
+  fromUser: string;
+  toUser: string;
+  amount: string;
+  note?: string;
+}
+
+export interface Settlement extends Omit<NewSettlementRequest, 'note'> {
+  id: string;
+  groupId: string;
+  currency: string;
+  note: string | null;
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'REJECTED';
+  createdAt: string;
+  confirmedAt: string | null;
+  resourceVersion: number;
+  canConfirm: boolean;
+  canCancel: boolean;
+  canReject: boolean;
 }

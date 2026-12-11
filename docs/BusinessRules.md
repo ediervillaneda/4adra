@@ -19,14 +19,14 @@ Define qué operaciones están permitidas y cómo se comporta la plataforma. Est
 
 Un usuario puede crear y pertenecer a grupos, registrar gastos y confirmar liquidaciones. No puede acceder ni modificar grupos sin pertenencia, ni borrar auditoría.
 
-Un miembro no puede abandonar el grupo ni ser removido mientras su balance en ese grupo sea distinto de cero: debe liquidarse (total o parcialmente hasta llegar a cero) antes de que la salida sea válida. No existe excepción por política de grupo para esta regla.
+Para salir del grupo o ser removido, el miembro debe tener un balance exactamente en cero. Un saldo a favor y una deuda bloquean ambas operaciones con `MEMBER_HAS_BALANCE`. Solo cuentan los gastos activos y los pagos confirmados. Se permite salir con un pago pendiente si el balance es cero. El pago pendiente no puede confirmarse mientras el balance no lo permita y puede cancelarse o rechazarse según los permisos vigentes.
 
-Un grupo debe conservar al menos un propietario, puede tener administradores, gastos y archivarse; archivarlo no elimina sus registros.
+Un grupo debe conservar al menos un propietario, puede tener administradores, gastos y archivarse; archivarlo conserva sus registros. Solo un Owner puede archivarlo y todos los balances, incluidos los de exmiembros, deben estar en cero. Los pagos pendientes no afectan el balance. El archivado comprueba que los gastos activos y los pagos confirmados del cálculo sigan vigentes.
 
 | Rol | Permisos principales |
 |---|---|
 | Owner | Administrar, roles, miembros y archivo |
-| Administrator | Gastos, invitaciones y confirmación de liquidaciones |
+| Administrator | Gastos, invitaciones, confirmación y rechazo de liquidaciones |
 | Member | Registrar, editar y eliminar cualquier gasto activo del grupo, comentar y consultar balances |
 | ReadOnly | Consultar información |
 
@@ -55,12 +55,12 @@ Cada grupo tiene un `CalculationProfile` versionado. Determina estrategias de di
 ## Balances y liquidaciones
 
 ```text
-Balance = Pagado - Consumido
+Balance = Pagado - Consumido + Enviado - Recibido
 ```
 
 Positivo: recibe; negativo: paga; cero: saldado. La suma de balances de un grupo es cero.
 
-Una liquidación no modifica gastos; solo reduce deuda. Estados: `Pending`, `Confirmed`, `Rejected`, `Cancelled`. Al confirmarse, actualiza balances y genera auditoría y evento. No puede tener importe menor o igual a cero, origen igual a destino ni exceder la deuda aplicable.
+Una liquidación pendiente puede pasar a confirmada, cancelada o rechazada. Las tres transiciones registran auditoría. Solo la confirmación aplica el pago a los balances. Al registrar y confirmar, el importe debe ser positivo, origen y destino deben diferir, y el monto no puede superar la deuda del origen ni el saldo a favor del destino. Ver [Liquidaciones](api/Settlements.md) para los permisos de registro, confirmación, cancelación y rechazo.
 
 ## Adjuntos, comentarios y categorías
 
@@ -70,7 +70,7 @@ Las categorías son un catálogo global gestionado por la plataforma, común a t
 
 Usar soft delete (`ACTIVE`, `ARCHIVED`, `DELETED`). Nunca eliminar físicamente auditoría, liquidaciones confirmadas ni tasas históricas.
 
-Crear, editar, eliminar, restaurar, confirmar y cancelar son auditables. Las invitaciones, gastos, modificaciones, liquidaciones, roles, eliminaciones y archivado generan notificaciones pertinentes.
+Crear, editar, eliminar, restaurar, confirmar, cancelar y rechazar son operaciones auditables. Las invitaciones, gastos, modificaciones, liquidaciones, roles, eliminaciones y archivado generan notificaciones pertinentes.
 
 ## Reglas de consistencia
 

@@ -24,7 +24,7 @@ function removeScenario(): RemoveScenario {
   const base = invitationScenario();
   return {
     ...base,
-    removeMember: new RemoveMemberUseCase(base.groups, () => NOW),
+    removeMember: new RemoveMemberUseCase(base.groups, base.balances, () => NOW),
     activeMemberIds: async () =>
       (await base.groups.listActiveMembers(GroupId.fromString('grp_casa')))
         .map((member) => member.userId.toString())

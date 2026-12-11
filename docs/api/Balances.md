@@ -3,8 +3,8 @@
 > **Área:** API / Balances y sugerencias de liquidación  
 > **Versión API:** v1
 
-> **Estado actual (ADR-020):** el balance se calcula en cada consulta desde los gastos activos y sus repartos. No hay tabla `balances`, marca `BalanceDirty` ni recálculo; lo descrito abajo sobre la proyección queda diferido.
-> `POST .../balances/recalculate` y las sugerencias de liquidación todavía no existen.
+> **Estado actual (ADR-020):** el balance se calcula en cada consulta desde los gastos activos, sus repartos y los pagos confirmados. No hay tabla `balances`, marca `BalanceDirty` ni recálculo; lo descrito abajo sobre la proyección queda diferido.
+> `POST .../balances/recalculate` queda diferido.
 
 ## Alcance
 
@@ -16,7 +16,7 @@ Los balances son una proyección regenerable, no una fuente editable de verdad. 
 GET /api/v1/groups/{groupId}/balances
 ```
 
-Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. `members` trae a todos los miembros activos y a quien ya no lo es pero aparece en algún gasto (la PWA solo lo muestra si su saldo no es cero), por `userId` ascendente. Respuesta `200`:
+Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. `members` trae a todos los miembros activos y a quien ya no lo es pero aparece en un gasto activo o un pago confirmado (la PWA muestra a exmiembros con saldo o pagos), por `userId` ascendente. Respuesta `200`:
 
 ```json
 {
@@ -30,13 +30,17 @@ Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. 
         "userId": "usr_ana",
         "paid": "500.00",
         "consumed": "250.00",
-        "balance": "250.00"
+        "sent": "0.00",
+        "received": "100.00",
+        "balance": "150.00"
       },
       {
         "userId": "usr_juan",
         "paid": "0.00",
         "consumed": "250.00",
-        "balance": "-250.00"
+        "sent": "100.00",
+        "received": "0.00",
+        "balance": "-150.00"
       }
     ]
   },
@@ -44,7 +48,7 @@ Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. 
 }
 ```
 
-Invariantes de respuesta: `paid - consumed = balance` por miembro, y la suma de balances es exactamente cero en moneda base. Los importes son cadenas decimales.
+Cada saldo cumple `balance = paid - consumed + sent - received`. Los dos primeros campos reflejan gastos y los dos siguientes, pagos confirmados. Los importes son cadenas decimales en moneda base y la suma de balances es exactamente cero.
 
 ## Recálculo
 
@@ -63,7 +67,9 @@ El backend reconstruye la proyección de forma idempotente, persiste `calculated
 GET /api/v1/groups/{groupId}/settlement-suggestions
 ```
 
-Parámetros opcionales: `profileId` solo para simulaciones autorizadas y `includeZeroBalances=false`. La consulta no crea ni confirma liquidaciones.
+Disponible para cualquier miembro activo, incluido ReadOnly y en grupos archivados. Si el grupo no existe o el solicitante no es miembro activo, devuelve `404 GROUP_NOT_FOUND`.
+
+La consulta calcula el balance actual del grupo y devuelve transferencias positivas en moneda base. Devuelve `suggestions: []` si todos los saldos son cero. Ignora `profileId` (simulación diferida) e `includeZeroBalances` (los saldos cero jamás originan transferencias). La operación es de solo lectura.
 
 Respuesta `200`:
 
@@ -72,7 +78,7 @@ Respuesta `200`:
   "data": {
     "groupId": "grp_123",
     "currency": "USD",
-    "calculationProfile": { "id": "default-v1", "version": 1 },
+    "calculationProfile": { "id": "default", "version": 1 },
     "strategy": "MINIMUM_TRANSACTIONS",
     "basedOnCalculatedAt": "2027-06-14T15:12:00Z",
     "suggestions": [
@@ -83,9 +89,13 @@ Respuesta `200`:
 }
 ```
 
-El algoritmo ordena empates de manera determinista según `Algorithms.md`. Si `isDirty` es verdadero, el backend recálcula antes de generar la sugerencia o devuelve el estado de recálculo, sin usar proyecciones obsoletas.
+El algoritmo ordena empates de manera determinista según `Algorithms.md`. `basedOnCalculatedAt` indica cuándo se calculó el balance en esta misma consulta (ADR-020).
 
-## Simulaciones con perfil
+La respuesta incluye el perfil de cálculo del grupo en `calculationProfile`. Hoy solo existe `default` en su versión 1. La estrategia de liquidación permanece fija en `MINIMUM_TRANSACTIONS` hasta que el `CalculationEngine` la resuelva a partir del perfil.
+
+Los balances y las sugerencias se consultan por separado. Si se registra un gasto entre ambas lecturas, los resultados pueden diferir hasta que se vuelva a abrir la pestaña «Balances».
+
+## Simulaciones con perfil (diferidas)
 
 Una simulación puede usar un perfil publicado sin activarlo en el grupo. Debe devolver el perfil/versionado utilizado y nunca persistir cambios en gastos, balances ni liquidaciones. Está destinada a comparar estrategias; los resultados históricos siguen ligados a la versión almacenada en cada gasto.
 

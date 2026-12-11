@@ -1,8 +1,11 @@
+import { GetSettlementSuggestionsUseCase } from '../../../../src/application/balance/GetSettlementSuggestionsUseCase';
+import { MinimumTransactionsStrategy } from '../../../../src/domain/settlement/MinimumTransactionsStrategy';
 import { ClassicBalanceStrategy } from '../../../../src/domain/balance/ClassicBalanceStrategy';
 import { describe, it, expect } from 'vitest';
 import { GetGroupBalancesUseCase } from '../../../../src/application/balance/GetGroupBalancesUseCase';
 import { CreateExpenseUseCase } from '../../../../src/application/expense/CreateExpenseUseCase';
 import { GroupId } from '../../../../src/domain/group/GroupId';
+import { Settlement } from '../../../../src/domain/settlement/Settlement';
 import { UserId } from '../../../../src/domain/user/UserId';
 import { NOW, invitationScenario, juan } from '../../../support/invitationScenario';
 import { InMemoryExpenseRepository } from '../../../support/InMemoryExpenseRepository';
@@ -19,6 +22,7 @@ function setUp(): {
     expenses,
     new ClassicBalanceStrategy(),
     () => NOW,
+    { list: (): Promise<Settlement[]> => Promise.resolve([]) },
   );
   return { getBalances, expenses, scenario };
 }
@@ -60,9 +64,29 @@ describe('GetGroupBalancesUseCase', () => {
       calculatedAt: NOW.toISOString(),
       isDirty: false,
       members: [
-        { userId: 'usr_ana', paid: '0', consumed: '50', balance: '-50' },
-        { userId: 'usr_juan', paid: '100', consumed: '50', balance: '50' },
+        { userId: 'usr_ana', paid: '0', consumed: '50', sent: '0', received: '0', balance: '-50' },
+        {
+          userId: 'usr_juan',
+          paid: '100',
+          consumed: '50',
+          sent: '0',
+          received: '0',
+          balance: '50',
+        },
       ],
+    });
+
+    const suggestions = await new GetSettlementSuggestionsUseCase(
+      getBalances,
+      new MinimumTransactionsStrategy(),
+    ).execute({ actor: juan, groupId: 'grp_casa' });
+    expect(suggestions).toEqual({
+      groupId: 'grp_casa',
+      currency: 'COP',
+      calculationProfile: { id: 'default', version: 1 },
+      strategy: 'MINIMUM_TRANSACTIONS',
+      basedOnCalculatedAt: NOW.toISOString(),
+      suggestions: [{ fromUser: 'usr_ana', toUser: 'usr_juan', amount: '50' }],
     });
   });
 

@@ -1,3 +1,10 @@
+import { CancelSettlementUseCase } from '../application/settlement/CancelSettlementUseCase';
+import { ConfirmSettlementUseCase } from '../application/settlement/ConfirmSettlementUseCase';
+import { CreateSettlementUseCase } from '../application/settlement/CreateSettlementUseCase';
+import { ListSettlementsUseCase } from '../application/settlement/ListSettlementsUseCase';
+import { RejectSettlementUseCase } from '../application/settlement/RejectSettlementUseCase';
+import { SettlementWrites } from '../application/settlement/SettlementWrites';
+import { D1SettlementRepository } from '../infrastructure/d1/D1SettlementRepository';
 import { GetExpenseUseCase } from '../application/expense/GetExpenseUseCase';
 import { ClassicBalanceStrategy } from '../domain/balance/ClassicBalanceStrategy';
 import { Hono } from 'hono';
@@ -22,6 +29,8 @@ import { UpdateExpenseUseCase } from '../application/expense/UpdateExpenseUseCas
 import { CreateExpenseUseCase } from '../application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../application/expense/ListExpensesUseCase';
 import { GetGroupBalancesUseCase } from '../application/balance/GetGroupBalancesUseCase';
+import { GetSettlementSuggestionsUseCase } from '../application/balance/GetSettlementSuggestionsUseCase';
+import { MinimumTransactionsStrategy } from '../domain/settlement/MinimumTransactionsStrategy';
 import { generateInviteCode, hashInviteCode } from '../infrastructure/crypto/inviteCode';
 import { Email } from '../domain/user/Email';
 import { GetCurrentUserProfileUseCase } from '../application/user/GetCurrentUserProfileUseCase';
@@ -71,6 +80,16 @@ export function composeApp(env: Env): Hono<AppEnv> {
       : {}),
   });
 
+  const settlements = new D1SettlementRepository(env.DB);
+  const now = (): Date => new Date();
+  const getGroupBalancesUseCase = new GetGroupBalancesUseCase(
+    groupRepository,
+    expenseRepository,
+    new ClassicBalanceStrategy(),
+    now,
+    settlements,
+  );
+  const settlementWrites = new SettlementWrites(getGroupBalancesUseCase, settlements, uuidv7);
   return createApp({
     authenticationProvider: new BetterAuthAuthenticationProvider(betterAuthSessionLookup(auth)),
     auditLogWriter: new D1AuditLogWriter(env.DB, () => uuidv7()),
@@ -92,9 +111,13 @@ export function composeApp(env: Env): Hono<AppEnv> {
     getGroupUseCase: new GetGroupUseCase(groupRepository),
     listGroupMembersUseCase: new ListGroupMembersUseCase(groupRepository),
     changeMemberRoleUseCase: new ChangeMemberRoleUseCase(groupRepository, () => new Date()),
-    removeMemberUseCase: new RemoveMemberUseCase(groupRepository, () => new Date()),
-    leaveGroupUseCase: new LeaveGroupUseCase(groupRepository, () => new Date()),
-    archiveGroupUseCase: new ArchiveGroupUseCase(groupRepository, () => new Date()),
+    removeMemberUseCase: new RemoveMemberUseCase(groupRepository, getGroupBalancesUseCase, now),
+    leaveGroupUseCase: new LeaveGroupUseCase(groupRepository, getGroupBalancesUseCase, now),
+    archiveGroupUseCase: new ArchiveGroupUseCase(
+      groupRepository,
+      getGroupBalancesUseCase,
+      () => new Date(),
+    ),
     updateGroupUseCase: new UpdateGroupUseCase(groupRepository, () => new Date()),
     inviteMemberUseCase: new InviteMemberUseCase(
       groupRepository,
@@ -157,11 +180,15 @@ export function composeApp(env: Env): Hono<AppEnv> {
     ),
     listExpensesUseCase: new ListExpensesUseCase(groupRepository, expenseRepository),
     getExpenseUseCase: new GetExpenseUseCase(groupRepository, expenseRepository),
-    getGroupBalancesUseCase: new GetGroupBalancesUseCase(
-      groupRepository,
-      expenseRepository,
-      new ClassicBalanceStrategy(),
-      () => new Date(),
+    getGroupBalancesUseCase,
+    createSettlementUseCase: new CreateSettlementUseCase(settlementWrites, uuidv7, now),
+    listSettlementsUseCase: new ListSettlementsUseCase(groupRepository, settlements),
+    confirmSettlementUseCase: new ConfirmSettlementUseCase(settlementWrites, now),
+    cancelSettlementUseCase: new CancelSettlementUseCase(settlementWrites),
+    rejectSettlementUseCase: new RejectSettlementUseCase(settlementWrites),
+    getSettlementSuggestionsUseCase: new GetSettlementSuggestionsUseCase(
+      getGroupBalancesUseCase,
+      new MinimumTransactionsStrategy(),
     ),
   });
 }

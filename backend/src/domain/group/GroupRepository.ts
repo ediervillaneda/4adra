@@ -1,3 +1,4 @@
+import { BalanceRevision } from '../balance/BalanceRevision';
 import { Group } from './Group';
 import { GroupId } from './GroupId';
 import { GroupDetails } from './GroupDetails';
@@ -39,11 +40,15 @@ export type RoleChangeResult =
 export type MemberRemovalResult =
   | { status: 'REMOVED'; member: GroupMember }
   | { status: 'PERMISSION_DENIED' }
-  | { status: 'MEMBER_NOT_FOUND' };
+  | { status: 'MEMBER_NOT_FOUND' }
+  | { status: 'STALE_BALANCE' };
 
 /** Resultado de que el actor salga del grupo: su membresía tal como quedó, o por qué no salió. */
 export type LeaveGroupResult =
-  { status: 'LEFT'; member: GroupMember } | { status: 'LAST_OWNER' } | { status: 'NOT_MEMBER' };
+  | { status: 'LEFT'; member: GroupMember }
+  | { status: 'LAST_OWNER' }
+  | { status: 'NOT_MEMBER' }
+  | { status: 'STALE_BALANCE' };
 
 /** Resultado de editar un grupo: el grupo como quedó (visto por el actor), o por qué no cambió. */
 export type GroupUpdateResult =
@@ -55,7 +60,8 @@ export type GroupUpdateResult =
 export type GroupArchiveResult =
   | { status: 'ARCHIVED'; memberGroup: MemberGroup }
   | { status: 'PERMISSION_DENIED' }
-  | { status: 'NOT_MEMBER' };
+  | { status: 'NOT_MEMBER' }
+  | { status: 'STALE_BALANCE' };
 
 export interface GroupRepository {
   /** Guarda el grupo y la membresía OWNER de su creador en una sola operación atómica. */
@@ -72,9 +78,14 @@ export interface GroupRepository {
   ): Promise<GroupUpdateResult>;
   /**
    * El actor (Owner activo) archiva el grupo: sube la versión en uno y actualiza `updatedAt`. Si ya
-   * estaba archivado, no cambia nada y lo devuelve igual. El permiso se evalúa en la misma escritura.
+   * estaba archivado, lo devuelve igual. La escritura comprueba el permiso y la revisión del balance.
    */
-  archive(groupId: GroupId, actorId: UserId, at: Date): Promise<GroupArchiveResult>;
+  archive(
+    groupId: GroupId,
+    actorId: UserId,
+    at: Date,
+    revision: BalanceRevision,
+  ): Promise<GroupArchiveResult>;
   /** El grupo, sin importar quién lo pide; si no existe, `null`. */
   findById(groupId: GroupId): Promise<Group | null>;
   /** Grupos donde el usuario tiene una membresía activa. */
@@ -108,17 +119,23 @@ export interface GroupRepository {
   ): Promise<RoleChangeResult>;
   /**
    * El actor remueve a un miembro activo (la membresía pasa a REMOVED, nunca se borra). El permiso
-   * del actor (`canRemove`) se vuelve a evaluar en la misma escritura.
+   * del actor (`canRemove`), el estado del grupo y la revisión del balance se verifican en la escritura.
    */
   removeMember(
     groupId: GroupId,
     actorId: UserId,
     userId: UserId,
     at: Date,
+    revision: BalanceRevision,
   ): Promise<MemberRemovalResult>;
   /**
    * El usuario sale del grupo (su membresía pasa a REMOVED, nunca se borra), salvo que sea el único
-   * Owner activo. La condición se evalúa en la misma escritura.
+   * Owner activo. Esa condición, el estado del grupo y la revisión del balance se verifican en la escritura.
    */
-  leaveGroup(groupId: GroupId, userId: UserId, at: Date): Promise<LeaveGroupResult>;
+  leaveGroup(
+    groupId: GroupId,
+    userId: UserId,
+    at: Date,
+    revision: BalanceRevision,
+  ): Promise<LeaveGroupResult>;
 }

@@ -52,11 +52,11 @@ Distribución: `ExpenseId`, `UserId`, `SplitType`, `Amount`, `Percentage`, `Shar
 
 ### Settlement
 
-Transferencia que reduce deuda sin modificar gastos: `Id`, `GroupId`, `FromUser`, `ToUser`, `Amount`, `Currency`, `Status`, `CreatedAt`, `ConfirmedAt`.
+Pago que reduce la deuda al confirmarse. Un pago pendiente puede quedar confirmado, cancelado o rechazado. Los estados finales se conservan en el historial. Propiedades: `Id`, `GroupId`, `FromUser`, `ToUser`, `Amount` (Money en moneda base), `Note`, `Status`, `Version`, `CreatedAt`, `ConfirmedAt`.
 
 ### Balance
 
-Posición regenerable por usuario y grupo: `GroupId`, `UserId`, `Paid`, `Consumed`, `Balance`, `UpdatedAt`. No es fuente de verdad permanente.
+Posición regenerable por usuario y grupo: `GroupId`, `UserId`, `Paid`, `Consumed`, `Sent`, `Received` y `Balance`. No es fuente de verdad permanente.
 
 ### Otros
 
@@ -76,12 +76,12 @@ Posición regenerable por usuario y grupo: `GroupId`, `UserId`, `Paid`, `Consume
 - `BalanceCalculator`: recalcular y validar balances.
 - `DebtOptimizer`: minimizar pagos, eliminar ciclos y sugerir transferencias.
 - `CurrencyConverter`: convertir y congelar tasas.
-- `SettlementGenerator`: construir liquidaciones óptimas.
+- `SettlementStrategy`: generar sugerencias a partir de balances en moneda base. La implementación `MinimumTransactions` empareja al mayor deudor con el mayor acreedor y resuelve empates por `UserId` ascendente. Cada sugerencia contiene origen, destino y monto, sin crear una entidad `Settlement`.
 - `CalculationEngine`: resuelve estrategias versionadas de reparto, balance, moneda, redondeo y liquidación.
 
 ## Perfiles de cálculo
 
-`CalculationProfile` es un perfil versionado con `Id`, `Name`, versión, estrategias de reparto, liquidación, moneda, balance y redondeo. Un grupo referencia el perfil activo. Todo gasto conserva la versión aplicada al crearse para garantizar reproducibilidad.
+`CalculationProfile` es un perfil versionado con `Id`, `Name`, versión, estrategias de reparto, liquidación, moneda, balance y redondeo. Un grupo referencia el perfil activo. Todo gasto conserva la versión aplicada al crearse para garantizar reproducibilidad. El perfil publicado `default` v1 define `MINIMUM_TRANSACTIONS` como estrategia de liquidación.
 
 ## Agregado e invariantes
 
@@ -92,7 +92,7 @@ Posición regenerable por usuario y grupo: `GroupId`, `UserId`, `Paid`, `Consume
 - Todo gasto pertenece a un grupo y tiene un solo pagador.
 - Todo participante del reparto pertenece al grupo.
 - Los splits suman el total del gasto.
-- Una liquidación no excede deuda válida ni se hace a sí mismo.
+- Una liquidación exige dos personas distintas y un monto que no supere ni la deuda del origen ni el saldo a favor del destino.
 - Las tasas usadas no cambian.
 - Un balance debe poder regenerarse únicamente desde gastos, splits y liquidaciones.
 

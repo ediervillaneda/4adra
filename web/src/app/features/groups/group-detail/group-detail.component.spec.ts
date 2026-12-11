@@ -3,11 +3,15 @@ import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
-import { MatDialog } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { signal } from '@angular/core';
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
 import { GroupDetailComponent } from './group-detail.component';
+import {
+  ConfirmDialogComponent,
+  ConfirmDialogData,
+} from '../../../shared/confirm-dialog.component';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
 
 const CASA = {
@@ -63,6 +67,8 @@ let http: HttpTestingController;
 /** Lo que devuelve el diálogo "Cambiar rol" al cerrarse (undefined: cerrado sin cambios). */
 let dialogResult: unknown;
 let openedDialogs: unknown[];
+let closeDialog: ReturnType<typeof vi.fn>;
+let confirmDialogData: Partial<ConfirmDialogData>;
 /** Quién mira el detalle: así el componente sabe cuál es su propia fila. */
 let currentUserId: string | null;
 /** Cómo responde `CurrentProfileStore.load()`; por defecto, el perfil ya está cargado. */
@@ -71,6 +77,8 @@ let loadProfile: (profile: ReturnType<typeof signal<{ id: string } | null>>) => 
 function render(userId: string | null = 'usr_otro'): ComponentFixture<GroupDetailComponent> {
   dialogResult = undefined;
   openedDialogs = [];
+  closeDialog = vi.fn();
+  confirmDialogData = {};
   currentUserId = userId;
   loadProfile ??= () => Promise.resolve();
   const profile = signal<{ id: string } | null>(
@@ -80,6 +88,8 @@ function render(userId: string | null = 'usr_otro'): ComponentFixture<GroupDetai
     imports: [GroupDetailComponent],
     providers: [
       provideRouter([]),
+      { provide: MAT_DIALOG_DATA, useValue: confirmDialogData },
+      { provide: MatDialogRef, useValue: { close: closeDialog } },
       provideHttpClient(),
       provideHttpClientTesting(),
       {
@@ -164,6 +174,7 @@ describe('GroupDetailComponent', () => {
     expect(tabLabels(element)).toEqual([
       ['Gastos', true],
       ['Balances', false],
+      ['Liquidaciones', false],
       ['Miembros', false],
     ]);
     expect(element.textContent).toContain('Todavía no hay gastos');
@@ -506,6 +517,63 @@ describe('GroupDetailComponent', () => {
     );
 
     await expect(confirmed).rejects.toThrow('El grupo necesita al menos un Propietario.');
+  });
+
+  it('shouldShowTheArchiveBalanceErrorAndKeepTheDialogOpen', async () => {
+    const element = await respondWithCasa(render('usr_zoe'), 'OWNER');
+    element.querySelector<HTMLButtonElement>(`[data-testid="archive-group"]`)?.click();
+
+    Object.assign(confirmDialogData, openedDialogs[0] as ConfirmDialogData);
+    const dialog = TestBed.createComponent(ConfirmDialogComponent);
+    dialog.detectChanges();
+    const content = dialog.nativeElement as HTMLElement;
+    content.querySelector<HTMLButtonElement>('[data-testid="confirm"]')?.click();
+    http
+      .expectOne('/api/v1/groups/grp_casa/archive')
+      .flush(
+        { error: { code: 'GROUP_HAS_BALANCES', message: 'Saldo pendiente.' }, ...META },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await dialog.whenStable();
+    dialog.detectChanges();
+    expect(content.querySelector('[role="alert"]')?.textContent).toBe(
+      'Para archivar el grupo, primero todos deben quedar al día.',
+    );
+    expect(closeDialog).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      'Leave',
+      'leave-group',
+      '/api/v1/groups/grp_casa/leave',
+      'Para salir del grupo, primero debes quedar al día.',
+    ],
+    [
+      'Removal',
+      'remove-member',
+      '/api/v1/groups/grp_casa/members/usr_alvaro',
+      'Para remover a esta persona, primero debe quedar al día.',
+    ],
+  ])('shouldShow%sBalanceErrorAndKeepTheDialogOpen', async (_action, button, url, message) => {
+    const element = await respondWithCasa(render('usr_zoe'), 'OWNER');
+    element.querySelector<HTMLButtonElement>(`[data-testid="${button}"]`)?.click();
+
+    Object.assign(confirmDialogData, openedDialogs[0] as ConfirmDialogData);
+    const dialog = TestBed.createComponent(ConfirmDialogComponent);
+    dialog.detectChanges();
+    const content = dialog.nativeElement as HTMLElement;
+    content.querySelector<HTMLButtonElement>('[data-testid="confirm"]')?.click();
+    http
+      .expectOne(url)
+      .flush(
+        { error: { code: 'MEMBER_HAS_BALANCE', message: 'Saldo pendiente.' }, ...META },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await dialog.whenStable();
+    dialog.detectChanges();
+    expect(content.querySelector('[role="alert"]')?.textContent).toBe(message);
+    expect(closeDialog).not.toHaveBeenCalled();
   });
 
   it('groupDetailShouldTreatLeavingAGroupYouAreNoLongerInAsDone', async () => {

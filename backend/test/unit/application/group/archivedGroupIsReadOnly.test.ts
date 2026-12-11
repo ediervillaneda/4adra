@@ -43,7 +43,7 @@ async function archivedCasa(): Promise<ArchivedCasa> {
   scenario.joinAs('grp_casa', 'ADMINISTRATOR');
   scenario.seedInvitation({ id: 'inv_eva', groupId: 'grp_casa', email: 'eva@example.com' });
   const { code } = await scenario.createLink.execute({ actor: ana, groupId: 'grp_casa' });
-  await new ArchiveGroupUseCase(scenario.groups, () => NOW).execute({
+  await new ArchiveGroupUseCase(scenario.groups, scenario.balances, () => NOW).execute({
     actor: ana,
     groupId: 'grp_casa',
   });
@@ -103,7 +103,7 @@ describe('Un grupo archivado es de solo lectura', () => {
     [
       'remover',
       (s: ArchivedCasa): Promise<unknown> =>
-        new RemoveMemberUseCase(s.groups, () => NOW).execute({
+        new RemoveMemberUseCase(s.groups, s.balances, () => NOW).execute({
           actor: ana,
           groupId: 'grp_casa',
           userId: 'usr_juan',
@@ -112,7 +112,10 @@ describe('Un grupo archivado es de solo lectura', () => {
     [
       'salir',
       (s: ArchivedCasa): Promise<unknown> =>
-        new LeaveGroupUseCase(s.groups, () => NOW).execute({ actor: juan, groupId: 'grp_casa' }),
+        new LeaveGroupUseCase(s.groups, s.balances, () => NOW).execute({
+          actor: juan,
+          groupId: 'grp_casa',
+        }),
     ],
     [
       'aceptar invitación',
