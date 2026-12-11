@@ -7,6 +7,7 @@ export interface ConfirmDialogData {
   title: string;
   message: string;
   confirmLabel: string;
+  dismissLabel?: string;
   /**
    * La operación que se confirma. El diálogo la ejecuta y se cierra con `true` si sale bien; si
    * falla, muestra el mensaje del error (ya en español) y sigue abierto.
@@ -36,7 +37,7 @@ export interface ConfirmDialogData {
         [disabled]="running()"
         [mat-dialog-close]="undefined"
       >
-        {{ texts.cancel }}
+        {{ data.dismissLabel ?? texts.cancel }}
       </button>
       <button
         mat-flat-button

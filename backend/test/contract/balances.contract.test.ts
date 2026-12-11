@@ -23,12 +23,13 @@ type SchemaName =
   | 'SettlementHistoryResponse'
   | 'Error';
 
-function schemaValidator(schema: SchemaName): ValidateFunction {
+function readOpenApi(): { paths: Record<string, { post?: { parameters?: unknown[] } }> } {
   const openapiPath = path.resolve(__dirname, '../../../docs/api/openapi.yaml');
-  const openapiDocument = yaml.load(fs.readFileSync(openapiPath, 'utf8')) as Record<
-    string,
-    unknown
-  >;
+  return yaml.load(fs.readFileSync(openapiPath, 'utf8')) as ReturnType<typeof readOpenApi>;
+}
+
+function schemaValidator(schema: SchemaName): ValidateFunction {
+  const openapiDocument = readOpenApi();
   const ajv = new Ajv({ strict: false });
   ajv.addSchema(openapiDocument, 'openapi.yaml');
   const validate = ajv.getSchema(`openapi.yaml#/components/schemas/${schema}`);
@@ -154,6 +155,8 @@ it('shouldMatchSettlementRequestsHistoryConfirmationsAndErrorsAgainstOpenApi', a
     listSettlementsUseCase: scenario.listSettlementsUseCase,
     createSettlementUseCase: scenario.createSettlementUseCase,
     confirmSettlementUseCase: scenario.confirmSettlementUseCase,
+    cancelSettlementUseCase: scenario.cancelSettlementUseCase,
+    rejectSettlementUseCase: scenario.rejectSettlementUseCase,
     authenticationProvider: {
       resolveSession: (request) =>
         Promise.resolve({
@@ -223,4 +226,40 @@ it('shouldMatchSettlementRequestsHistoryConfirmationsAndErrorsAgainstOpenApi', a
   const excessive = await call(url, 'POST', 'debtor', scenario.paymentInput);
   expect(excessive.status).toBe(409);
   expectValid(schemaValidator('Error'), await excessive.json());
+  const { paths } = readOpenApi();
+  for (const [action, actor, status] of [
+    ['cancel', 'debtor', 'CANCELLED'],
+    ['reject', 'owner', 'REJECTED'],
+  ] as const) {
+    const operation = paths[`/groups/{groupId}/settlements/{settlementId}/${action}`]?.post;
+    expect(operation?.parameters).toContainEqual({ $ref: '#/components/parameters/IfMatch' });
+    expect(operation?.parameters).toContainEqual({
+      $ref: '#/components/parameters/IdempotencyKey',
+    });
+    expect(operation).not.toHaveProperty('requestBody');
+
+    const creation = await call(url, 'POST', 'debtor', { ...scenario.paymentInput, amount: '20' });
+    expect(creation.status).toBe(201);
+    const { data }: { data: { id: string; canCancel: boolean; canReject: boolean } } =
+      await creation.json();
+    expect(data).toMatchObject({ canCancel: true, canReject: false });
+    const actionUrl = `${url}/${data.id}/${action}`;
+    const response = await call(actionUrl, 'POST', actor);
+    expect(response.status).toBe(200);
+    const discarded: unknown = await response.json();
+    expectValid(schemaValidator('SettlementResponse'), discarded);
+    expect(discarded).toMatchObject({
+      data: {
+        status,
+        resourceVersion: 2,
+        canConfirm: false,
+        canCancel: false,
+        canReject: false,
+        confirmedAt: null,
+      },
+    });
+    const stale = await call(actionUrl, 'POST', actor);
+    expect(stale.status).toBe(409);
+    expectValid(schemaValidator('Error'), await stale.json());
+  }
 });

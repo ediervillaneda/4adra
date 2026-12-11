@@ -13,6 +13,8 @@ it('shouldReturnSettlementEnvelopesAndLeaveAuditingToTheAtomicWrite', async () =
     createSettlementUseCase: s.createSettlementUseCase,
     listSettlementsUseCase: s.listSettlementsUseCase,
     confirmSettlementUseCase: s.confirmSettlementUseCase,
+    cancelSettlementUseCase: s.cancelSettlementUseCase,
+    rejectSettlementUseCase: s.rejectSettlementUseCase,
     getCurrentUserProfileUseCase: new GetCurrentUserProfileUseCase(s.users, s.now),
     updateCurrentUserProfileUseCase: new UpdateCurrentUserProfileUseCase(s.users, s.now),
     authenticationProvider: {

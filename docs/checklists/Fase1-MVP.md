@@ -38,7 +38,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `DeleteExpense` y `RestoreExpense` con `If-Match`, control de permisos y reintento sin efectos al alcanzar el estado solicitado.
 - [x] `CalculateBalances`: calculado en cada consulta (ADR-020), sin ciclo `BalanceDirty`; hecho en la historia #3 de la pieza 3.
 - [x] `GetSettlementSuggestions` con `MinimumTransactions` sobre los balances actuales, sin persistencia (pieza 4, historia #1).
-- [ ] `CreateSettlement`, `ConfirmSettlement`, `CancelSettlement`, `RejectSettlement`.
+- [x] Registro, listado y confirmación de pagos pendientes (pieza 4, historia #2).
+- [x] Cancelación y rechazo de pagos pendientes, con control de versión, idempotencia y auditoría (pieza 4, historia #3).
 - [ ] `UpdateProfile` (`GET/PATCH /me`).
 - [ ] Idempotencia vía `Idempotency-Key` en las mutaciones que la requieren (`docs/Security.md`, `docs/ApiSpecification.md`).
 
@@ -49,7 +50,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `D1InvitationRepository` (migración `0004_invitations`; aceptar cierra la invitación y crea la membresía en un solo `db.batch`).
 - [x] `D1InviteLinkRepository` (migración `0005_invite_links`; solo el hash del código; reemplazar el enlace anterior y crear el nuevo en un solo `db.batch`).
 - [x] `D1ExpenseRepository` guarda el gasto, su reparto y, al editar, la revisión anterior en un solo `db.batch` (migración `0009`).
-- [ ] `D1MembershipRepository`, `D1SettlementRepository`, `D1BalanceRepository`, con sus migraciones SQL (`docs/examples/D1Schema.sql`).
+- [x] `D1SettlementRepository` persiste pagos y aplica transiciones condicionales con auditoría en el mismo batch (migraciones `0010` y `0011`).
+- [ ] `D1MembershipRepository`, `D1BalanceRepository`, con sus migraciones SQL (`docs/examples/D1Schema.sql`).
 - [x] ~~IDs deterministas `{groupId}_{userId}` para `groupMembers` (ADR-010)~~: en D1 lo reemplaza `UNIQUE (group_id, user_id)` en `group_members`.
 - [x] `BetterAuthAuthenticationProvider` (sesión por cookie, Google) — Fase 0.
 - [ ] Adaptador de adjuntos en R2 (binding del Worker) con URL firmada de 15 minutos (ADR-011).
@@ -63,6 +65,9 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [ ] Rate limiting por defecto (60/min mutaciones, 300/min lecturas, 20/min por IP no autenticada — ADR-011).
 
 ### PWA (MVP)
+
+- [x] Cancelar y rechazar pagos pendientes desde el historial según los permisos de la API (pieza 4, historia #3), con confirmación en diálogo y actualización de estado.
+- [ ] Verificar manualmente la cancelación y el rechazo con dos cuentas a 400 px.
 
 - [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 1 — MVP" (autenticación/perfil, grupos y miembros, gastos, balances y liquidaciones).
 - [ ] Autenticación ("Continuar con Google" con el cliente de Better Auth) y perfil.

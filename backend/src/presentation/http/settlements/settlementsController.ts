@@ -1,3 +1,4 @@
+import { DiscardSettlementUseCase } from '../../../application/settlement/DiscardSettlementUseCase';
 import { Context, Handler } from 'hono';
 import { ConfirmSettlementUseCase } from '../../../application/settlement/ConfirmSettlementUseCase';
 import { CreateSettlementUseCase } from '../../../application/settlement/CreateSettlementUseCase';
@@ -8,9 +9,10 @@ import { readJsonBody } from '../readJsonBody';
 import { successEnvelope } from '../responseEnvelope';
 
 type SettlementPath = '/v1/groups/:groupId/settlements';
-type ConfirmPath = '/v1/groups/:groupId/settlements/:settlementId/confirm';
+type TransitionPath =
+  `/v1/groups/:groupId/settlements/:settlementId/${'confirm' | 'cancel' | 'reject'}`;
 
-function writeCommand(c: Context<AppEnv, SettlementPath | ConfirmPath>): SettlementWriteCommand {
+function writeCommand(c: Context<AppEnv, SettlementPath | TransitionPath>): SettlementWriteCommand {
   return {
     actor: c.get('actor'),
     groupId: c.req.param('groupId'),
@@ -41,9 +43,9 @@ export function createGetSettlementsHandler(
   };
 }
 
-export function createPostConfirmSettlementHandler(
-  useCase: ConfirmSettlementUseCase,
-): Handler<AppEnv, ConfirmPath> {
+export function createPostSettlementTransitionHandler(
+  useCase: ConfirmSettlementUseCase | DiscardSettlementUseCase,
+): Handler<AppEnv, TransitionPath> {
   return async (c) => {
     const payment = await useCase.execute({
       ...writeCommand(c),

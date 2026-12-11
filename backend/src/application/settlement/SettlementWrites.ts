@@ -39,15 +39,15 @@ export class SettlementWrites {
     // Si el batch pierde una carrera, se vuelven a evaluar los permisos y saldos vigentes.
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const snapshot = await this.balances.calculate(command);
-      const { memberGroup, balances, members, expenses, settlements } = snapshot;
+      const { memberGroup, balances, members, expenses, settlements, calculatedAt } = snapshot;
       const key = validateIdempotencyKey(idempotencyKey);
       const { fingerprint, resultStatus, prepare } = request(snapshot);
       const replay = await this.repository.findMutation(actor.userId, key);
       if (replay) {
         if (replay.fingerprint !== fingerprint) throw new IdempotencyConflictException();
         const stored = settlements.find(({ id }) => id === replay.settlementId);
-        if (stored && (stored.status === 'CONFIRMED' || resultStatus === 'PENDING')) {
-          return toSettlementView(stored, actor.userId, memberGroup);
+        if (stored && (stored.status === resultStatus || resultStatus === 'PENDING')) {
+          return toSettlementView(stored, actor.userId, memberGroup, members);
         }
         continue;
       }
@@ -56,7 +56,9 @@ export class SettlementWrites {
       if (memberGroup.role === 'READ_ONLY') throw new PermissionDeniedException();
 
       const settlement = prepare();
-      validateAllowance(settlement, balances);
+      if (resultStatus === 'PENDING' || resultStatus === 'CONFIRMED') {
+        validateAllowance(settlement, balances);
+      }
       const debtorIsActive = members.some(({ userId }) => userId.equals(settlement.fromUser));
       const written = await this.repository.save({
         id: this.generateId(),
@@ -67,6 +69,9 @@ export class SettlementWrites {
         key,
         fingerprint,
         requestId,
+        occurredAt:
+          settlement.confirmedAt ??
+          (resultStatus === 'PENDING' ? settlement.createdAt : calculatedAt),
         expenses: expenses
           .map(({ id, version }) => [id.toString(), version] as const)
           .sort(([left], [right]) => (left < right ? -1 : Number(left > right))),
@@ -75,7 +80,7 @@ export class SettlementWrites {
           .map(({ id }) => id)
           .sort(),
       });
-      if (written) return toSettlementView(settlement, actor.userId, memberGroup);
+      if (written) return toSettlementView(settlement, actor.userId, memberGroup, members);
     }
     throw new SettlementException('STALE_VERSION');
   }

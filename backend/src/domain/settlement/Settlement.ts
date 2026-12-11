@@ -6,7 +6,7 @@ export interface SettlementTransfer {
   fromUser: UserId;
   toUser: UserId;
   amount: Money;
-  status: 'PENDING' | 'CONFIRMED';
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'REJECTED';
 }
 
 export interface Settlement extends SettlementTransfer {

@@ -1,7 +1,8 @@
 import { readdirSync, readFileSync } from 'node:fs';
-import { DatabaseSync, SQLInputValue } from 'node:sqlite';
+import { DatabaseSync, SQLInputValue, SQLOutputValue } from 'node:sqlite';
 import { URL } from 'node:url';
 import { expect, it } from 'vitest';
+import { LEGACY_SETTLEMENT_ROWS } from '../../support/legacySettlementRows';
 import { GroupId } from '../../../src/domain/group/GroupId';
 import { Money } from '../../../src/domain/money/Money';
 import { Settlement } from '../../../src/domain/settlement/Settlement';
@@ -88,6 +89,7 @@ it('shouldGuardSettlementWritesAgainstChangedExpensesAndConfirmedPaymentsInSql',
     key: 'create_a',
     fingerprint: 'create_a',
     requestId: 'req',
+    occurredAt: pending.createdAt,
     debtorIsActive: true,
     expenses: [['expense', 1]],
     confirmedSettlements: [],
@@ -156,5 +158,97 @@ it('shouldGuardSettlementWritesAgainstChangedExpensesAndConfirmedPaymentsInSql',
     .get();
   expect(audit?.previous_values).toEqual(expect.stringContaining('"status":"PENDING"'));
   expect(audit?.new_values).toEqual(expect.stringContaining('"status":"CONFIRMED"'));
+  sqlite.close();
+});
+
+it('shouldPreserveExistingSettlementsAndMutationForeignKeysAcrossTheStatusMigration', () => {
+  const sqlite = new DatabaseSync(':memory:');
+  const migrations = new URL('../../../migrations/', import.meta.url);
+  const files = readdirSync(migrations).sort();
+  const next = files.find((file) => file.startsWith('0011_'));
+  for (const file of files.filter((file) => file < '0011')) {
+    sqlite.exec(readFileSync(new URL(file, migrations), 'utf8'));
+  }
+  for (const sql of LEGACY_SETTLEMENT_ROWS) sqlite.exec(sql);
+  const payments = (): Record<string, SQLOutputValue>[] =>
+    sqlite.prepare('SELECT *, typeof(amount) AS amount_type FROM settlements ORDER BY id').all();
+  const mutations = (): Record<string, SQLOutputValue>[] =>
+    sqlite.prepare('SELECT * FROM settlement_mutations ORDER BY id').all();
+  const beforePayments = payments();
+  const beforeMutations = mutations();
+  sqlite.exec('BEGIN');
+  if (next) sqlite.exec(readFileSync(new URL(next, migrations), 'utf8'));
+  sqlite.exec('COMMIT');
+  expect(payments()).toEqual(beforePayments);
+  expect(mutations()).toEqual(beforeMutations);
+  expect(sqlite.prepare('PRAGMA foreign_key_check').all()).toEqual([]);
+  expect(
+    sqlite.prepare("UPDATE settlements SET status = 'CANCELLED' WHERE id = 'pending'").run()
+      .changes,
+  ).toBe(1);
+  expect(
+    sqlite.prepare("UPDATE settlements SET status = 'REJECTED' WHERE id = 'pending'").run().changes,
+  ).toBe(1);
+  expect(() => sqlite.exec("DELETE FROM settlements WHERE id = 'confirmed'")).toThrow(
+    /FOREIGN KEY/,
+  );
+  sqlite.close();
+});
+
+it('shouldDiscardWithoutAFinancialSnapshotAndReserveOnlyOneTerminalTransitionInSql', async () => {
+  const sqlite = new DatabaseSync(':memory:');
+  const migrations = new URL('../../../migrations/', import.meta.url);
+  for (const file of readdirSync(migrations).sort()) {
+    sqlite.exec(readFileSync(new URL(file, migrations), 'utf8'));
+  }
+  for (const sql of LEGACY_SETTLEMENT_ROWS) sqlite.exec(sql);
+  sqlite.exec(`INSERT INTO group_members (group_id, user_id, role, status, joined_at, updated_at)
+    VALUES ('group', 'payer', 'MEMBER', 'ACTIVE', 'now', 'now'),
+           ('group', 'recipient', 'OWNER', 'ACTIVE', 'now', 'now')`);
+  const repository = new D1SettlementRepository(sqliteBinding(sqlite));
+  const groupId = GroupId.fromString('group');
+  const pending = (await repository.list(groupId)).find(({ id }) => id === 'pending')!;
+  const cancel: SettlementMutation = {
+    id: 'cancel',
+    settlement: { ...pending, status: 'CANCELLED', version: 2 },
+    actorId: pending.fromUser,
+    actorRole: 'MEMBER',
+    key: 'cancel',
+    fingerprint: 'cancel',
+    requestId: 'req',
+    occurredAt: 'discarded',
+    debtorIsActive: true,
+    expenses: [],
+    confirmedSettlements: [],
+  };
+  expect(await repository.save({ ...cancel, debtorIsActive: false })).toBe(false);
+  expect(await repository.save(cancel)).toBe(true);
+  expect(await repository.save({ ...cancel, id: 'cancel-retry' })).toBe(false);
+  for (const status of ['REJECTED', 'CONFIRMED'] as const) {
+    expect(
+      await repository.save({
+        ...cancel,
+        id: status,
+        settlement: { ...pending, status, version: 2 },
+        actorId: pending.toUser,
+        actorRole: 'OWNER',
+        key: status,
+        confirmedSettlements: ['confirmed'],
+      }),
+    ).toBe(false);
+  }
+  expect(
+    sqlite
+      .prepare("SELECT status, version, confirmed_at FROM settlements WHERE id = 'pending'")
+      .get(),
+  ).toEqual({ status: 'CANCELLED', version: 2, confirmed_at: null });
+  const entries = sqlite
+    .prepare('SELECT operation, occurred_at, previous_values, new_values FROM audit_logs')
+    .all();
+  expect(entries).toHaveLength(1);
+  const [entry] = entries;
+  expect(entry).toMatchObject({ operation: 'SettlementCancelled', occurred_at: 'discarded' });
+  expect(entry?.previous_values).toContain('"status":"PENDING"');
+  expect(entry?.new_values).toContain('"status":"CANCELLED"');
   sqlite.close();
 });

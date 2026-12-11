@@ -1,3 +1,4 @@
+import { DiscardSettlementUseCase } from '../../src/application/settlement/DiscardSettlementUseCase';
 import { AuthenticatedActor } from '../../src/domain/auth/AuthenticatedActor';
 import { GetGroupBalancesUseCase } from '../../src/application/balance/GetGroupBalancesUseCase';
 import { CreateExpenseUseCase } from '../../src/application/expense/CreateExpenseUseCase';
@@ -25,6 +26,8 @@ interface SettlementScenario extends Pick<
   balances: GetGroupBalancesUseCase;
   createSettlementUseCase: CreateSettlementUseCase;
   confirmSettlementUseCase: ConfirmSettlementUseCase;
+  cancelSettlementUseCase: DiscardSettlementUseCase;
+  rejectSettlementUseCase: DiscardSettlementUseCase;
   listSettlementsUseCase: ListSettlementsUseCase;
   paymentInput: { fromUser: string; toUser: string; amount: string };
   command: SettlementWriteCommand & { idempotencyKey: string };
@@ -89,6 +92,8 @@ export async function settlementScenario(): Promise<SettlementScenario> {
     balances,
     createSettlementUseCase,
     confirmSettlementUseCase,
+    cancelSettlementUseCase: new DiscardSettlementUseCase(writes, 'cancel'),
+    rejectSettlementUseCase: new DiscardSettlementUseCase(writes, 'reject'),
     listSettlementsUseCase,
     paymentInput,
     command,

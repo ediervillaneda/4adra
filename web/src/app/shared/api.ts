@@ -218,9 +218,11 @@ export interface Settlement extends Omit<NewSettlementRequest, 'note'> {
   groupId: string;
   currency: string;
   note: string | null;
-  status: 'PENDING' | 'CONFIRMED';
+  status: 'PENDING' | 'CONFIRMED' | 'CANCELLED' | 'REJECTED';
   createdAt: string;
   confirmedAt: string | null;
   resourceVersion: number;
   canConfirm: boolean;
+  canCancel: boolean;
+  canReject: boolean;
 }

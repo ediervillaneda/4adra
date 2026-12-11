@@ -11,7 +11,7 @@ it('shouldApplyOnlyConfirmedMoneyAndReplayBothWritesWithTheirOriginalKeys', asyn
   expect(await s.createSettlementUseCase.execute(command)).toEqual(payment);
   const confirm = { ...s.confirmation, settlementId: payment.id };
   expect(await s.listSettlementsUseCase.execute(confirm)).toEqual([
-    { ...payment, canConfirm: true },
+    { ...payment, canConfirm: true, canCancel: false, canReject: true },
   ]);
   const confirmed = await s.confirmSettlementUseCase.execute(confirm);
   expect(confirmed).toMatchObject({ status: 'CONFIRMED', canConfirm: false, resourceVersion: 2 });
@@ -70,6 +70,7 @@ it('shouldRecheckHistoryWhenAReplayWasCommittedAfterTheRead', async () => {
       fingerprint: JSON.stringify(['confirm', s.groupId, payment.id, 1]),
       debtorIsActive: true,
       requestId: 'request',
+      occurredAt: s.now().toISOString(),
       expenses: [],
       confirmedSettlements: [],
     });
@@ -209,3 +210,115 @@ it.each(['READ_ONLY', 'ARCHIVED'] as const)(
     }
   },
 );
+
+it('shouldDiscardWithoutAllowanceAndReplayBothTerminalResultsAfterRestrictionsChange', async () => {
+  const s = await settlementScenario();
+  const create = { ...s.command, input: s.paymentInput };
+  const [toConfirm, toCancel, toReject] = [
+    await s.createSettlementUseCase.execute({ ...create, idempotencyKey: crypto.randomUUID() }),
+    await s.createSettlementUseCase.execute(create),
+    await s.createSettlementUseCase.execute({ ...create, idempotencyKey: crypto.randomUUID() }),
+  ];
+  await s.confirmSettlementUseCase.execute({ ...s.confirmation, settlementId: toConfirm.id });
+  const cancel = {
+    ...s.command,
+    idempotencyKey: crypto.randomUUID(),
+    ifMatch: '1',
+    settlementId: toCancel.id,
+  };
+  const reject = {
+    ...s.confirmation,
+    idempotencyKey: crypto.randomUUID(),
+    settlementId: toReject.id,
+  };
+
+  await expect(
+    s.cancelSettlementUseCase.execute({ ...cancel, settlementId: 'missing' }),
+  ).rejects.toMatchObject({ code: 'SETTLEMENT_NOT_FOUND' });
+  await expect(
+    s.cancelSettlementUseCase.execute({ ...cancel, ifMatch: '2' }),
+  ).rejects.toMatchObject({
+    code: 'STALE_VERSION',
+  });
+  await expect(
+    s.rejectSettlementUseCase.execute({ ...reject, actor: s.command.actor }),
+  ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+
+  const before = (await s.balances.execute(s.command)).members;
+  const cancelled = await s.cancelSettlementUseCase.execute(cancel);
+  const rejected = await s.rejectSettlementUseCase.execute(reject);
+  expect(cancelled).toMatchObject({ status: 'CANCELLED', resourceVersion: 2 });
+  expect(rejected).toMatchObject({ status: 'REJECTED', resourceVersion: 2 });
+  expect((await s.balances.execute(s.command)).members).toEqual(before);
+  await expect(
+    s.cancelSettlementUseCase.execute({
+      ...cancel,
+      ifMatch: '2',
+      idempotencyKey: crypto.randomUUID(),
+    }),
+  ).rejects.toMatchObject({ code: 'INVALID_SETTLEMENT_STATE' });
+  await expect(s.confirmSettlementUseCase.execute(reject)).rejects.toMatchObject({
+    code: 'IDEMPOTENCY_CONFLICT',
+  });
+
+  const groupId = GroupId.fromString(s.groupId);
+  await s.groups.changeMemberRole(
+    groupId,
+    s.owner.userId,
+    cancel.actor.userId,
+    'READ_ONLY',
+    s.now(),
+  );
+  expect(await s.cancelSettlementUseCase.execute(cancel)).toEqual(cancelled);
+  expect(await s.createSettlementUseCase.execute(create)).toEqual(cancelled);
+  await s.groups.archive(groupId, s.owner.userId, s.now());
+  expect(await s.rejectSettlementUseCase.execute(reject)).toEqual(rejected);
+});
+
+it('shouldExposeCancellationOnlyToThePayerOrTheRecipientAndOwnersForAForemerPayer', async () => {
+  const s = await settlementScenario();
+  const groupId = GroupId.fromString(s.groupId);
+  s.addMember(s.groupId, 'usr_other_owner', 'Owner2', 'OWNER');
+  s.addMember(s.groupId, 'usr_third', 'Third', 'MEMBER');
+  const otherOwner = { ...s.owner, userId: UserId.fromString('usr_other_owner') };
+  const third = { ...s.owner, userId: UserId.fromString('usr_third') };
+  const payment = await s.createSettlementUseCase.execute({ ...s.command, input: s.paymentInput });
+  const cancel = { ...s.confirmation, actor: otherOwner, settlementId: payment.id };
+
+  expect(payment.canCancel).toBe(true);
+  await expect(s.cancelSettlementUseCase.execute(cancel)).rejects.toMatchObject({
+    code: 'PERMISSION_DENIED',
+  });
+  await s.groups.leaveGroup(groupId, s.command.actor.userId, s.now());
+  for (const [actor, canCancel] of [
+    [s.owner, true],
+    [otherOwner, true],
+    [third, false],
+  ] as const) {
+    expect(await s.listSettlementsUseCase.execute({ ...cancel, actor })).toMatchObject([
+      { canCancel },
+    ]);
+  }
+  await expect(
+    s.cancelSettlementUseCase.execute({ ...cancel, actor: third }),
+  ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
+  expect(await s.cancelSettlementUseCase.execute(cancel)).toMatchObject({ status: 'CANCELLED' });
+  const next = await s.createSettlementUseCase.execute({
+    ...s.command,
+    actor: s.owner,
+    idempotencyKey: crypto.randomUUID(),
+    input: s.paymentInput,
+  });
+  await s.groups.changeMemberRole(groupId, s.owner.userId, third.userId, 'READ_ONLY', s.now());
+  expect(await s.listSettlementsUseCase.execute({ ...cancel, actor: third })).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: next.id, canCancel: false, canReject: false }),
+    ]),
+  );
+  await s.groups.archive(groupId, s.owner.userId, s.now());
+  expect(await s.listSettlementsUseCase.execute(cancel)).toEqual(
+    expect.arrayContaining([
+      expect.objectContaining({ id: next.id, canCancel: false, canReject: false }),
+    ]),
+  );
+});

@@ -134,6 +134,8 @@ El servidor valida miembros activos, congela tasa y versión del perfil, y guard
 | `POST /groups/{groupId}/settlements` | Registra un pago en moneda base con `Idempotency-Key` |
 | `GET /groups/{groupId}/settlements` | Lista el historial para cualquier miembro activo, incluido Solo lectura y grupos archivados |
 | `POST /groups/{groupId}/settlements/{settlementId}/confirm` | Confirma un pendiente con `If-Match` e `Idempotency-Key` |
+| `POST /groups/{groupId}/settlements/{settlementId}/cancel` | Cancela un pendiente con `If-Match` e `Idempotency-Key`, sin cuerpo |
+| `POST /groups/{groupId}/settlements/{settlementId}/reject` | Rechaza un pendiente con `If-Match` e `Idempotency-Key`, sin cuerpo |
 
 ```json
 POST /groups/grp_123/settlements
@@ -145,7 +147,7 @@ POST /groups/grp_123/settlements
 }
 ```
 
-Solo quien recibe, un Owner o un Administrator puede confirmar, con excepción de quien paga. Registrar y confirmar validan los saldos vigentes de ambas partes. La confirmación cambia los balances y las sugerencias en las siguientes consultas. Ver [Liquidaciones](api/Settlements.md) para los permisos y errores.
+Solo quien recibe, un Owner o un Administrator puede confirmar o rechazar, con excepción de quien paga. Cancela quien paga o, si es exmiembro, quien recibe o un Owner. Registrar y confirmar validan los saldos vigentes de ambas partes. Solo la confirmación cambia los balances y las sugerencias en las siguientes consultas. Las respuestas incluyen `canConfirm`, `canCancel` y `canReject`. Ver [Liquidaciones](api/Settlements.md) para los permisos y errores.
 
 ### Categorías
 

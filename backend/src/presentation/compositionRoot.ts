@@ -1,3 +1,4 @@
+import { DiscardSettlementUseCase } from '../application/settlement/DiscardSettlementUseCase';
 import { ConfirmSettlementUseCase } from '../application/settlement/ConfirmSettlementUseCase';
 import { CreateSettlementUseCase } from '../application/settlement/CreateSettlementUseCase';
 import { ListSettlementsUseCase } from '../application/settlement/ListSettlementsUseCase';
@@ -178,6 +179,8 @@ export function composeApp(env: Env): Hono<AppEnv> {
     createSettlementUseCase: new CreateSettlementUseCase(settlementWrites, uuidv7, now),
     listSettlementsUseCase: new ListSettlementsUseCase(groupRepository, settlements),
     confirmSettlementUseCase: new ConfirmSettlementUseCase(settlementWrites, now),
+    cancelSettlementUseCase: new DiscardSettlementUseCase(settlementWrites, 'cancel'),
+    rejectSettlementUseCase: new DiscardSettlementUseCase(settlementWrites, 'reject'),
     getSettlementSuggestionsUseCase: new GetSettlementSuggestionsUseCase(
       getGroupBalancesUseCase,
       new MinimumTransactionsStrategy(),

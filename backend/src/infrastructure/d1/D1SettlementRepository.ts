@@ -7,6 +7,13 @@ import {
 } from '../../domain/settlement/SettlementRepository';
 import { UserId } from '../../domain/user/UserId';
 
+const SETTLEMENT_OPERATIONS = {
+  PENDING: 'SettlementCreated',
+  CONFIRMED: 'SettlementConfirmed',
+  CANCELLED: 'SettlementCancelled',
+  REJECTED: 'SettlementRejected',
+} satisfies Record<Settlement['status'], string>;
+
 interface SettlementRow {
   id: string;
   group_id: string;
@@ -61,7 +68,8 @@ export class D1SettlementRepository implements SettlementRepository {
     const groupId = settlement.groupId.toString();
     const from = settlement.fromUser.toString();
     const to = settlement.toUser.toString();
-    const confirming = settlement.status === 'CONFIRMED';
+    const creating = settlement.status === 'PENDING';
+    const validatesAllowance = creating || settlement.status === 'CONFIRMED';
     // Las versiones de gastos incluyen edición, eliminación y restauración. Las liquidaciones
     // confirmadas son inmutables. Comparar ambas listas bajo el bloqueo de escritura evita aplicar
     // una validación de saldo anterior a otra mutación financiera.
@@ -74,10 +82,10 @@ export class D1SettlementRepository implements SettlementRepository {
                      AND status = 'ACTIVE' AND role = ?)
          AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?
                      AND status = 'ACTIVE') = ?
-         AND (SELECT json_group_array(json_array(id, version))
+         AND (? = 0 OR ((SELECT json_group_array(json_array(id, version))
               FROM (SELECT id, version FROM expenses WHERE group_id = ? AND status = 'ACTIVE' ORDER BY id)) = ?
          AND (SELECT json_group_array(id)
-              FROM (SELECT id FROM settlements WHERE group_id = ? AND status = 'CONFIRMED' ORDER BY id)) = ?
+              FROM (SELECT id FROM settlements WHERE group_id = ? AND status = 'CONFIRMED' ORDER BY id)) = ?))
          AND (? = 0 OR EXISTS (SELECT 1 FROM settlements WHERE group_id = ? AND id = ?
                                AND status = 'PENDING' AND version = ?))
        ON CONFLICT (actor_id, idempotency_key) DO NOTHING`,
@@ -95,22 +103,23 @@ export class D1SettlementRepository implements SettlementRepository {
         groupId,
         from,
         Number(debtorIsActive),
+        Number(validatesAllowance),
         groupId,
         JSON.stringify(mutation.expenses),
         groupId,
         JSON.stringify(mutation.confirmedSettlements),
-        Number(confirming),
+        Number(!creating),
         groupId,
         settlement.id,
         settlement.version - 1,
       );
-    const write = confirming
+    const write = !creating
       ? this.database
           .prepare(
-            `UPDATE settlements SET status = 'CONFIRMED', version = ?, confirmed_at = ?
+            `UPDATE settlements SET status = ?, version = ?, confirmed_at = ?
            WHERE id = ? AND EXISTS (SELECT 1 FROM settlement_mutations WHERE id = ?)`,
           )
-          .bind(settlement.version, settlement.confirmedAt, settlement.id, id)
+          .bind(settlement.status, settlement.version, settlement.confirmedAt, settlement.id, id)
       : this.database
           .prepare(
             `INSERT INTO settlements (id, group_id, from_user, to_user, amount, currency, note, status, version, created_at)
@@ -140,7 +149,7 @@ export class D1SettlementRepository implements SettlementRepository {
       createdAt: settlement.createdAt,
       confirmedAt: settlement.confirmedAt,
     };
-    const previousValues = confirming
+    const previousValues = !creating
       ? JSON.stringify({
           ...newValues,
           status: 'PENDING',
@@ -157,9 +166,9 @@ export class D1SettlementRepository implements SettlementRepository {
         id,
         actorId.toString(),
         settlement.id,
-        confirming ? 'SettlementConfirmed' : 'SettlementCreated',
+        SETTLEMENT_OPERATIONS[settlement.status],
         requestId,
-        settlement.confirmedAt ?? settlement.createdAt,
+        mutation.occurredAt,
         previousValues,
         JSON.stringify(newValues),
         id,

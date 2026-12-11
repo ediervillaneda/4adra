@@ -41,7 +41,9 @@ Respuesta `201`:
     "createdAt": "2027-06-14T15:15:00Z",
     "confirmedAt": null,
     "resourceVersion": 1,
-    "canConfirm": false
+    "canConfirm": false,
+    "canCancel": true,
+    "canReject": false
   },
   "meta": { "requestId": "req_123" }
 }
@@ -53,7 +55,7 @@ Respuesta `201`:
 GET /api/v1/groups/{groupId}/settlements
 ```
 
-Devuelve `200`, con un arreglo en `data` ordenado por `createdAt` descendente y, en caso de empate, por ID ascendente. Todo miembro activo puede consultar, incluso Solo lectura y en grupos archivados. `canConfirm` indica si el actor tiene permiso para confirmar ese pendiente. La deuda y el saldo a favor se comprueban al solicitar la confirmación.
+Devuelve `200`, con un arreglo en `data` ordenado por `createdAt` descendente y, en caso de empate, por ID ascendente. Todo miembro activo puede consultar, incluso Solo lectura y en grupos archivados. `canConfirm`, `canCancel` y `canReject` indican las acciones disponibles para el actor. Los tres valores son falsos para pagos en estado terminal, Solo lectura y grupos archivados. La deuda y el saldo a favor se comprueban al solicitar la confirmación.
 
 ## Confirmar un pago
 
@@ -67,9 +69,27 @@ Puede confirmar quien recibe, un Owner o un Administrator activo. Quien paga car
 
 El servidor revalida los dos saldos vigentes. El batch de D1 condiciona la escritura a que sigan vigentes los gastos activos, sus versiones, las liquidaciones confirmadas, el permiso del actor y la versión del pago. Si otra escritura cambió el estado financiero, vuelve a consultar y validar antes de reintentar. Si el monto excede alguno de los saldos, devuelve `409 SETTLEMENT_AMOUNT_EXCEEDS_DEBT` y el pago sigue pendiente.
 
+## Cancelar o rechazar un pago
+
+```http
+POST /api/v1/groups/{groupId}/settlements/{settlementId}/cancel
+If-Match: 1
+Idempotency-Key: e21303cb-ec04-4779-b788-3c8a8eb16d8e
+```
+
+```http
+POST /api/v1/groups/{groupId}/settlements/{settlementId}/reject
+If-Match: 1
+Idempotency-Key: fe012421-6896-486b-8aab-d943a13e00c7
+```
+
+Cancela quien paga. Si quien paga es un exmiembro, cancela quien recibe o un Owner. Rechaza quien recibe, un Owner o un Administrator, excepto quien paga. Ambas operaciones requieren membresía activa, un rol distinto de Solo lectura y un grupo activo. En un grupo archivado, cualquier pendiente permanece pendiente.
+
+Las solicitudes se envían sin cuerpo ni motivo. Cada operación devuelve `200` con el pago en estado `CANCELLED` o `REJECTED`, versión incrementada y `confirmedAt: null`. Estas transiciones prescinden de la validación de saldos. En una carrera entre confirmar, cancelar y rechazar un mismo pendiente, D1 aplica una sola transición y su entrada de auditoría.
+
 ## Idempotencia y auditoría
 
-Registrar y confirmar requieren una `Idempotency-Key` UUID. La clave es única por actor entre ambas operaciones de liquidación. Un reintento con la misma clave y contenido devuelve el mismo pago en su estado actual y conserva el código de éxito de la operación, incluso si el grupo se archivó o el actor pasó a Solo lectura después de la escritura. El actor debe seguir siendo miembro activo. Reutilizar una clave con contenido distinto devuelve `409 IDEMPOTENCY_CONFLICT`. Se registra `SettlementCreated` o `SettlementConfirmed` una sola vez, en el mismo batch que el cambio.
+Registrar, confirmar, cancelar y rechazar requieren una `Idempotency-Key` UUID. La clave es única por actor entre las cuatro operaciones de liquidación. Un reintento con la misma clave y contenido devuelve el mismo pago en su estado actual y conserva el código de éxito de la operación, incluso si el grupo se archivó o el actor pasó a Solo lectura después de la escritura. El actor debe seguir siendo miembro activo. Reutilizar una clave con contenido distinto devuelve `409 IDEMPOTENCY_CONFLICT`. El batch guarda el cambio y registra una sola entrada `SettlementCreated`, `SettlementConfirmed`, `SettlementCancelled` o `SettlementRejected`.
 
 ## Errores
 
@@ -83,8 +103,6 @@ Registrar y confirmar requieren una `Idempotency-Key` UUID. La clave es única p
 | 404 | `SETTLEMENT_NOT_FOUND` | Pago inexistente o de otro grupo |
 | 409 | `GROUP_ARCHIVED` | El grupo solo permite consultar el historial |
 | 409 | `SETTLEMENT_AMOUNT_EXCEEDS_DEBT` | El monto supera la deuda o el saldo a favor vigentes |
-| 409 | `INVALID_SETTLEMENT_STATE` | El pago ya está confirmado |
+| 409 | `INVALID_SETTLEMENT_STATE` | El pago ya está en un estado terminal |
 | 409 | `STALE_VERSION` | Versión distinta de `If-Match` o cambios concurrentes que impiden aplicar la operación |
 | 409 | `IDEMPOTENCY_CONFLICT` | Clave reutilizada con contenido distinto |
-
-Cancelar o rechazar pagos pendientes queda para la historia #3 de la pieza 4.
