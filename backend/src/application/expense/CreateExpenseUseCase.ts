@@ -69,6 +69,9 @@ export class CreateExpenseUseCase {
     if (result.status === 'IDEMPOTENCY_CONFLICT') {
       throw new IdempotencyConflictException();
     }
+    if (result.status === 'MEMBER_NOT_ACTIVE') {
+      throw new MemberNotActiveException();
+    }
     return toExpenseView(result.expense);
   }
 }

@@ -135,6 +135,8 @@ describe('D1GroupRepository.changeMemberRole', () => {
   });
 });
 
+const EMPTY_BALANCE_REVISION = { expenses: [], confirmedSettlements: [] };
+
 describe('D1GroupRepository.removeMember', () => {
   it('shouldRemoveAndRecordWhen', async () => {
     const { group, ana, juan } = await seedGroup('remueve', {
@@ -143,7 +145,13 @@ describe('D1GroupRepository.removeMember', () => {
       juan: 'MEMBER',
     });
 
-    const result = await new D1GroupRepository(env.DB).removeMember(group, ana, juan, CHANGED_AT);
+    const result = await new D1GroupRepository(env.DB).removeMember(
+      group,
+      ana,
+      juan,
+      CHANGED_AT,
+      EMPTY_BALANCE_REVISION,
+    );
 
     expect(result.status).toBe('REMOVED');
     expect(await statusOf(group, juan)).toEqual({
@@ -171,6 +179,7 @@ describe('D1GroupRepository.removeMember', () => {
         beto,
         juan,
         CHANGED_AT,
+        EMPTY_BALANCE_REVISION,
       );
 
       expect(result).toEqual({ status: 'PERMISSION_DENIED' });
@@ -185,10 +194,12 @@ describe('D1GroupRepository.removeMember', () => {
       juan: 'MEMBER',
     });
     const repository = new D1GroupRepository(env.DB);
-    await repository.removeMember(group, ana, juan, CHANGED_AT);
+    await repository.removeMember(group, ana, juan, CHANGED_AT, EMPTY_BALANCE_REVISION);
 
     for (const userId of [juan, UserId.fromString('usr_inexistente')]) {
-      expect(await repository.removeMember(group, ana, userId, CHANGED_AT)).toEqual({
+      expect(
+        await repository.removeMember(group, ana, userId, CHANGED_AT, EMPTY_BALANCE_REVISION),
+      ).toEqual({
         status: 'MEMBER_NOT_FOUND',
       });
     }
@@ -204,9 +215,9 @@ describe('D1GroupRepository.leaveGroup', () => {
     });
     const repository = new D1GroupRepository(env.DB);
 
-    const first = await repository.leaveGroup(group, ana, CHANGED_AT);
+    const first = await repository.leaveGroup(group, ana, CHANGED_AT, EMPTY_BALANCE_REVISION);
     // Beto pasó el chequeo cuando todavía eran dos Owners, pero escribe después de Ana.
-    const second = await repository.leaveGroup(group, beto, CHANGED_AT);
+    const second = await repository.leaveGroup(group, beto, CHANGED_AT, EMPTY_BALANCE_REVISION);
 
     expect(first.status).toBe('LEFT');
     expect(await statusOf(group, ana)).toEqual({
@@ -224,9 +235,11 @@ describe('D1GroupRepository.leaveGroup', () => {
       juan: 'MEMBER',
     });
     const repository = new D1GroupRepository(env.DB);
-    await repository.leaveGroup(group, juan, CHANGED_AT);
+    await repository.leaveGroup(group, juan, CHANGED_AT, EMPTY_BALANCE_REVISION);
 
-    expect(await repository.leaveGroup(group, juan, CHANGED_AT)).toEqual({ status: 'NOT_MEMBER' });
+    expect(await repository.leaveGroup(group, juan, CHANGED_AT, EMPTY_BALANCE_REVISION)).toEqual({
+      status: 'NOT_MEMBER',
+    });
   });
 });
 
@@ -299,7 +312,7 @@ describe('D1GroupRepository.updateDetails', () => {
       juan: 'ADMINISTRATOR',
     });
     const repository = new D1GroupRepository(env.DB);
-    await repository.removeMember(group, ana, juan, CHANGED_AT);
+    await repository.removeMember(group, ana, juan, CHANGED_AT, EMPTY_BALANCE_REVISION);
 
     const result = await repository.updateDetails(
       group,

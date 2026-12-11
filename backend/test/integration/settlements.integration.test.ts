@@ -1,11 +1,15 @@
-import { env, SELF } from 'cloudflare:test';
-import { expect, it } from 'vitest';
+import { D1ExpenseRepository } from '../../src/infrastructure/d1/D1ExpenseRepository';
+import { D1GroupRepository } from '../../src/infrastructure/d1/D1GroupRepository';
+import { composeApp } from '../../src/presentation/compositionRoot';
+import { createExecutionContext, env, SELF, waitOnExecutionContext } from 'cloudflare:test';
+import { expect, it, vi } from 'vitest';
 import {
   API,
   createGroupAs,
   deleteMember,
   errorCode,
   joinAsMember,
+  membershipInD1,
   patchRole,
   Person,
   signIn,
@@ -123,6 +127,22 @@ async function rejects(response: Response, status: number, code: string): Promis
   expect(await errorCode(response)).toBe(code);
 }
 
+async function changeScenarioExpenseStatus(
+  s: SettlementScenario,
+  method: 'DELETE' | 'POST',
+): Promise<void> {
+  const deleting = method === 'DELETE';
+  const response = await s.request(
+    s.owner,
+    `expenses/${s.expenseId}${deleting ? '' : '/restore'}`,
+    {
+      method,
+      headers: { 'if-match': deleting ? '1' : '2' },
+    },
+  );
+  expect(response.status).toBe(200);
+}
+
 function audit(id: string, operation: string): Promise<number | null> {
   return env.DB.prepare(
     'SELECT count(*) AS total FROM audit_logs WHERE entity_id = ? AND operation = ?',
@@ -183,7 +203,9 @@ it('shouldForbidRecordingForAnotherActiveMember', async () => {
 });
 it('shouldLetRecipientAndOwnerRecordForAFormerDebtor', async () => {
   const s = await scenario();
+  await changeScenarioExpenseStatus(s, 'DELETE');
   expect((await deleteMember(s.owner, s.group, s.debtor.userId)).status).toBe(200);
+  await changeScenarioExpenseStatus(s, 'POST');
   await rejects(await s.create(s.third), 403, 'PERMISSION_DENIED');
   expect((await s.create(s.creditor)).status).toBe(201);
   const response = await s.create(s.owner);
@@ -353,7 +375,9 @@ it('shouldLetOnlyRecipientOrOwnerCancelForAFormerPayer', async () => {
   const first = await s.pending();
   const second = await s.pending();
   expect((await patchRole(s.owner, s.group, s.third.userId, 'ADMINISTRATOR')).status).toBe(200);
+  await changeScenarioExpenseStatus(s, 'DELETE');
   expect((await deleteMember(s.owner, s.group, s.debtor.userId)).status).toBe(200);
+  await changeScenarioExpenseStatus(s, 'POST');
   await rejects(await discard(s, 'cancel', first, s.third), 403, 'PERMISSION_DENIED');
   await rejects(await discard(s, 'cancel', first, s.debtor), 404, 'GROUP_NOT_FOUND');
   expect(await body(await s.history(s.creditor))).toMatchObject([
@@ -525,5 +549,149 @@ it('shouldCommitExactlyOneOfConcurrentConfirmationCancellationAndRejection', asy
   };
   for (const [status, operation] of Object.entries(operations)) {
     expect(await audit(payment.id, operation)).toBe(Number(status === result.status));
+  }
+});
+
+async function expectActive(s: SettlementScenario, person: Person): Promise<void> {
+  expect(await membershipInD1(s.group, person.userId)).toMatchObject({ status: 'ACTIVE' });
+}
+
+it('shouldKeepTheDebtorInTheGroupWhenTheyTryToLeave', async () => {
+  const s = await scenario();
+  await rejects(await s.request(s.debtor, 'leave', { method: 'POST' }), 409, 'MEMBER_HAS_BALANCE');
+  await expectActive(s, s.debtor);
+});
+
+it('shouldKeepTheCreditorInTheGroupWhenTheyTryToLeave', async () => {
+  const s = await scenario();
+  await rejects(
+    await s.request(s.creditor, 'leave', { method: 'POST' }),
+    409,
+    'MEMBER_HAS_BALANCE',
+  );
+  await expectActive(s, s.creditor);
+});
+
+it('shouldKeepDebtorsAndCreditorsWhenAnOwnerOrAdministratorTriesToRemoveThem', async () => {
+  const s = await scenario();
+  expect((await patchRole(s.owner, s.group, s.third.userId, 'ADMINISTRATOR')).status).toBe(200);
+  for (const actor of [s.owner, s.third]) {
+    for (const target of [s.debtor, s.creditor]) {
+      await rejects(await deleteMember(actor, s.group, target.userId), 409, 'MEMBER_HAS_BALANCE');
+      await expectActive(s, target);
+    }
+  }
+});
+
+it('shouldAllowLeavingAndRemovalWithOffsettingActiveExpenses', async () => {
+  const s = await scenario();
+  expect((await s.expense(s.debtor, s.creditor)).status).toBe(201);
+  const left = await s.request(s.debtor, 'leave', { method: 'POST' });
+  expect(left.status).toBe(200);
+  expect(await body(left)).toMatchObject({ status: 'REMOVED' });
+  const removed = await deleteMember(s.owner, s.group, s.creditor.userId);
+  expect(removed.status).toBe(200);
+  expect(await body(removed)).toMatchObject({ status: 'REMOVED' });
+});
+
+it('shouldAllowLeavingAfterAConfirmedPaymentClearsTheBalance', async () => {
+  const s = await scenario();
+  const payment = await s.create(s.debtor, '100');
+  expect(payment.status).toBe(201);
+  expect((await s.confirm((await body<Payment>(payment)).id)).status).toBe(200);
+  expect((await s.request(s.debtor, 'leave', { method: 'POST' })).status).toBe(200);
+});
+
+it('shouldAllowLeavingWithAPendingPaymentOnlyWhenTheBalanceIsZero', async () => {
+  const s = await scenario();
+  const payment = await s.create(s.debtor, '100');
+  expect(payment.status).toBe(201);
+  const { id } = await body<Payment>(payment);
+  await rejects(await s.request(s.debtor, 'leave', { method: 'POST' }), 409, 'MEMBER_HAS_BALANCE');
+  await expectActive(s, s.debtor);
+  expect((await s.expense(s.debtor, s.creditor)).status).toBe(201);
+  expect((await s.request(s.debtor, 'leave', { method: 'POST' })).status).toBe(200);
+  await rejects(await s.confirm(id), 409, 'SETTLEMENT_AMOUNT_EXCEEDS_DEBT');
+  expect(await body(await s.history())).toMatchObject([{ id, status: 'PENDING' }]);
+});
+
+it('shouldRecalculateWhenAnExpenseOrConfirmedPaymentWinsTheMembershipWriteRace', async () => {
+  const s = await scenario();
+  const payment = await s.pending();
+  const groups = new D1GroupRepository(env.DB);
+  const expenses = new D1ExpenseRepository(env.DB);
+  const leave = groups.leaveGroup.bind(groups);
+  const remove = groups.removeMember.bind(groups);
+  const writeExpense = expenses.createIdempotent.bind(expenses);
+  const leaveWrite = vi.spyOn(D1GroupRepository.prototype, 'leaveGroup');
+  const removeWrite = vi.spyOn(D1GroupRepository.prototype, 'removeMember');
+  // Intercalar una mutación real después del cálculo y antes del UPDATE de la membresía.
+  leaveWrite.mockImplementationOnce(async (...args) => {
+    expect((await s.expense(s.owner, s.third)).status).toBe(201);
+    return leave(...args);
+  });
+  removeWrite.mockImplementationOnce(async (...args) => {
+    expect((await s.confirm(payment.id)).status).toBe(200);
+    return remove(...args);
+  });
+  const app = composeApp(env);
+  async function call(
+    actor: Person,
+    path: string,
+    method: string,
+    init?: RequestInit,
+  ): Promise<Response> {
+    const ctx = createExecutionContext();
+    const response = await app.fetch(
+      new Request(`${API}/groups/${s.group}/${path}`, {
+        ...init,
+        method,
+        headers: { cookie: actor.cookie, ...init?.headers },
+      }),
+      env,
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+    return response;
+  }
+  const expenseWrite = vi.spyOn(D1ExpenseRepository.prototype, 'createIdempotent');
+  try {
+    await rejects(await call(s.third, 'leave', 'POST'), 409, 'MEMBER_HAS_BALANCE');
+    await expectActive(s, s.third);
+
+    // Crear otro miembro al día para que la confirmación cambie el grupo, sin cambiar su saldo.
+    const member = await signIn('race.removal@example.com', 'Eva');
+    await joinAsMember(s.owner, member, s.group);
+    const removed = await call(s.owner, `members/${member.userId}`, 'DELETE');
+    expect(removed.status).toBe(200);
+    expect(removeWrite).toHaveBeenCalledTimes(2);
+    // Si gana la salida, el gasto que ya validó al participante tampoco puede quedar guardado.
+    const departing = await signIn('race.expense@example.com', 'Luz');
+    await joinAsMember(s.owner, departing, s.group);
+    expenseWrite.mockImplementationOnce(async (...args) => {
+      expect((await call(departing, 'leave', 'POST')).status).toBe(200);
+      return writeExpense(...args);
+    });
+    await rejects(
+      await call(s.owner, 'expenses', 'POST', {
+        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+        body: JSON.stringify({
+          title: 'Gasto simultáneo',
+          paidBy: s.owner.userId,
+          amount: '100',
+          currency: 'COP',
+          expenseDate: '2026-11-17T00:00:00Z',
+          split: { type: 'EQUAL', participants: [{ userId: departing.userId }] },
+        }),
+      }),
+      422,
+      'MEMBER_NOT_ACTIVE',
+    );
+    const listedExpenses = await body<{ title: string }[]>(await s.request(s.owner, 'expenses'));
+    expect(listedExpenses.map(({ title }) => title)).not.toContain('Gasto simultáneo');
+  } finally {
+    leaveWrite.mockRestore();
+    removeWrite.mockRestore();
+    expenseWrite.mockRestore();
   }
 });

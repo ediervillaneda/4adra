@@ -77,6 +77,8 @@ describe('Contrato de salir del grupo contra docs/api/openapi.yaml', () => {
             headers: {
               cookie: 'better-auth.session_token=valid',
               'content-type': 'application/json',
+              'idempotency-key': crypto.randomUUID(),
+              'if-match': '1',
             },
             ...(body === undefined ? {} : { body: JSON.stringify(body) }),
           },
@@ -104,6 +106,24 @@ describe('Contrato de salir del grupo contra docs/api/openapi.yaml', () => {
     actor = actorFor('usr_ana', 'Ana');
     await expectError(await call(leave, 'POST'), 409, 'LAST_OWNER');
 
+    actor = actorFor('usr_juan', 'Juan');
+    const expenses = `/api/v1/groups/${group.data.id}/expenses`;
+    const expense = await call(expenses, 'POST', {
+      title: 'Viaje',
+      amount: '100',
+      currency: 'COP',
+      paidBy: actor.userId.toString(),
+      expenseDate: '2026-11-12T00:00:00Z',
+      split: { type: 'EQUAL', participants: [{ userId: 'usr_ana' }] },
+    });
+    expect(expense.status).toBe(201);
+    const {
+      data: { id },
+    }: { data: { id: string } } = await expense.json();
+    await expectError(await call(leave, 'POST'), 409, 'MEMBER_HAS_BALANCE');
+
+    actor = actorFor('usr_ana', 'Ana');
+    expect((await call(`${expenses}/${id}`, 'DELETE')).status).toBe(200);
     actor = actorFor('usr_juan', 'Juan');
     const left = await call(leave, 'POST');
     expect(left.status).toBe(200);

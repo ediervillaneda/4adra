@@ -48,7 +48,7 @@ Define el contrato HTTP público para el cliente web (PWA). Un Cloudflare Worker
 
 Listas: `limit` entre 1 y 100 (25 por defecto) y `pageToken` para paginación.
 
-La tabla anterior es un resumen; cada recurso documenta su catálogo completo de códigos en `docs/api/*.md` (por ejemplo `MEMBER_ALREADY_ACTIVE`, `LAST_OWNER`, `OUTSTANDING_BALANCE` en `Members.md`, o `SELF_SETTLEMENT`, `SETTLEMENT_AMOUNT_EXCEEDS_DEBT` en `Settlements.md`).
+La tabla anterior es un resumen; cada recurso documenta su catálogo completo de códigos en `docs/api/*.md` (por ejemplo `MEMBER_ALREADY_ACTIVE`, `LAST_OWNER`, `MEMBER_HAS_BALANCE` en `Members.md`, o `SELF_SETTLEMENT`, `SETTLEMENT_AMOUNT_EXCEEDS_DEBT` en `Settlements.md`).
 
 ## Recursos
 
@@ -77,8 +77,8 @@ La tabla anterior es un resumen; cada recurso documenta su catálogo completo de
 | `GET /invite-links/{code}` | Muestra a qué grupo invita un enlace vigente |
 | `POST /invite-links/{code}/join` | El actor entra como Member al grupo del enlace |
 | `PATCH /groups/{groupId}/members/{userId}` | Cambia el rol de un miembro activo (Owner) |
-| `DELETE /groups/{groupId}/members/{userId}` | Remueve a un miembro activo (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo) |
-| `POST /groups/{groupId}/leave` | El actor abandona el grupo (cualquier rol; un Owner, solo si queda otro Owner; sin deuda pendiente desde la pieza 3) |
+| `DELETE /groups/{groupId}/members/{userId}` | Remueve a un miembro activo (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo; exige balance cero) |
+| `POST /groups/{groupId}/leave` | El actor abandona el grupo (cualquier rol; un Owner, solo si queda otro Owner; exige balance cero) |
 
 ```json
 POST /groups
@@ -89,6 +89,8 @@ POST /groups
   "calculationProfileId": "default-v1"
 }
 ```
+
+Salir y remover devuelven `409 MEMBER_HAS_BALANCE` cuando el balance de la persona es positivo o negativo. El cálculo incluye los gastos activos y los pagos confirmados. Si cambian durante la operación, se vuelve a evaluar antes de modificar la membresía.
 
 ### Gastos
 

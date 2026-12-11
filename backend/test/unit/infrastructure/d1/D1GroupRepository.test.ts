@@ -32,7 +32,10 @@ describe('D1GroupRepository sin confirmación del UPDATE', () => {
       databaseAnswering([{ meta: {} }, { results: [JUAN_ACTIVE] }]),
     );
 
-    const result = await repository.removeMember(casa, ana, juan, AT);
+    const result = await repository.removeMember(casa, ana, juan, AT, {
+      expenses: [],
+      confirmedSettlements: [],
+    });
 
     expect(result.status).not.toBe('REMOVED');
   });

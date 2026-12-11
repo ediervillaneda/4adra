@@ -66,13 +66,16 @@ async function setUp(role: 'MEMBER' | 'READ_ONLY' = 'MEMBER'): Promise<{
 
 describe('UpdateExpenseUseCase', () => {
   it('shouldKeepFormerMembersAndReplayTheLatestExpenseForTheSameKey', async () => {
-    const { groups, update, command } = await setUp();
+    const { groups, update, command, expenses } = await setUp();
+    // Ocultar el gasto durante la remoción y reponerlo con la versión que requiere esta prueba.
+    const historicalExpenses = expenses.stored.splice(0);
     await groups.removeMember(
       GroupId.fromString(command.groupId),
       ana.userId,
       UserId.fromString('usr_eva'),
       NOW,
     );
+    expenses.stored.push(...historicalExpenses);
     const edited = await update.execute(command);
     expect(edited).toMatchObject({
       resourceVersion: 2,

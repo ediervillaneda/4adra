@@ -6,7 +6,7 @@ import { Money } from '../../domain/money/Money';
 import { Settlement } from '../../domain/settlement/Settlement';
 import { SettlementException } from '../../domain/settlement/SettlementException';
 import { SettlementRepository } from '../../domain/settlement/SettlementRepository';
-import { GetGroupBalancesUseCase } from '../balance/GetGroupBalancesUseCase';
+import { balanceRevision, GetGroupBalancesUseCase } from '../balance/GetGroupBalancesUseCase';
 import { validateIdempotencyKey } from '../expense/expenseRequest';
 import { SettlementView, toSettlementView } from './SettlementView';
 
@@ -39,7 +39,7 @@ export class SettlementWrites {
     // Si el batch pierde una carrera, se vuelven a evaluar los permisos y saldos vigentes.
     for (let attempt = 0; attempt < 3; attempt += 1) {
       const snapshot = await this.balances.calculate(command);
-      const { memberGroup, balances, members, expenses, settlements, calculatedAt } = snapshot;
+      const { memberGroup, balances, members, settlements, calculatedAt } = snapshot;
       const key = validateIdempotencyKey(idempotencyKey);
       const { fingerprint, resultStatus, prepare } = request(snapshot);
       const replay = await this.repository.findMutation(actor.userId, key);
@@ -72,13 +72,7 @@ export class SettlementWrites {
         occurredAt:
           settlement.confirmedAt ??
           (resultStatus === 'PENDING' ? settlement.createdAt : calculatedAt),
-        expenses: expenses
-          .map(({ id, version }) => [id.toString(), version] as const)
-          .sort(([left], [right]) => (left < right ? -1 : Number(left > right))),
-        confirmedSettlements: settlements
-          .filter(({ status }) => status === 'CONFIRMED')
-          .map(({ id }) => id)
-          .sort(),
+        ...balanceRevision(snapshot),
       });
       if (written) return toSettlementView(settlement, actor.userId, memberGroup, members);
     }

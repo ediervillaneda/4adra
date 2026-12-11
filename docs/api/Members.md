@@ -233,6 +233,7 @@ Sin cuerpo. Owner remueve a cualquier miembro activo (incluido otro Owner); Admi
 2. El actor intenta removerse a sí mismo, con cualquier rol: `409 CANNOT_REMOVE_SELF`. Para irse está `POST /groups/{groupId}/leave`.
 3. La persona no es miembro activo del grupo (o el `userId` no existe): `404 MEMBER_NOT_FOUND`.
 4. El rol del actor no le permite remover a esa persona: `403 PERMISSION_DENIED`. Es el caso de Member y ReadOnly, y de un Administrator que intenta remover a un Owner o a otro Administrator.
+5. La persona debe dinero o tiene saldo a favor: `409 MEMBER_HAS_BALANCE`.
 
 Responder `404 MEMBER_NOT_FOUND` antes que `403` no revela nada nuevo: cualquier miembro activo ya ve la lista de miembros (`GET /groups/{groupId}/members`).
 
@@ -256,15 +257,17 @@ Respuesta `200`, con la membresía removida (sin correo):
 }
 ```
 
-Por ahora se ignoran `If-Match` e `Idempotency-Key`. La regla de balance (`409 OUTSTANDING_BALANCE`) entra con los gastos (pieza 3), y el aviso a la persona, con las notificaciones (Fase 3).
+Por ahora se ignoran `If-Match` e `Idempotency-Key`. El aviso a la persona llega con las notificaciones (Fase 3).
 
 ### Abandonar el grupo
 
-Sin cuerpo. Cualquier miembro activo, con cualquier rol, puede abandonar el grupo. Quien no es miembro activo recibe `404 GROUP_NOT_FOUND`. Un Owner solo puede irse si queda al menos otro Owner activo; si es el único, responde `409 LAST_OWNER` y no cambia nada, aunque sea la única persona del grupo. Para irse, primero debe promover a otro miembro a Owner (`PATCH /groups/{groupId}/members/{userId}`). La condición se evalúa en la misma escritura que el cambio de rol, para que dos Owners que se van a la vez no dejen el grupo sin ninguno.
+Sin cuerpo. Cualquier miembro activo, con cualquier rol, puede abandonar el grupo. Quien no es miembro activo recibe `404 GROUP_NOT_FOUND`. Un Owner solo puede irse si queda al menos otro Owner activo; si es el único, responde `409 LAST_OWNER` y no cambia nada, aunque sea la única persona del grupo. Para irse, primero debe promover a otro miembro a Owner (`PATCH /groups/{groupId}/members/{userId}`). La condición se evalúa en la misma escritura que cambia el estado de la membresía, para que dos Owners que se van a la vez no dejen el grupo sin ninguno.
 
 La membresía pasa a `REMOVED`, igual que al ser removido, y la fila nunca se borra. El actor deja de ver el grupo (`404 GROUP_NOT_FOUND` en su siguiente petición). Si luego acepta una invitación o se une con un enlace, la membresía se reactiva. La auditoría distingue abandonar de ser removido por la ruta.
 
-Además, un miembro solo puede abandonar el grupo (o ser removido) si su balance en ese grupo es exactamente cero. No existe excepción por política de grupo: mientras el balance sea distinto de cero, ambas operaciones responden `409 OUTSTANDING_BALANCE`. Esta regla entra con los gastos (pieza 3).
+Un miembro puede abandonar el grupo o ser removido si su balance es exactamente cero. Ambas operaciones responden `409 MEMBER_HAS_BALANCE` si debe dinero o tiene saldo a favor. El cálculo usa gastos activos y pagos confirmados. Un pago pendiente no cambia el balance y permite la salida si el balance ya es cero. El pago pendiente puede cancelarse o rechazarse según los permisos de liquidaciones.
+
+La escritura de la membresía verifica las versiones de los gastos activos y los identificadores de los pagos confirmados que se usaron para calcular el balance. Si cambian, vuelve a evaluar la operación. Si se agotan los tres intentos por cambios simultáneos, responde `409 STALE_VERSION`.
 
 Respuesta `200`, con la membresía del actor (sin correo):
 
@@ -301,7 +304,8 @@ Estados de invitación: `PENDING`, `ACCEPTED`, `DECLINED`, `EXPIRED`, `REVOKED`.
 | `GROUP_ARCHIVED` | El grupo está archivado: invitar, crear un enlace, cambiar rol, remover, salir y aceptar una invitación no cambian nada (`409`) |
 | `CANNOT_REMOVE_SELF` | El actor intentó removerse a sí mismo; para irse está `leave` (`409`) |
 | `LAST_OWNER` | Operación dejaría al grupo sin Owner (`409`) |
-| `OUTSTANDING_BALANCE` | Salida no permitida por deuda pendiente |
+| `MEMBER_HAS_BALANCE` | La persona debe dinero o tiene saldo a favor en el grupo (`409`) |
+| `STALE_VERSION` | Se agotaron los intentos por cambios simultáneos durante la salida o remoción (`409`) |
 | `PERMISSION_DENIED` | Rol insuficiente |
 
 Todas las operaciones se auditan. Invitar, aceptar, cambiar rol, remover y abandonar emiten eventos y notificaciones pertinentes.

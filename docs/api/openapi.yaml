@@ -909,7 +909,7 @@ paths:
       summary: El actor abandona el grupo (cualquier rol; un Owner, solo si queda otro Owner activo)
       description: >
         La membresía pasa a REMOVED y nunca se borra. Por ahora se ignora Idempotency-Key;
-        OUTSTANDING_BALANCE entra con los gastos (pieza 3).
+        se exige un balance exactamente en cero, calculado con gastos activos y pagos confirmados.
       parameters:
         - $ref: '#/components/parameters/GroupId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -930,7 +930,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: LAST_OWNER (el actor es el único Owner activo) | GROUP_ARCHIVED (el grupo está archivado)
+          description: LAST_OWNER (el actor es el único Owner activo) | GROUP_ARCHIVED (el grupo está archivado) | MEMBER_HAS_BALANCE (el actor debe o tiene saldo a favor) | STALE_VERSION (cambios simultáneos tras varios intentos)
           content:
             application/json:
               schema:
@@ -1176,7 +1176,7 @@ paths:
       summary: Remueve a un miembro activo (Owner; Administrator solo a Member o ReadOnly; nunca a sí mismo)
       description: >
         La membresía pasa a REMOVED y nunca se borra. Por ahora se ignoran If-Match e Idempotency-Key;
-        OUTSTANDING_BALANCE entra con los gastos (pieza 3).
+        se exige un balance exactamente en cero, calculado con gastos activos y pagos confirmados.
       responses:
         '200':
           description: Membresía removida (status REMOVED)
@@ -1200,7 +1200,7 @@ paths:
               schema:
                 $ref: '#/components/schemas/Error'
         '409':
-          description: CANNOT_REMOVE_SELF (el actor intentó removerse; para irse está leave) | GROUP_ARCHIVED (el grupo está archivado)
+          description: CANNOT_REMOVE_SELF (el actor intentó removerse; para irse está leave) | GROUP_ARCHIVED (el grupo está archivado) | MEMBER_HAS_BALANCE (la persona debe o tiene saldo a favor) | STALE_VERSION (cambios simultáneos tras varios intentos)
           content:
             application/json:
               schema:
