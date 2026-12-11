@@ -19,7 +19,7 @@ Define qué operaciones están permitidas y cómo se comporta la plataforma. Est
 
 Un usuario puede crear y pertenecer a grupos, registrar gastos y confirmar liquidaciones. No puede acceder ni modificar grupos sin pertenencia, ni borrar auditoría.
 
-Un miembro no puede abandonar el grupo ni ser removido mientras su balance en ese grupo sea distinto de cero: debe liquidarse (total o parcialmente hasta llegar a cero) antes de que la salida sea válida. No existe excepción por política de grupo para esta regla.
+Para salir del grupo o ser removido, el miembro debe tener un balance exactamente en cero. Un saldo a favor y una deuda bloquean ambas operaciones con `MEMBER_HAS_BALANCE`. Solo cuentan los gastos activos y los pagos confirmados. Se permite salir con un pago pendiente si el balance es cero. El pago pendiente no puede confirmarse mientras el balance no lo permita y puede cancelarse o rechazarse según los permisos vigentes.
 
 Un grupo debe conservar al menos un propietario, puede tener administradores, gastos y archivarse; archivarlo no elimina sus registros.
 

@@ -70,6 +70,8 @@ export const TEXTS = {
     leaveGroupMessage:
       'Dejarás de ver el grupo. Podrás volver si te invitan de nuevo o entras con un enlace.',
     leaveGroupErrors: {
+      MEMBER_HAS_BALANCE: 'Para salir del grupo, primero debes quedar al día.',
+      STALE_VERSION: 'El balance del grupo cambió. Vuelve a intentarlo.',
       LAST_OWNER: LAST_OWNER_MESSAGE,
       GROUP_ARCHIVED: GROUP_ARCHIVED_MESSAGE,
     } as Record<string, string>,
@@ -86,6 +88,8 @@ export const TEXTS = {
     removeMemberMessage:
       'Dejará de ver el grupo. Podrá volver si lo invitas de nuevo o entra con un enlace.',
     removeMemberErrors: {
+      MEMBER_HAS_BALANCE: 'Para remover a esta persona, primero debe quedar al día.',
+      STALE_VERSION: 'El balance del grupo cambió. Vuelve a intentarlo.',
       CANNOT_REMOVE_SELF: 'No puedes removerte a ti mismo; para irte, sal del grupo.',
       MEMBER_NOT_FOUND: 'Esa persona ya no es miembro del grupo.',
       PERMISSION_DENIED: 'No tienes permiso para remover a esta persona.',

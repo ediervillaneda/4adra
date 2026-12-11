@@ -1,3 +1,4 @@
+import { BALANCE_REVISION_MATCHES, bindBalanceRevision } from './balanceRevision';
 import { GroupId } from '../../domain/group/GroupId';
 import { Money } from '../../domain/money/Money';
 import { Settlement } from '../../domain/settlement/Settlement';
@@ -82,10 +83,7 @@ export class D1SettlementRepository implements SettlementRepository {
                      AND status = 'ACTIVE' AND role = ?)
          AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?
                      AND status = 'ACTIVE') = ?
-         AND (? = 0 OR ((SELECT json_group_array(json_array(id, version))
-              FROM (SELECT id, version FROM expenses WHERE group_id = ? AND status = 'ACTIVE' ORDER BY id)) = ?
-         AND (SELECT json_group_array(id)
-              FROM (SELECT id FROM settlements WHERE group_id = ? AND status = 'CONFIRMED' ORDER BY id)) = ?))
+         AND (? = 0 OR ${BALANCE_REVISION_MATCHES})
          AND (? = 0 OR EXISTS (SELECT 1 FROM settlements WHERE group_id = ? AND id = ?
                                AND status = 'PENDING' AND version = ?))
        ON CONFLICT (actor_id, idempotency_key) DO NOTHING`,
@@ -104,10 +102,7 @@ export class D1SettlementRepository implements SettlementRepository {
         from,
         Number(debtorIsActive),
         Number(validatesAllowance),
-        groupId,
-        JSON.stringify(mutation.expenses),
-        groupId,
-        JSON.stringify(mutation.confirmedSettlements),
+        ...bindBalanceRevision(groupId, mutation),
         Number(!creating),
         groupId,
         settlement.id,

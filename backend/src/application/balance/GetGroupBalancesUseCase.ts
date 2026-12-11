@@ -1,3 +1,4 @@
+import { BalanceRevision } from '../../domain/balance/BalanceRevision';
 import { Expense } from '../../domain/expense/Expense';
 import { Settlement } from '../../domain/settlement/Settlement';
 import { SettlementRepository } from '../../domain/settlement/SettlementRepository';
@@ -102,4 +103,16 @@ export class GetGroupBalancesUseCase {
       balances,
     };
   }
+}
+
+export function balanceRevision({ expenses, settlements }: GroupBalanceSnapshot): BalanceRevision {
+  return {
+    expenses: expenses
+      .map(({ id, version }) => [id.toString(), version] as const)
+      .sort(([left], [right]) => (left < right ? -1 : Number(left > right))),
+    confirmedSettlements: settlements
+      .filter(({ status }) => status === 'CONFIRMED')
+      .map(({ id }) => id)
+      .sort(),
+  };
 }

@@ -107,7 +107,14 @@ export class D1ExpenseRepository implements ExpenseRepository {
              original_amount, converted_amount, split_type, calculation_profile_id,
              calculation_profile_version, expense_date, status, version, created_by, created_at,
              updated_at, idempotency_key, request_fingerprint)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+           WHERE NOT EXISTS (
+             SELECT 1 FROM json_each(?) people
+             WHERE NOT EXISTS (
+               SELECT 1 FROM group_members
+               WHERE group_id = ? AND user_id = people.value AND status = 'ACTIVE'
+             )
+           )
            ON CONFLICT (created_by, idempotency_key) DO NOTHING`,
         )
         .bind(
@@ -131,6 +138,10 @@ export class D1ExpenseRepository implements ExpenseRepository {
           toIsoDate(expense.updatedAt),
           idempotencyKey,
           fingerprint,
+          JSON.stringify(
+            [expense.paidBy, ...expense.shares.map(({ userId }) => userId)].map(String),
+          ),
+          expense.groupId.toString(),
         ),
       ...expense.shares.map((share) =>
         this.database
@@ -153,7 +164,11 @@ export class D1ExpenseRepository implements ExpenseRepository {
         )
         .bind(expense.createdBy.toString(), idempotencyKey),
     ]);
-    const stored = results.at(-1)?.results[0] as { id: string; request_fingerprint: string };
+    const stored = results.at(-1)?.results[0] as
+      { id: string; request_fingerprint: string } | undefined;
+    if (!stored) {
+      return { status: 'MEMBER_NOT_ACTIVE' };
+    }
     if (stored.id === id) {
       return { status: 'CREATED', expense };
     }

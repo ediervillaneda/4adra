@@ -1,3 +1,6 @@
+import { BalanceRevision } from '../../domain/balance/BalanceRevision';
+import { canRemove } from '../../domain/group/canRemove';
+import { BALANCE_REVISION_MATCHES, bindBalanceRevision } from './balanceRevision';
 import { Group, GroupStatus } from '../../domain/group/Group';
 import { GroupId } from '../../domain/group/GroupId';
 import {
@@ -339,9 +342,12 @@ export class D1GroupRepository implements GroupRepository {
     actorId: UserId,
     userId: UserId,
     at: Date,
+    revision: BalanceRevision,
   ): Promise<MemberRemovalResult> {
     const group = groupId.toString();
-    const [updated, selected] = await this.database.batch<GroupMemberRow>([
+    const [updated, selected] = await this.database.batch<
+      GroupMemberRow & { actor_role: MemberRole | null }
+    >([
       // El permiso del actor (canRemove) se vuelve a evaluar en la misma sentencia: D1 serializa
       // las escrituras, así que un actor degradado o removido a mitad de camino no remueve a nadie.
       this.database
@@ -352,7 +358,9 @@ export class D1GroupRepository implements GroupRepository {
                          WHERE actor.group_id = ? AND actor.user_id = ? AND actor.status = 'ACTIVE'
                            AND (actor.role = 'OWNER'
                                 OR (actor.role = 'ADMINISTRATOR'
-                                    AND group_members.role IN ('MEMBER', 'READ_ONLY'))))`,
+                                    AND group_members.role IN ('MEMBER', 'READ_ONLY'))))
+             AND EXISTS (SELECT 1 FROM groups WHERE id = group_members.group_id AND status = 'ACTIVE')
+             AND ${BALANCE_REVISION_MATCHES}`,
         )
         .bind(
           toIsoDate(at),
@@ -361,26 +369,37 @@ export class D1GroupRepository implements GroupRepository {
           actorId.toString(),
           group,
           actorId.toString(),
+          ...bindBalanceRevision(group, revision),
         ),
       this.database
         .prepare(
-          `SELECT m.user_id, u.display_name, u.photo_url, m.role, m.status, m.joined_at
+          `SELECT m.user_id, u.display_name, u.photo_url, m.role, m.status, m.joined_at,
+             (SELECT role FROM group_members
+              WHERE group_id = m.group_id AND user_id = ? AND status = 'ACTIVE') AS actor_role
            FROM group_members m JOIN users u ON u.id = m.user_id
            WHERE m.group_id = ? AND m.user_id = ?`,
         )
-        .bind(group, userId.toString()),
+        .bind(actorId.toString(), group, userId.toString()),
     ]);
     const row = selected?.results[0];
     if (updated?.meta.changes === 1 && row !== undefined) {
       return { status: 'REMOVED', member: toGroupMember(row) };
     }
-    // Sin cambios: o la persona no es miembro activo, o el actor no puede removerla.
-    return row?.status === 'ACTIVE'
-      ? { status: 'PERMISSION_DENIED' }
-      : { status: 'MEMBER_NOT_FOUND' };
+    if (row?.status !== 'ACTIVE') {
+      return { status: 'MEMBER_NOT_FOUND' };
+    }
+    if (!row.actor_role || actorId.equals(userId) || !canRemove(row.actor_role, row.role)) {
+      return { status: 'PERMISSION_DENIED' };
+    }
+    return { status: 'STALE_BALANCE' };
   }
 
-  async leaveGroup(groupId: GroupId, userId: UserId, at: Date): Promise<LeaveGroupResult> {
+  async leaveGroup(
+    groupId: GroupId,
+    userId: UserId,
+    at: Date,
+    revision: BalanceRevision,
+  ): Promise<LeaveGroupResult> {
     const group = groupId.toString();
     const [updated, selected, owners] = await this.database.batch<
       GroupMemberRow & { active_owners: number }
@@ -390,9 +409,11 @@ export class D1GroupRepository implements GroupRepository {
       this.database
         .prepare(
           `UPDATE group_members SET status = 'REMOVED', updated_at = ?
-           WHERE group_id = ? AND user_id = ? AND status = 'ACTIVE' AND ${KEEPS_AN_ACTIVE_OWNER}`,
+           WHERE group_id = ? AND user_id = ? AND status = 'ACTIVE' AND ${KEEPS_AN_ACTIVE_OWNER}
+             AND EXISTS (SELECT 1 FROM groups WHERE id = group_members.group_id AND status = 'ACTIVE')
+             AND ${BALANCE_REVISION_MATCHES}`,
         )
-        .bind(toIsoDate(at), group, userId.toString()),
+        .bind(toIsoDate(at), group, userId.toString(), ...bindBalanceRevision(group, revision)),
       this.database
         .prepare(
           `SELECT m.user_id, u.display_name, u.photo_url, m.role, m.status, m.joined_at
@@ -419,6 +440,6 @@ export class D1GroupRepository implements GroupRepository {
     if (row.role === 'OWNER' && activeOwners <= 1) {
       return { status: 'LAST_OWNER' };
     }
-    throw new Error('La salida del grupo no se aplicó por un motivo no previsto.');
+    return { status: 'STALE_BALANCE' };
   }
 }

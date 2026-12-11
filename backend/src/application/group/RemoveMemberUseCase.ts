@@ -1,14 +1,16 @@
+import { balanceRevision, GetGroupBalancesUseCase } from '../balance/GetGroupBalancesUseCase';
+import { Money } from '../../domain/money/Money';
 import { AuthenticatedActor } from '../../domain/auth/AuthenticatedActor';
 import { canRemove } from '../../domain/group/canRemove';
 import {
   CannotRemoveSelfException,
-  GroupNotFoundException,
   MemberNotFoundException,
+  MemberHasBalanceException,
+  StaleGroupBalanceException,
   PermissionDeniedException,
 } from '../../domain/group/errors';
 import { GroupId } from '../../domain/group/GroupId';
 import { GroupRepository } from '../../domain/group/GroupRepository';
-import { UserId } from '../../domain/user/UserId';
 import { GroupMemberView, toGroupMemberView } from './toGroupMemberView';
 
 export interface RemoveMemberCommand {
@@ -18,48 +20,53 @@ export interface RemoveMemberCommand {
 }
 
 /**
- * Owner o Administrator remueve a un miembro activo según `canRemove`; nadie se remueve a sí mismo
- * (docs/api/Members.md).
+ * Owner o Administrator remueve a un miembro activo al día según `canRemove`.
+ * Para salir del grupo, el actor usa LeaveGroupUseCase.
  */
 export class RemoveMemberUseCase {
   constructor(
     private readonly groupRepository: GroupRepository,
+    private readonly balances: Pick<GetGroupBalancesUseCase, 'calculate'>,
     private readonly now: () => Date,
   ) {}
 
   async execute(command: RemoveMemberCommand): Promise<GroupMemberView> {
     const groupId = GroupId.fromString(command.groupId);
-    const actorGroup = await this.groupRepository.findForMember(groupId, command.actor.userId);
-    if (actorGroup === null) {
-      throw new GroupNotFoundException();
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const snapshot = await this.balances.calculate(command);
+      const { memberGroup, members, balances, currency } = snapshot;
+      memberGroup.group.ensureActive();
+      if (command.userId === command.actor.userId.toString()) {
+        throw new CannotRemoveSelfException();
+      }
+      const target = members.find((member) => member.userId.toString() === command.userId);
+      if (target === undefined) {
+        throw new MemberNotFoundException();
+      }
+      if (!canRemove(memberGroup.role, target.role)) {
+        throw new PermissionDeniedException();
+      }
+      const balance = balances.find(({ userId }) => userId.equals(target.userId))?.balance;
+      if (balance && !balance.equals(Money.zero(currency))) {
+        throw new MemberHasBalanceException();
+      }
+      const result = await this.groupRepository.removeMember(
+        groupId,
+        command.actor.userId,
+        target.userId,
+        this.now(),
+        balanceRevision(snapshot),
+      );
+      if (result.status === 'PERMISSION_DENIED') {
+        throw new PermissionDeniedException();
+      }
+      if (result.status === 'MEMBER_NOT_FOUND') {
+        throw new MemberNotFoundException();
+      }
+      if (result.status === 'REMOVED') {
+        return toGroupMemberView(result.member);
+      }
     }
-    actorGroup.group.ensureActive();
-    if (command.userId === command.actor.userId.toString()) {
-      throw new CannotRemoveSelfException();
-    }
-
-    const members = await this.groupRepository.listActiveMembers(groupId);
-    const target = members.find((member) => member.userId.toString() === command.userId);
-    if (target === undefined) {
-      throw new MemberNotFoundException();
-    }
-    if (!canRemove(actorGroup.role, target.role)) {
-      throw new PermissionDeniedException();
-    }
-
-    const result = await this.groupRepository.removeMember(
-      groupId,
-      command.actor.userId,
-      UserId.fromString(command.userId),
-      this.now(),
-    );
-    // El actor perdió el permiso, o la persona dejó de ser miembro, entre el chequeo y la escritura.
-    if (result.status === 'PERMISSION_DENIED') {
-      throw new PermissionDeniedException();
-    }
-    if (result.status === 'MEMBER_NOT_FOUND') {
-      throw new MemberNotFoundException();
-    }
-    return toGroupMemberView(result.member);
+    throw new StaleGroupBalanceException();
   }
 }

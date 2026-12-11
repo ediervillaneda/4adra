@@ -1,3 +1,4 @@
+import { settlementScenario } from '../../../support/settlementScenario';
 import { describe, it, expect, vi } from 'vitest';
 import { LeaveGroupUseCase } from '../../../../src/application/group/LeaveGroupUseCase';
 import { GroupNotFoundException, LastOwnerException } from '../../../../src/domain/group/errors';
@@ -21,7 +22,7 @@ function leaveScenario(): LeaveScenario {
   const casa = GroupId.fromString('grp_casa');
   return {
     ...base,
-    leaveGroup: new LeaveGroupUseCase(base.groups, () => NOW),
+    leaveGroup: new LeaveGroupUseCase(base.groups, base.balances, () => NOW),
     activeMemberIds: async () =>
       (await base.groups.listActiveMembers(casa)).map((member) => member.userId.toString()).sort(),
     roleOf: async (userId) =>
@@ -98,4 +99,35 @@ describe('LeaveGroupUseCase', () => {
       scenario.leaveGroup.execute({ actor: juan, groupId: 'grp_casa' }),
     ).rejects.toBeInstanceOf(GroupNotFoundException);
   });
+});
+
+it('shouldRejectANewBalanceAfterRetryingTheMembershipWrite', async () => {
+  const scenario = await settlementScenario();
+  const command = scenario.command;
+  const calculate = scenario.balances.calculate.bind(scenario.balances);
+  const current = await calculate(command);
+  vi.spyOn(scenario.balances, 'calculate').mockResolvedValueOnce({
+    ...current,
+    balances: [],
+    expenses: [],
+  });
+  const write = vi
+    .spyOn(scenario.groups, 'leaveGroup')
+    .mockResolvedValueOnce({ status: 'STALE_BALANCE' });
+  await expect(scenario.leave.execute(command)).rejects.toMatchObject({
+    code: 'MEMBER_HAS_BALANCE',
+  });
+  expect(write).toHaveBeenCalledTimes(1);
+});
+
+it('shouldReturnStaleVersionWhenAllMembershipWritesLoseTheRace', async () => {
+  const scenario = leaveScenario();
+  scenario.joinAs('grp_casa', 'MEMBER');
+  const write = vi
+    .spyOn(scenario.groups, 'leaveGroup')
+    .mockResolvedValue({ status: 'STALE_BALANCE' });
+  await expect(
+    scenario.leaveGroup.execute({ actor: juan, groupId: 'grp_casa' }),
+  ).rejects.toMatchObject({ code: 'STALE_VERSION' });
+  expect(write).toHaveBeenCalledTimes(3);
 });

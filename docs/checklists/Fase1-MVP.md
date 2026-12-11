@@ -32,8 +32,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `ListMyInvitations`, `AcceptInvitation`, `DeclineInvitation` (solo el destinatario; una invitación ajena es `INVITATION_NOT_FOUND`; aceptar crea el perfil si falta y no duplica una membresía activa).
 - [x] `CreateInviteLink`, `GetInviteLink`, `JoinGroupWithInviteLink` (crear: Owner/Administrator, reemplaza el anterior; unirse: entra como Member, crea el perfil si falta y no duplica una membresía activa).
 - [x] `ChangeMemberRole` (solo Owner; el grupo conserva al menos un Owner, `409 LAST_OWNER`).
-- [x] `RemoveMember` (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo). El bloqueo por balance ≠ 0 entra con los gastos (pieza 3).
-- [x] `LeaveGroup` (cualquier rol; el único Owner recibe `409 LAST_OWNER`). El bloqueo por balance ≠ 0 entra con los gastos (pieza 3).
+- [x] `RemoveMember` (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo). Si el balance es distinto de cero, responde `409 MEMBER_HAS_BALANCE` (pieza 4, historia #4).
+- [x] `LeaveGroup` (cualquier rol; el único Owner recibe `409 LAST_OWNER`). Si el balance es distinto de cero, responde `409 MEMBER_HAS_BALANCE` (pieza 4, historia #4).
 - [x] `CreateExpense`, `ListExpenses`, `GetExpense` y `UpdateExpense`, con los cuatro tipos de reparto del MVP. La edición requiere `If-Match` e `Idempotency-Key` (pieza 3, historia #8).
 - [x] `DeleteExpense` y `RestoreExpense` con `If-Match`, control de permisos y reintento sin efectos al alcanzar el estado solicitado.
 - [x] `CalculateBalances`: calculado en cada consulta (ADR-020), sin ciclo `BalanceDirty`; hecho en la historia #3 de la pieza 3.
@@ -80,6 +80,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Cambiar el rol de un miembro (diálogo "Cambiar rol" en el detalle, solo Owner).
 - [x] Remover a un miembro (confirmación en el detalle), y reingreso por invitación o enlace.
 - [x] Salir del grupo (confirmación en el detalle, vuelve a Inicio).
+- [x] Mostrar el motivo en los diálogos de salida y remoción cuando hay saldo pendiente. Ambos permanecen abiertos (pieza 4, historia #4).
 - [x] Editar el nombre y la descripción del grupo (`/grupos/:groupId/editar`, Owner y Administrador).
 - [x] Crear, listar, consultar y editar gastos con reparto Equal, ExactAmount, Percentage o Shares.
 - [x] Eliminar gastos desde el detalle, con confirmación, control de versión y reintento idempotente.

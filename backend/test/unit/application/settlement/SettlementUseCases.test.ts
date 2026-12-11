@@ -144,7 +144,7 @@ it('shouldAuthorizeFormerDebtorRegistrationAndNeverLetThePayerConfirm', async ()
       s.confirmSettlementUseCase.execute({ ...s.confirmation, actor, settlementId: payment.id }),
     ).rejects.toMatchObject({ code: 'PERMISSION_DENIED' });
   }
-  await s.groups.leaveGroup(GroupId.fromString(s.groupId), s.command.actor.userId, s.now());
+  await s.leaveWithFormerDebt();
   const command = { ...s.command, input: { ...s.paymentInput, note: ' ' } };
   await expect(
     s.createSettlementUseCase.execute({ ...command, actor: third }),
@@ -203,7 +203,8 @@ it.each(['READ_ONLY', 'ARCHIVED'] as const)(
       s.confirmSettlementUseCase.execute({ ...confirm, idempotencyKey: crypto.randomUUID() }),
     ).rejects.toMatchObject({ code });
     if (restriction === 'READ_ONLY') {
-      await s.groups.leaveGroup(groupId, create.actor.userId, s.now());
+      await s.clearRemainingBalance();
+      await s.leave.execute(create);
       await expect(s.createSettlementUseCase.execute(create)).rejects.toMatchObject({
         code: 'GROUP_NOT_FOUND',
       });
@@ -289,7 +290,7 @@ it('shouldExposeCancellationOnlyToThePayerOrTheRecipientAndOwnersForAFormerPayer
   await expect(s.cancelSettlementUseCase.execute(cancel)).rejects.toMatchObject({
     code: 'PERMISSION_DENIED',
   });
-  await s.groups.leaveGroup(groupId, s.command.actor.userId, s.now());
+  await s.leaveWithFormerDebt();
   for (const [actor, canCancel] of [
     [s.owner, true],
     [otherOwner, true],

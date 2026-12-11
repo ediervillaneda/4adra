@@ -103,7 +103,7 @@ describe('Un grupo archivado es de solo lectura', () => {
     [
       'remover',
       (s: ArchivedCasa): Promise<unknown> =>
-        new RemoveMemberUseCase(s.groups, () => NOW).execute({
+        new RemoveMemberUseCase(s.groups, s.balances, () => NOW).execute({
           actor: ana,
           groupId: 'grp_casa',
           userId: 'usr_juan',
@@ -112,7 +112,10 @@ describe('Un grupo archivado es de solo lectura', () => {
     [
       'salir',
       (s: ArchivedCasa): Promise<unknown> =>
-        new LeaveGroupUseCase(s.groups, () => NOW).execute({ actor: juan, groupId: 'grp_casa' }),
+        new LeaveGroupUseCase(s.groups, s.balances, () => NOW).execute({
+          actor: juan,
+          groupId: 'grp_casa',
+        }),
     ],
     [
       'aceptar invitación',

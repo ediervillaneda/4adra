@@ -53,3 +53,19 @@ export class GroupArchivedException extends DomainError {
     super('El grupo está archivado.');
   }
 }
+
+export class MemberHasBalanceException extends DomainError {
+  readonly code = 'MEMBER_HAS_BALANCE';
+
+  constructor() {
+    super('La persona debe quedar al día antes de salir del grupo.');
+  }
+}
+
+export class StaleGroupBalanceException extends DomainError {
+  readonly code = 'STALE_VERSION';
+
+  constructor() {
+    super('El balance del grupo cambió. Vuelve a intentarlo.');
+  }
+}

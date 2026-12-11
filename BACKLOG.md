@@ -22,7 +22,7 @@ Decisiones caras:
 1. [x] Como miembro, quiero ver quién debe pagarle a quién y cuánto, para saldar con pocas transferencias.
 2. [x] Como miembro que debe, quiero registrar un pago, que quede pendiente en el historial y que lo confirmen, para que baje mi deuda. Requiere: #1
 3. [x] Como parte de un pago pendiente, quiero cancelarlo o rechazarlo, para descartar uno equivocado. Requiere: #2
-4. [ ] Como miembro, quiero que nadie salga del grupo ni sea removido mientras su balance no esté en cero, para que no se pierdan deudas. Requiere: #2
+4. [x] Como miembro, quiero que nadie salga del grupo ni sea removido mientras su balance no esté en cero, para que no se pierdan deudas. Requiere: #2
 5. [ ] Como Owner, quiero que un grupo solo se pueda archivar cuando todos sus balances estén en cero, para que no queden deudas congeladas en un grupo de solo lectura. Requiere: #2
 
 ## Notas
