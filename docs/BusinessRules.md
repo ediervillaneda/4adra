@@ -26,7 +26,7 @@ Un grupo debe conservar al menos un propietario, puede tener administradores, ga
 | Rol | Permisos principales |
 |---|---|
 | Owner | Administrar, roles, miembros y archivo |
-| Administrator | Gastos, invitaciones y confirmación de liquidaciones |
+| Administrator | Gastos, invitaciones, confirmación y rechazo de liquidaciones |
 | Member | Registrar, editar y eliminar cualquier gasto activo del grupo, comentar y consultar balances |
 | ReadOnly | Consultar información |
 
@@ -60,7 +60,7 @@ Balance = Pagado - Consumido + Enviado - Recibido
 
 Positivo: recibe; negativo: paga; cero: saldado. La suma de balances de un grupo es cero.
 
-Una liquidación pendiente pasa a confirmada. La confirmación aplica el pago a los balances y registra auditoría. Al registrar y confirmar, el importe debe ser positivo, origen y destino deben diferir, y el monto no puede superar la deuda del origen ni el saldo a favor del destino. Ver [Liquidaciones](api/Settlements.md) para los permisos de registro y confirmación.
+Una liquidación pendiente puede pasar a confirmada, cancelada o rechazada. Las tres transiciones registran auditoría. Solo la confirmación aplica el pago a los balances. Al registrar y confirmar, el importe debe ser positivo, origen y destino deben diferir, y el monto no puede superar la deuda del origen ni el saldo a favor del destino. Ver [Liquidaciones](api/Settlements.md) para los permisos de registro, confirmación, cancelación y rechazo.
 
 ## Adjuntos, comentarios y categorías
 
@@ -70,7 +70,7 @@ Las categorías son un catálogo global gestionado por la plataforma, común a t
 
 Usar soft delete (`ACTIVE`, `ARCHIVED`, `DELETED`). Nunca eliminar físicamente auditoría, liquidaciones confirmadas ni tasas históricas.
 
-Crear, editar, eliminar, restaurar, confirmar y cancelar son auditables. Las invitaciones, gastos, modificaciones, liquidaciones, roles, eliminaciones y archivado generan notificaciones pertinentes.
+Crear, editar, eliminar, restaurar, confirmar, cancelar y rechazar son operaciones auditables. Las invitaciones, gastos, modificaciones, liquidaciones, roles, eliminaciones y archivado generan notificaciones pertinentes.
 
 ## Reglas de consistencia
 

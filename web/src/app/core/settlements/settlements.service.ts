@@ -9,6 +9,8 @@ import {
 } from '../../shared/api';
 import { TEXTS } from '../../shared/texts';
 
+export type SettlementAction = 'confirm' | 'cancel' | 'reject';
+
 @Injectable({ providedIn: 'root' })
 export class SettlementsService {
   private readonly http = inject(HttpClient);
@@ -29,10 +31,15 @@ export class SettlementsService {
     return response.data;
   }
 
-  async confirm(groupId: string, payment: Settlement, key: string): Promise<Settlement> {
+  async transition(
+    groupId: string,
+    payment: Settlement,
+    action: SettlementAction,
+    key: string,
+  ): Promise<Settlement> {
     const response = await firstValueFrom(
       this.http.post<ApiSuccessEnvelope<Settlement>>(
-        `${this.url(groupId)}/${encodeURIComponent(payment.id)}/confirm`,
+        `${this.url(groupId)}/${encodeURIComponent(payment.id)}/${action}`,
         null,
         { headers: { 'Idempotency-Key': key, 'If-Match': String(payment.resourceVersion) } },
       ),
@@ -45,8 +52,12 @@ export class SettlementsService {
   }
 }
 
-export function settlementErrorMessage(error: unknown): string {
+export function settlementErrorCode(error: unknown): string | undefined {
   const body =
     error instanceof HttpErrorResponse ? (error.error as Partial<ApiErrorEnvelope> | null) : null;
-  return TEXTS.settlements.errors[body?.error?.code ?? ''] ?? TEXTS.errors.generic;
+  return body?.error?.code;
+}
+
+export function settlementErrorMessage(error: unknown): string {
+  return TEXTS.settlements.errors[settlementErrorCode(error) ?? ''] ?? TEXTS.errors.generic;
 }

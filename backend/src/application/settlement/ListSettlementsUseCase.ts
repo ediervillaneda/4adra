@@ -21,8 +21,10 @@ export class ListSettlementsUseCase {
     const id = GroupId.fromString(groupId);
     const group = await this.groups.findForMember(id, actor.userId);
     if (!group) throw new GroupNotFoundException();
-    return (await this.settlements.list(id)).map((payment) =>
-      toSettlementView(payment, actor.userId, group),
-    );
+    const [payments, members] = await Promise.all([
+      this.settlements.list(id),
+      this.groups.listActiveMembers(id),
+    ]);
+    return payments.map((payment) => toSettlementView(payment, actor.userId, group, members));
   }
 }

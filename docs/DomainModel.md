@@ -52,7 +52,7 @@ Distribución: `ExpenseId`, `UserId`, `SplitType`, `Amount`, `Percentage`, `Shar
 
 ### Settlement
 
-Pago que reduce la deuda al confirmarse. Propiedades: `Id`, `GroupId`, `FromUser`, `ToUser`, `Amount` (Money en moneda base), `Note`, `Status`, `Version`, `CreatedAt`, `ConfirmedAt`.
+Pago que reduce la deuda al confirmarse. Un pago pendiente puede quedar confirmado, cancelado o rechazado. Los estados finales se conservan en el historial. Propiedades: `Id`, `GroupId`, `FromUser`, `ToUser`, `Amount` (Money en moneda base), `Note`, `Status`, `Version`, `CreatedAt`, `ConfirmedAt`.
 
 ### Balance
 

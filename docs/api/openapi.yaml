@@ -560,7 +560,7 @@ components:
     Settlement:
       type: object
       additionalProperties: false
-      required: [id, groupId, fromUser, toUser, amount, currency, note, status, resourceVersion, createdAt, confirmedAt, canConfirm]
+      required: [id, groupId, fromUser, toUser, amount, currency, note, status, resourceVersion, createdAt, confirmedAt, canConfirm, canCancel, canReject]
       properties:
         id:
           type: string
@@ -579,7 +579,7 @@ components:
           nullable: true
         status:
           type: string
-          enum: [PENDING, CONFIRMED]
+          enum: [PENDING, CONFIRMED, CANCELLED, REJECTED]
         resourceVersion:
           type: integer
           minimum: 1
@@ -593,6 +593,12 @@ components:
         canConfirm:
           type: boolean
           description: Si el actor puede confirmar este pago pendiente en el grupo activo.
+        canCancel:
+          type: boolean
+          description: Si el actor puede cancelar este pago pendiente en el grupo activo.
+        canReject:
+          type: boolean
+          description: Si el actor puede rechazar este pago pendiente en el grupo activo.
 
     SettlementResponse:
       type: object
@@ -1881,6 +1887,64 @@ paths:
                 $ref: '#/components/schemas/SettlementResponse'
         '409':
           description: SETTLEMENT_AMOUNT_EXCEEDS_DEBT, STALE_VERSION, INVALID_SETTLEMENT_STATE, GROUP_ARCHIVED o IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /groups/{groupId}/settlements/{settlementId}/cancel:
+    post:
+      summary: Cancela un pago pendiente
+      description: Puede cancelar quien paga. Si es un exmiembro, puede cancelar quien recibe o un Owner. Solo lectura y los grupos archivados carecen de acciones.
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+        - name: settlementId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Pago cancelado o resultado de un reintento idempotente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementResponse'
+        '409':
+          description: STALE_VERSION, INVALID_SETTLEMENT_STATE, GROUP_ARCHIVED o IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /groups/{groupId}/settlements/{settlementId}/reject:
+    post:
+      summary: Rechaza un pago pendiente
+      description: Puede rechazar quien recibe, un Owner o un Administrator. Quien paga carece de permiso. Solo lectura y los grupos archivados carecen de acciones.
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+        - name: settlementId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: Pago rechazado o resultado de un reintento idempotente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementResponse'
+        '409':
+          description: STALE_VERSION, INVALID_SETTLEMENT_STATE, GROUP_ARCHIVED o IDEMPOTENCY_CONFLICT
           content:
             application/json:
               schema:

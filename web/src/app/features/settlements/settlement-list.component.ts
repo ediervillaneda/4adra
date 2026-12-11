@@ -16,6 +16,8 @@ import { MatDialog } from '@angular/material/dialog';
 import { BalancesService } from '../../core/balances/balances.service';
 import { GroupsService } from '../../core/groups/groups.service';
 import {
+  SettlementAction,
+  settlementErrorCode,
   settlementErrorMessage,
   SettlementsService,
 } from '../../core/settlements/settlements.service';
@@ -48,6 +50,9 @@ import {
           </button>
         }
       </div>
+      @if (transitionError(); as error) {
+        <p role="alert">{{ error }}</p>
+      }
       @if (loading()) {
         <p role="status">{{ texts.loading }}</p>
       } @else if (failed()) {
@@ -64,25 +69,45 @@ import {
                 <mat-card-content>
                   <strong>{{ transfer(payment) }}</strong>
                   <p>
-                    {{ payment.status === 'PENDING' ? texts.pending : texts.confirmed }} ·
+                    {{ texts.status[payment.status] }} ·
                     {{ formatDate(payment.createdAt) }}
                   </p>
                   @if (payment.note) {
                     <p>{{ payment.note }}</p>
                   }
                 </mat-card-content>
-                @if (
-                  !failed() && canRegister() && payment.status === 'PENDING' && payment.canConfirm
-                ) {
-                  <mat-card-actions>
-                    <button
-                      mat-stroked-button
-                      type="button"
-                      data-testid="confirm-payment"
-                      (click)="confirm(payment)"
-                    >
-                      {{ texts.confirm }}
-                    </button>
+                @if (!failed() && (payment.canConfirm || payment.canCancel || payment.canReject)) {
+                  <mat-card-actions class="actions">
+                    @if (payment.canConfirm) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        data-testid="confirm-payment"
+                        (click)="transition(payment, 'confirm')"
+                      >
+                        {{ texts.confirm }}
+                      </button>
+                    }
+                    @if (payment.canCancel) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        data-testid="cancel-payment"
+                        (click)="transition(payment, 'cancel')"
+                      >
+                        {{ texts.cancel }}
+                      </button>
+                    }
+                    @if (payment.canReject) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        data-testid="reject-payment"
+                        (click)="transition(payment, 'reject')"
+                      >
+                        {{ texts.reject }}
+                      </button>
+                    }
                   </mat-card-actions>
                 }
               </mat-card>
@@ -129,6 +154,7 @@ export class SettlementListComponent implements OnInit {
   protected readonly payments = signal<Settlement[]>([]);
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
+  protected readonly transitionError = signal<string | null>(null);
   protected readonly formatDate = formatPaymentDate;
   private readonly balances = signal<BalanceMember[]>([]);
   private readonly members = signal<SettlementPerson[]>([]);
@@ -204,20 +230,28 @@ export class SettlementListComponent implements OnInit {
       });
   }
 
-  protected confirm(payment: Settlement): void {
+  protected transition(payment: Settlement, action: SettlementAction): void {
+    this.transitionError.set(null);
     const key = crypto.randomUUID();
     this.dialogs.open<ConfirmDialogComponent, ConfirmDialogData, true>(ConfirmDialogComponent, {
       data: {
-        title: this.texts.confirmTitle,
-        message: this.texts.confirmMessage(this.transfer(payment)),
-        confirmLabel: this.texts.confirm,
+        title: this.texts[`${action}Title`],
+        message: this.texts[`${action}Message`](this.transfer(payment)),
+        confirmLabel: action === 'confirm' ? this.texts.confirm : this.texts[`${action}Title`],
+        ...(action === 'confirm' ? {} : { dismissLabel: this.texts.dismiss }),
         confirm: async () => {
           try {
-            this.showPayment(await this.service.confirm(this.group().id, payment, key));
+            this.showPayment(await this.service.transition(this.group().id, payment, action, key));
           } catch (error) {
             this.payments.set([]);
             this.load();
-            throw new Error(settlementErrorMessage(error), { cause: error });
+            const code = settlementErrorCode(error);
+            const message = settlementErrorMessage(error);
+            if (code === 'STALE_VERSION' || code === 'INVALID_SETTLEMENT_STATE') {
+              this.transitionError.set(message);
+              return;
+            }
+            throw new Error(message, { cause: error });
           }
         },
       },

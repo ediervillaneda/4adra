@@ -1,9 +1,11 @@
 import { AuthenticatedActor } from '../../src/domain/auth/AuthenticatedActor';
 import { GetGroupBalancesUseCase } from '../../src/application/balance/GetGroupBalancesUseCase';
 import { CreateExpenseUseCase } from '../../src/application/expense/CreateExpenseUseCase';
+import { CancelSettlementUseCase } from '../../src/application/settlement/CancelSettlementUseCase';
 import { ConfirmSettlementUseCase } from '../../src/application/settlement/ConfirmSettlementUseCase';
 import { CreateSettlementUseCase } from '../../src/application/settlement/CreateSettlementUseCase';
 import { ListSettlementsUseCase } from '../../src/application/settlement/ListSettlementsUseCase';
+import { RejectSettlementUseCase } from '../../src/application/settlement/RejectSettlementUseCase';
 import {
   SettlementWriteCommand,
   SettlementWrites,
@@ -25,6 +27,8 @@ interface SettlementScenario extends Pick<
   balances: GetGroupBalancesUseCase;
   createSettlementUseCase: CreateSettlementUseCase;
   confirmSettlementUseCase: ConfirmSettlementUseCase;
+  cancelSettlementUseCase: CancelSettlementUseCase;
+  rejectSettlementUseCase: RejectSettlementUseCase;
   listSettlementsUseCase: ListSettlementsUseCase;
   paymentInput: { fromUser: string; toUser: string; amount: string };
   command: SettlementWriteCommand & { idempotencyKey: string };
@@ -89,6 +93,8 @@ export async function settlementScenario(): Promise<SettlementScenario> {
     balances,
     createSettlementUseCase,
     confirmSettlementUseCase,
+    cancelSettlementUseCase: new CancelSettlementUseCase(writes),
+    rejectSettlementUseCase: new RejectSettlementUseCase(writes),
     listSettlementsUseCase,
     paymentInput,
     command,

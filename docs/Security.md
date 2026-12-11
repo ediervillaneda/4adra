@@ -45,18 +45,19 @@ La pertenencia activa y rol se verifican en servidor dentro de una transacción 
 | Cambiar roles o archivar | Sí | No | No | No |
 | Consultar historial de liquidaciones | Sí | Sí | Sí | Sí |
 | Registrar pago pendiente | Si paga o si el deudor es exmiembro | Si paga, o si recibe y el deudor es exmiembro | Si paga, o si recibe y el deudor es exmiembro | No |
-| Confirmar pago pendiente | Sí, excepto si paga | Sí, excepto si paga | Solo si recibe | No |
+| Confirmar o rechazar pago pendiente | Sí, excepto si paga | Sí, excepto si paga | Solo si recibe | No |
+| Cancelar pago pendiente | Si paga o si el pagador es exmiembro | Si paga, o si recibe y el pagador es exmiembro | Si paga, o si recibe y el pagador es exmiembro | No |
 | Activar perfil de cálculo | Sí | Sí | No | No |
 
 Nunca permitir que un grupo quede sin Owner. D1 y R2 no son accesibles desde clientes: solo el Worker tiene sus bindings, así que no existen reglas de acceso directo que mantener (ADR-015). Los recursos financieros se escriben únicamente mediante rutas autenticadas del Worker.
 
-Los grupos archivados permiten consultar el historial de pagos. Las reglas de registro y confirmación se aplican en grupos activos.
+Los grupos archivados permiten consultar el historial de pagos. Las escrituras de pagos se aplican en grupos activos. Los reintentos idempotentes ya aplicados siguen disponibles para miembros activos tras el archivado o un cambio a Solo lectura.
 
 ## Validación y concurrencia
 
 Validar esquema JSON, tipos, límites, campos permitidos, monedas ISO-4217, importes decimales positivos, participantes, estados, porcentajes, tasas y versiones. Usar `Idempotency-Key` en mutaciones, salvo al eliminar o restaurar gastos, que requieren únicamente `If-Match`. La edición de gastos requiere ambos encabezados. Para controlar la concurrencia, usar `If-Match` donde corresponda, restricciones `UNIQUE`/`CHECK` y escrituras `db.batch` atómicas en D1. Limitar tamaños de texto, archivos y participantes.
 
-Registrar y confirmar pagos requieren `Idempotency-Key` (UUID, única por actor entre las mutaciones de liquidaciones). La confirmación también exige `If-Match`. D1 comprueba que sigan vigentes la versión del pago, los gastos activos con sus versiones y los pagos confirmados usados para validar el saldo. El batch aplica el cambio y registra la auditoría juntos.
+Registrar, confirmar, cancelar y rechazar pagos requieren `Idempotency-Key` (UUID, única por actor entre las mutaciones de liquidaciones). Toda transición exige `If-Match` y D1 comprueba que el pago siga pendiente con esa versión. Al registrar y confirmar, D1 también comprueba los gastos activos con sus versiones y los pagos confirmados usados para validar el saldo. El batch aplica el cambio y registra su auditoría.
 
 Límites por defecto (ADR-011, ajustables vía `appSettings` sin cambio de código): adjuntos en `image/jpeg`, `image/png`, `image/webp` o `application/pdf`, máximo 10 MB por archivo y 5 adjuntos activos por gasto. Rate limiting por defecto: 60 solicitudes/minuto por usuario autenticado en mutaciones, 300/minuto en lecturas, y 20/minuto por IP en rutas no autenticadas; exceder el límite responde `429 RATE_LIMITED`.
 

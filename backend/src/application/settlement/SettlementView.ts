@@ -1,4 +1,4 @@
-import { MemberGroup } from '../../domain/group/GroupRepository';
+import { GroupMember, MemberGroup } from '../../domain/group/GroupRepository';
 import { Settlement } from '../../domain/settlement/Settlement';
 import { UserId } from '../../domain/user/UserId';
 
@@ -15,6 +15,19 @@ export function canConfirmSettlement(
   );
 }
 
+export function canCancelSettlement(
+  settlement: Settlement,
+  actor: UserId,
+  { group, role }: MemberGroup,
+  members: readonly GroupMember[],
+): boolean {
+  if (group.status !== 'ACTIVE' || role === 'READ_ONLY') return false;
+  const payerIsActive = members.some(({ userId }) => userId.equals(settlement.fromUser));
+  return payerIsActive
+    ? actor.equals(settlement.fromUser)
+    : actor.equals(settlement.toUser) || role === 'OWNER';
+}
+
 export interface SettlementView {
   id: string;
   groupId: string;
@@ -28,13 +41,18 @@ export interface SettlementView {
   createdAt: string;
   confirmedAt: string | null;
   canConfirm: boolean;
+  canCancel: boolean;
+  canReject: boolean;
 }
 
 export function toSettlementView(
   settlement: Settlement,
   actor: UserId,
   group: MemberGroup,
+  members: readonly GroupMember[],
 ): SettlementView {
+  const pending = settlement.status === 'PENDING';
+  const canConfirm = pending && canConfirmSettlement(settlement, actor, group);
   return {
     id: settlement.id,
     groupId: settlement.groupId.toString(),
@@ -47,6 +65,8 @@ export function toSettlementView(
     resourceVersion: settlement.version,
     createdAt: settlement.createdAt,
     confirmedAt: settlement.confirmedAt,
-    canConfirm: settlement.status === 'PENDING' && canConfirmSettlement(settlement, actor, group),
+    canConfirm,
+    canCancel: pending && canCancelSettlement(settlement, actor, group, members),
+    canReject: canConfirm,
   };
 }

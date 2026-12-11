@@ -298,3 +298,232 @@ it('shouldApplyOnlyOneOfTwoConcurrentConfirmationsThatTogetherExceedDebt', async
   );
   expect(members.find(({ userId }) => userId === s.debtor.userId)?.balance).toBe('-40');
 });
+
+function discard(
+  s: SettlementScenario,
+  action: 'cancel' | 'reject',
+  payment: Payment,
+  actor: Person,
+  version = '1',
+  key = crypto.randomUUID(),
+): Promise<Response> {
+  return s.request(actor, `settlements/${payment.id}/${action}`, {
+    method: 'POST',
+    headers: { 'if-match': version, 'idempotency-key': key },
+  });
+}
+
+it('shouldLetPayerCancelWithoutDebtOrBalanceChangesAndAuditTheTransition', async () => {
+  const s = await scenario();
+  const payment = await s.pending();
+  expect(
+    (
+      await s.request(s.owner, `expenses/${s.expenseId}`, {
+        method: 'DELETE',
+        headers: { 'if-match': '1' },
+      })
+    ).status,
+  ).toBe(200);
+  const financialState = async (): Promise<{ balances: unknown[]; suggestions: unknown[] }> => ({
+    balances: (await body<{ members: unknown[] }>(await s.request(s.owner, 'balances'))).members,
+    suggestions: (
+      await body<{ suggestions: unknown[] }>(await s.request(s.owner, 'settlement-suggestions'))
+    ).suggestions,
+  });
+  const before = await financialState();
+  expect(await body(await s.history(s.debtor))).toMatchObject([
+    { canCancel: true, canReject: false },
+  ]);
+  const response = await discard(s, 'cancel', payment, s.debtor);
+  expect(response.status).toBe(200);
+  expect(await body(response)).toMatchObject({
+    status: 'CANCELLED',
+    resourceVersion: 2,
+    confirmedAt: null,
+  });
+  expect(await body(await s.history())).toMatchObject([
+    { status: 'CANCELLED', canConfirm: false, canCancel: false, canReject: false },
+  ]);
+  expect(await financialState()).toEqual(before);
+  expect(await audit(payment.id, 'SettlementCancelled')).toBe(1);
+});
+
+it('shouldLetOnlyRecipientOrOwnerCancelForAFormerPayer', async () => {
+  const s = await scenario();
+  const first = await s.pending();
+  const second = await s.pending();
+  expect((await patchRole(s.owner, s.group, s.third.userId, 'ADMINISTRATOR')).status).toBe(200);
+  expect((await deleteMember(s.owner, s.group, s.debtor.userId)).status).toBe(200);
+  await rejects(await discard(s, 'cancel', first, s.third), 403, 'PERMISSION_DENIED');
+  await rejects(await discard(s, 'cancel', first, s.debtor), 404, 'GROUP_NOT_FOUND');
+  expect(await body(await s.history(s.creditor))).toMatchObject([
+    { canCancel: true },
+    { canCancel: true },
+  ]);
+  expect((await discard(s, 'cancel', first, s.creditor)).status).toBe(200);
+  expect(await body(await s.history(s.owner))).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: second.id, canCancel: true })]),
+  );
+  expect((await discard(s, 'cancel', second, s.owner)).status).toBe(200);
+});
+
+it('shouldForbidCancellationByAnyoneOtherThanAnActivePayer', async () => {
+  const s = await scenario();
+  const payment = await s.pending();
+  expect((await patchRole(s.owner, s.group, s.third.userId, 'ADMINISTRATOR')).status).toBe(200);
+  for (const actor of [s.creditor, s.owner, s.third]) {
+    expect(await body(await s.history(actor))).toMatchObject([{ canCancel: false }]);
+    await rejects(await discard(s, 'cancel', payment, actor), 403, 'PERMISSION_DENIED');
+  }
+});
+
+it('shouldLetRecipientOwnerAndAdministratorRejectWithoutChangingBalancesAndAuditEachTransition', async () => {
+  const s = await scenario();
+  expect((await patchRole(s.owner, s.group, s.third.userId, 'ADMINISTRATOR')).status).toBe(200);
+  const before = await body<{ members: unknown[] }>(await s.request(s.owner, 'balances'));
+  for (const actor of [s.creditor, s.owner, s.third]) {
+    const payment = await s.pending();
+    expect(await body(await s.history(actor))).toEqual(
+      expect.arrayContaining([expect.objectContaining({ id: payment.id, canReject: true })]),
+    );
+    const response = await discard(s, 'reject', payment, actor);
+    expect(response.status).toBe(200);
+    expect(await body(response)).toMatchObject({
+      status: 'REJECTED',
+      resourceVersion: 2,
+      confirmedAt: null,
+    });
+    expect(await audit(payment.id, 'SettlementRejected')).toBe(1);
+  }
+  expect(await body(await s.request(s.owner, 'balances'))).toMatchObject({
+    members: before.members,
+  });
+  const history = await body<Payment[]>(await s.history());
+  expect(history).toHaveLength(3);
+  for (const payment of history) {
+    expect(payment).toMatchObject({ status: 'REJECTED', canReject: false });
+  }
+});
+
+it('shouldForbidRejectionByPayerEvenAsOwnerAndByAnUnrelatedMember', async () => {
+  const s = await scenario();
+  const payment = await s.pending();
+  expect((await patchRole(s.owner, s.group, s.debtor.userId, 'OWNER')).status).toBe(200);
+  for (const actor of [s.debtor, s.third]) {
+    expect(await body(await s.history(actor))).toMatchObject([{ canReject: false }]);
+    await rejects(await discard(s, 'reject', payment, actor), 403, 'PERMISSION_DENIED');
+  }
+});
+
+it('shouldBlockDiscardForReadOnlyAndArchivedGroupsAndHideGroupsFromOutsiders', async () => {
+  const s = await scenario();
+  const payment = await s.pending();
+  const outsider = await signIn('outside.discard@example.com', 'Outsider');
+  for (const [action, actor] of [
+    ['cancel', s.debtor],
+    ['reject', s.creditor],
+  ] as const) {
+    await rejects(await discard(s, action, payment, outsider), 404, 'GROUP_NOT_FOUND');
+    expect((await patchRole(s.owner, s.group, actor.userId, 'READ_ONLY')).status).toBe(200);
+    await rejects(await discard(s, action, payment, actor), 403, 'PERMISSION_DENIED');
+    expect(await body(await s.history(actor))).toMatchObject([
+      { canCancel: false, canReject: false },
+    ]);
+    expect((await patchRole(s.owner, s.group, actor.userId, 'MEMBER')).status).toBe(200);
+  }
+  expect((await s.request(s.owner, 'archive', { method: 'POST' })).status).toBe(200);
+  await rejects(await discard(s, 'cancel', payment, s.debtor), 409, 'GROUP_ARCHIVED');
+  await rejects(await discard(s, 'reject', payment, s.creditor), 409, 'GROUP_ARCHIVED');
+  expect(await body(await s.history(s.debtor))).toMatchObject([
+    { status: 'PENDING', canCancel: false, canReject: false },
+  ]);
+  expect(await body(await s.history(s.creditor))).toMatchObject([
+    { status: 'PENDING', canCancel: false, canReject: false },
+  ]);
+});
+
+it('shouldDisallowTransitionsFromEveryTerminalState', async () => {
+  const s = await scenario();
+  const cancelled = await s.pending();
+  const rejected = await s.pending();
+  const confirmed = await s.pending();
+  expect((await discard(s, 'cancel', cancelled, s.debtor)).status).toBe(200);
+  expect((await discard(s, 'reject', rejected, s.creditor)).status).toBe(200);
+  expect((await s.confirm(confirmed.id)).status).toBe(200);
+  for (const payment of [cancelled, rejected, confirmed]) {
+    await rejects(
+      await discard(s, 'cancel', payment, s.debtor, '2'),
+      409,
+      'INVALID_SETTLEMENT_STATE',
+    );
+    await rejects(
+      await discard(s, 'reject', payment, s.creditor, '2'),
+      409,
+      'INVALID_SETTLEMENT_STATE',
+    );
+    await rejects(await s.confirm(payment.id, s.creditor, '2'), 409, 'INVALID_SETTLEMENT_STATE');
+  }
+});
+
+it('shouldReplayDiscardAfterRoleChangeAndArchivalAndRejectCrossOperationKeys', async () => {
+  const s = await scenario();
+  const cancelled = await s.pending();
+  const rejected = await s.pending();
+  const cancelKey = crypto.randomUUID();
+  const rejectKey = crypto.randomUUID();
+  expect((await discard(s, 'cancel', cancelled, s.debtor, '1', cancelKey)).status).toBe(200);
+  expect((await discard(s, 'reject', rejected, s.creditor, '1', rejectKey)).status).toBe(200);
+  await rejects(
+    await s.confirm(rejected.id, s.creditor, '1', rejectKey),
+    409,
+    'IDEMPOTENCY_CONFLICT',
+  );
+  await rejects(
+    await s.create(s.debtor, '60', s.debtor, s.creditor, cancelKey),
+    409,
+    'IDEMPOTENCY_CONFLICT',
+  );
+  expect((await patchRole(s.owner, s.group, s.debtor.userId, 'READ_ONLY')).status).toBe(200);
+  expect((await s.request(s.owner, 'archive', { method: 'POST' })).status).toBe(200);
+  const cancelReplay = await discard(s, 'cancel', cancelled, s.debtor, '1', cancelKey);
+  const rejectReplay = await discard(s, 'reject', rejected, s.creditor, '1', rejectKey);
+  expect(cancelReplay.status).toBe(200);
+  expect(rejectReplay.status).toBe(200);
+  expect(await body(cancelReplay)).toMatchObject({ status: 'CANCELLED', resourceVersion: 2 });
+  expect(await body(rejectReplay)).toMatchObject({ status: 'REJECTED', resourceVersion: 2 });
+  expect(await audit(cancelled.id, 'SettlementCancelled')).toBe(1);
+  expect(await audit(rejected.id, 'SettlementRejected')).toBe(1);
+});
+
+it('shouldRejectStaleVersionsForCancellationAndRejection', async () => {
+  const s = await scenario();
+  const payment = await s.pending();
+  await rejects(await discard(s, 'cancel', payment, s.debtor, '2'), 409, 'STALE_VERSION');
+  await rejects(await discard(s, 'reject', payment, s.creditor, '2'), 409, 'STALE_VERSION');
+  expect(await body(await s.history())).toMatchObject([{ status: 'PENDING', resourceVersion: 1 }]);
+});
+
+it('shouldCommitExactlyOneOfConcurrentConfirmationCancellationAndRejection', async () => {
+  const s = await scenario();
+  const payment = await s.pending();
+  const responses = await Promise.all([
+    s.confirm(payment.id),
+    discard(s, 'cancel', payment, s.debtor),
+    discard(s, 'reject', payment, s.creditor),
+  ]);
+  expect(responses.map(({ status }) => status).sort()).toEqual([200, 409, 409]);
+  const winner = responses.find(({ status }) => status === 200)!;
+  const result = await body<Payment>(winner);
+  expect(['CONFIRMED', 'CANCELLED', 'REJECTED']).toContain(result.status);
+  expect(await body(await s.history())).toMatchObject([
+    { status: result.status, resourceVersion: 2 },
+  ]);
+  const operations = {
+    CONFIRMED: 'SettlementConfirmed',
+    CANCELLED: 'SettlementCancelled',
+    REJECTED: 'SettlementRejected',
+  };
+  for (const [status, operation] of Object.entries(operations)) {
+    expect(await audit(payment.id, operation)).toBe(Number(status === result.status));
+  }
+});

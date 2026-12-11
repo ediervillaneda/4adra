@@ -12,6 +12,7 @@ export interface SettlementMutation {
   key: string;
   fingerprint: string;
   requestId: string;
+  occurredAt: string;
   expenses: readonly (readonly [string, number])[];
   confirmedSettlements: readonly string[];
 }

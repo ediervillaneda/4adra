@@ -30,6 +30,8 @@ const PAYMENT: Settlement = {
   confirmedAt: null,
   resourceVersion: 1,
   canConfirm: false,
+  canCancel: false,
+  canReject: false,
 };
 
 function setUp(balanceIds = ['debtor', 'creditor']) {
@@ -211,7 +213,7 @@ it('shouldRetryHistoryOnlyAfterAReadFails', async () => {
   expect(element.textContent).toContain('Pendiente');
 });
 
-it('shouldReloadHistoryAfterRejectedConfirmation', async () => {
+it('shouldCloseTheDialogAndReloadHistoryAfterAStaleConfirmation', async () => {
   const { fixture, http, element } = setUp();
   http.expectOne(`${URL}/settlements`).flush(envelope([{ ...PAYMENT, canConfirm: true }]));
   await refresh(fixture);
@@ -228,7 +230,8 @@ it('shouldReloadHistoryAfterRejectedConfirmation', async () => {
   await refresh(fixture);
   expect(element.textContent).toContain('Confirmado');
   expect(element.textContent).not.toContain('Pendiente');
-  expect(document.querySelector('mat-dialog-content [role="alert"]')?.textContent).toContain(
+  await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+  expect(element.querySelector('[role="alert"]')?.textContent).toContain(
     'El pago o los balances cambiaron',
   );
 });
@@ -271,3 +274,91 @@ it('shouldShowTheLocalCalendarDayOfAnEveningPayment', async () => {
     formatter.mockRestore();
   }
 });
+
+it('shouldOfferCancelAndRejectOnlyWhenAllowedAndAskBeforeSending', async () => {
+  const { fixture, http, element } = setUp();
+  http
+    .expectOne(`${URL}/settlements`)
+    .flush(
+      envelope([
+        PAYMENT,
+        { ...PAYMENT, id: 'set_cancel', canCancel: true },
+        { ...PAYMENT, id: 'set_reject', canReject: true },
+      ]),
+    );
+  await refresh(fixture);
+  for (const [action, label, title, status] of [
+    ['cancel', 'Cancelar', 'Cancelar pago', 'CANCELLED'],
+    ['reject', 'Rechazar', 'Rechazar pago', 'REJECTED'],
+  ] as const) {
+    const buttons = element.querySelectorAll(`[data-testid="${action}-payment"]`);
+    expect(buttons).toHaveLength(1);
+    expect(buttons[0]?.textContent?.trim()).toBe(label);
+    click(element, `${action}-payment`);
+    TestBed.inject(ApplicationRef).tick();
+    expect(document.querySelector('mat-dialog-container h2')?.textContent?.trim()).toBe(title);
+    expect(
+      document.querySelector('mat-dialog-container [data-testid="cancel"]')?.textContent?.trim(),
+    ).toBe('Volver');
+    const url = `${URL}/settlements/set_${action}/${action}`;
+    http.expectNone(url);
+    click(document, 'confirm');
+    const request = http.expectOne(url);
+    expect(request.request.method).toBe('POST');
+    expect(request.request.body).toBeNull();
+    expect(request.request.headers.get('If-Match')).toBe('1');
+    expect(request.request.headers.has('Idempotency-Key')).toBe(true);
+    request.flush(envelope({ ...PAYMENT, id: `set_${action}`, status, resourceVersion: 2 }));
+    await refresh(fixture);
+    await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+  }
+});
+
+it('shouldShowCancelledAndRejectedPaymentsWithoutActions', async () => {
+  const { fixture, http, element } = setUp();
+  http.expectOne(`${URL}/settlements`).flush(
+    envelope([
+      { ...PAYMENT, status: 'CANCELLED' },
+      { ...PAYMENT, id: 'set_2', status: 'REJECTED' },
+    ]),
+  );
+  await refresh(fixture);
+  expect(element.textContent).toContain('Cancelado');
+  expect(element.textContent).toContain('Rechazado');
+  expect(element.querySelector('mat-card-actions')).toBeNull();
+});
+
+it.each([
+  ['cancel', 'STALE_VERSION', 'canCancel', 'El pago o los balances cambiaron.', true],
+  ['reject', 'INVALID_SETTLEMENT_STATE', 'canReject', 'El pago ya no está pendiente.', true],
+  ['reject', 'GROUP_ARCHIVED', 'canReject', 'El grupo está archivado.', false],
+] as const)(
+  'should reload history after %s fails with %s',
+  async (action, code, permission, message, closes) => {
+    const { fixture, http, element } = setUp();
+    http.expectOne(`${URL}/settlements`).flush(envelope([{ ...PAYMENT, [permission]: true }]));
+    await refresh(fixture);
+    click(element, `${action}-payment`);
+    TestBed.inject(ApplicationRef).tick();
+    click(document, 'confirm');
+    http
+      .expectOne(`${URL}/settlements/set_1/${action}`)
+      .flush({ error: { code } }, { status: 409, statusText: 'Conflict' });
+    await vi.waitFor(() => {
+      http.expectOne(`${URL}/settlements`).flush(envelope([{ ...PAYMENT, status: 'REJECTED' }]));
+      flushParticipants(http);
+    });
+    await refresh(fixture);
+    expect(element.textContent).toContain('Rechazado');
+    expect(element.textContent).not.toContain('Pendiente');
+    if (closes) {
+      await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
+      expect(element.querySelector('[role="alert"]')?.textContent).toContain(message);
+    } else {
+      expect(document.querySelector('mat-dialog-content [role="alert"]')?.textContent).toContain(
+        message,
+      );
+      expect(element.querySelector('[role="alert"]')).toBeNull();
+    }
+  },
+);

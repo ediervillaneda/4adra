@@ -1,16 +1,19 @@
 import { Context, Handler } from 'hono';
+import { CancelSettlementUseCase } from '../../../application/settlement/CancelSettlementUseCase';
 import { ConfirmSettlementUseCase } from '../../../application/settlement/ConfirmSettlementUseCase';
 import { CreateSettlementUseCase } from '../../../application/settlement/CreateSettlementUseCase';
 import { ListSettlementsUseCase } from '../../../application/settlement/ListSettlementsUseCase';
+import { RejectSettlementUseCase } from '../../../application/settlement/RejectSettlementUseCase';
 import { SettlementWriteCommand } from '../../../application/settlement/SettlementWrites';
 import { AppEnv } from '../AppEnv';
 import { readJsonBody } from '../readJsonBody';
 import { successEnvelope } from '../responseEnvelope';
 
 type SettlementPath = '/v1/groups/:groupId/settlements';
-type ConfirmPath = '/v1/groups/:groupId/settlements/:settlementId/confirm';
+type TransitionPath =
+  `/v1/groups/:groupId/settlements/:settlementId/${'confirm' | 'cancel' | 'reject'}`;
 
-function writeCommand(c: Context<AppEnv, SettlementPath | ConfirmPath>): SettlementWriteCommand {
+function writeCommand(c: Context<AppEnv, SettlementPath | TransitionPath>): SettlementWriteCommand {
   return {
     actor: c.get('actor'),
     groupId: c.req.param('groupId'),
@@ -41,9 +44,9 @@ export function createGetSettlementsHandler(
   };
 }
 
-export function createPostConfirmSettlementHandler(
-  useCase: ConfirmSettlementUseCase,
-): Handler<AppEnv, ConfirmPath> {
+export function createPostSettlementTransitionHandler(
+  useCase: ConfirmSettlementUseCase | CancelSettlementUseCase | RejectSettlementUseCase,
+): Handler<AppEnv, TransitionPath> {
   return async (c) => {
     const payment = await useCase.execute({
       ...writeCommand(c),

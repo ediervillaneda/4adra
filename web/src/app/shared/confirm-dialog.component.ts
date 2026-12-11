@@ -7,6 +7,7 @@ export interface ConfirmDialogData {
   title: string;
   message: string;
   confirmLabel: string;
+  dismissLabel?: string;
   /**
    * La operación que se confirma. El diálogo la ejecuta y se cierra con `true` si sale bien; si
    * falla, muestra el mensaje del error (ya en español) y sigue abierto.
@@ -14,7 +15,10 @@ export interface ConfirmDialogData {
   confirm: () => Promise<void>;
 }
 
-/** Confirmación genérica "¿Seguro…?" con Cancelar y una acción (remover, salir, archivar…). */
+/**
+ * Confirmación genérica con una acción (remover, salir, archivar…) y un botón para cerrar.
+ * El botón dice «Cancelar» de forma predeterminada y admite el texto opcional `dismissLabel`.
+ */
 @Component({
   selector: 'app-confirm-dialog',
   imports: [MatButtonModule, MatDialogModule],
@@ -36,7 +40,7 @@ export interface ConfirmDialogData {
         [disabled]="running()"
         [mat-dialog-close]="undefined"
       >
-        {{ texts.cancel }}
+        {{ data.dismissLabel ?? texts.cancel }}
       </button>
       <button
         mat-flat-button
