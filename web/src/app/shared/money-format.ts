@@ -39,6 +39,24 @@ export function formatExpenseDate(isoDate: string): string {
   return formatCalendarDate(isoDate, 'UTC');
 }
 
+/** La fecha del gasto y, si la tiene, su hora "de pared": "25 oct 2026, 16:30". */
+export function formatExpenseDateTime(isoDate: string, time: string | null | undefined): string {
+  const date = formatExpenseDate(isoDate);
+  return time ? `${date}, ${time}` : date;
+}
+
+/** El mes de un día de gasto, en UTC: "Octubre 2026". */
+export function formatMonthYear(isoDate: string): string {
+  const parts = new Intl.DateTimeFormat(LOCALE, {
+    month: 'long',
+    year: 'numeric',
+    timeZone: 'UTC',
+  }).formatToParts(new Date(isoDate));
+  const month = parts.find((part) => part.type === 'month')?.value ?? '';
+  const year = parts.find((part) => part.type === 'year')?.value ?? '';
+  return `${month.charAt(0).toUpperCase()}${month.slice(1)} ${year}`;
+}
+
 export function formatPaymentDate(isoDate: string): string {
   return formatCalendarDate(isoDate);
 }

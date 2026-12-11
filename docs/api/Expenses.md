@@ -20,6 +20,7 @@ Idempotency-Key: 5b76ec1c-1d89-455f-8dfc-f93d5c4b91f2
   "currency": "USD",
   "exchangeRate": "1.000000",
   "expenseDate": "2027-06-14T00:00:00Z",
+  "expenseTime": "18:45",
   "split": {
     "type": "PERCENTAGE",
     "participants": [
@@ -35,7 +36,7 @@ El backend determina el perfil activo del grupo, conserva su versión en el gast
 **Implementado hoy (pieza 3, historia #1):**
 - `split.type`: `EQUAL`, `EXACT_AMOUNT` (historia #5), `PERCENTAGE` (historia #6) o `SHARES` (historia #7), en la moneda base del grupo y con tasa 1. Otra moneda, o una tasa distinta de 1, responde `422 CURRENCY_MISMATCH`. `categoryId` todavía no se usa.
 - Pueden crear gastos Owner, Administrator y Member; ReadOnly recibe `403 PERMISSION_DENIED`, quien no es miembro activo `404 GROUP_NOT_FOUND`, y en un grupo archivado se responde `409 GROUP_ARCHIVED`.
-- `title` va de 1 a 120 caracteres y `description` (opcional) hasta 500. `expenseDate` es el día del gasto a las 00:00 Z.
+- `title` va de 1 a 120 caracteres y `description` (opcional) hasta 500. `expenseDate` es el día del gasto a las 00:00 Z. `expenseTime` es opcional: la hora "de pared" `HH:MM` (24 h, sin zona horaria), solo para mostrar y ordenar; ausente o `null` es "sin hora" y cualquier otro formato responde `400` con `must_be_hh_mm`. Los gastos anteriores a este campo quedan con `null`.
 - `amount` debe ser positivo y tener los decimales de la moneda (COP ninguno; USD, EUR, MXN y GTQ dos). Si no, responde `400 INVALID_AMOUNT`.
 - El pagador puede ser cualquier miembro activo (no tiene que ser quien registra el gasto) y puede no estar entre los participantes: en ese caso no recibe ninguna parte. El reparto `EQUAL` va solo entre los participantes enviados.
 - Pagador y participantes deben ser miembros activos (`422 MEMBER_NOT_ACTIVE`). Sin participantes o con alguno repetido, responde `400 INVALID_SPLIT`.
@@ -66,7 +67,7 @@ GET /api/v1/groups/{groupId}/expenses?status=DELETED
 GET /api/v1/groups/{groupId}/expenses/{expenseId}
 ```
 
-El detalle incluye importe original y convertido, tasa, perfil y versión, splits calculados, autor, fechas, estado y adjuntos autorizados. Ambas listas tienen el mismo formato y se ordenan por `expenseDate` descendente y luego por `id` descendente.
+El detalle incluye importe original y convertido, tasa, perfil y versión, splits calculados, autor, fechas, estado y adjuntos autorizados. Ambas listas tienen el mismo formato y se ordenan por `expenseDate` descendente, luego por `expenseTime` descendente (sin hora cuenta como 00:00) y luego por `id` descendente.
 
 - Sin `status` o con `status=ACTIVE`, lista los gastos activos para cualquier miembro activo, incluso de un grupo archivado.
 - `status=DELETED` lista solo gastos eliminados. Requiere Owner, Administrator o Member de un grupo activo. ReadOnly recibe `403 PERMISSION_DENIED`, el grupo archivado da `409 GROUP_ARCHIVED` y quien no es miembro activo recibe `404 GROUP_NOT_FOUND`.

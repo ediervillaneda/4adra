@@ -152,6 +152,8 @@ export interface Expense {
   convertedAmount: string;
   calculationProfileVersion: number;
   expenseDate: string;
+  /** Hora "de pared" HH:MM; `null` si el gasto no tiene hora. */
+  expenseTime: string | null;
   split: {
     type: SplitType;
     participants: { userId: string; amount: string; percentage?: string; shares?: number }[];
@@ -171,6 +173,8 @@ export interface NewExpenseRequest {
   amount: string;
   currency: string;
   expenseDate: string;
+  /** HH:MM o `null` para un gasto sin hora. */
+  expenseTime: string | null;
   split: {
     type: SplitType;
     /** `amount` solo en EXACT_AMOUNT; `percentage` solo en PERCENTAGE; `shares` solo en SHARES. */

@@ -14,6 +14,14 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.9.3] - 2026-12-11
+
+### Añadido
+- Editar el grupo ahora es un lápiz discreto junto a la descripción (o al nombre, si no tiene descripción) y ya no un botón con texto.
+- "Gastos eliminados" pasa de botón a una pestaña con icono de papelera, a la derecha de Miembros. Ya no existe la ruta `/grupos/:id/gastos/eliminados`; restaurar un gasto actualiza el total del encabezado.
+- La lista de gastos se agrupa por mes (con el número de gastos de cada mes), tiene filtros (buscar, desde, hasta y miembro) y filas más claras: foto o inicial de quien pagó, fecha con hora y avatares de los participantes.
+- Hora opcional en cada gasto (`expenseTime`, `HH:MM`): se escribe al crear o editar (por omisión, la hora actual del dispositivo), se muestra en la lista y el detalle, y ordena los gastos de un mismo día. Los gastos anteriores quedan sin hora. Migración `0012`.
+
 ## [0.9.2] - 2026-12-11
 
 ### Añadido

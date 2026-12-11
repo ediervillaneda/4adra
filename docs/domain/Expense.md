@@ -18,6 +18,7 @@
 | `originalAmount`, `currency` | Valor y divisa originales. |
 | `exchangeRate`, `convertedAmount` | Tasa congelada y valor en moneda base. |
 | `expenseDate` | Fecha económica del gasto. |
+| `expenseTime` | Hora "de pared" opcional (`HH:MM`, sin zona horaria). Solo se muestra y ordena. |
 | `split` | Distribución calculada entre participantes. |
 | `calculationProfileVersion` | Perfil/versión usado para resolverlo. |
 | `status` | `ACTIVE`, `DELETED` o estado definido por política. |

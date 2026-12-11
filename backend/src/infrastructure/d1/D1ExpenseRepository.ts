@@ -28,6 +28,7 @@ interface ExpenseShareRow {
   calculation_profile_id: string;
   calculation_profile_version: number;
   expense_date: string;
+  expense_time: string | null;
   status: ExpenseStatus;
   version: number;
   created_by: string;
@@ -107,9 +108,9 @@ export class D1ExpenseRepository implements ExpenseRepository {
         .prepare(
           `INSERT INTO expenses (id, group_id, title, description, paid_by, currency, exchange_rate,
              original_amount, converted_amount, split_type, calculation_profile_id,
-             calculation_profile_version, expense_date, status, version, created_by, created_at,
-             updated_at, idempotency_key, request_fingerprint)
-           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+             calculation_profile_version, expense_date, expense_time, status, version, created_by,
+             created_at, updated_at, idempotency_key, request_fingerprint)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
            WHERE EXISTS (
              SELECT 1 FROM groups g JOIN group_members m ON m.group_id = g.id
              WHERE g.id = ? AND g.status = 'ACTIVE' AND m.user_id = ? AND m.status = 'ACTIVE'
@@ -138,6 +139,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
           expense.calculationProfile.id,
           expense.calculationProfile.version,
           toIsoDate(expense.expenseDate),
+          expense.expenseTime,
           expense.status,
           expense.version,
           expense.createdBy.toString(),
@@ -247,7 +249,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
                'original_amount', e.original_amount, 'converted_amount', e.converted_amount,
                'split_type', e.split_type, 'calculation_profile_id', e.calculation_profile_id,
                'calculation_profile_version', e.calculation_profile_version,
-               'expense_date', e.expense_date, 'status', e.status, 'version', e.version,
+               'expense_date', e.expense_date, 'expense_time', e.expense_time, 'status', e.status, 'version', e.version,
                'created_by', e.created_by, 'created_at', e.created_at, 'updated_at', e.updated_at,
                'idempotency_key', e.idempotency_key, 'request_fingerprint', e.request_fingerprint
              ),
@@ -287,8 +289,8 @@ export class D1ExpenseRepository implements ExpenseRepository {
       this.database
         .prepare(
           `UPDATE expenses SET title = ?, description = ?, paid_by = ?, currency = ?,
-             original_amount = ?, converted_amount = ?, expense_date = ?, split_type = ?,
-             updated_at = ?, version = version + 1
+             original_amount = ?, converted_amount = ?, expense_date = ?, expense_time = ?,
+             split_type = ?, updated_at = ?, version = version + 1
            WHERE id = ? AND group_id = ? AND status = 'ACTIVE' AND version = ?
              AND EXISTS (SELECT 1 FROM expense_revisions WHERE id = ?)`,
         )
@@ -300,6 +302,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
           amount,
           amount,
           toIsoDate(expense.expenseDate),
+          expense.expenseTime,
           expense.splitType,
           updatedAt,
           expenseId,
@@ -342,7 +345,8 @@ export class D1ExpenseRepository implements ExpenseRepository {
 
   private listByStatus(groupId: GroupId, status: ExpenseStatus): Promise<Expense[]> {
     return this.selectExpenses(
-      'WHERE e.group_id = ? AND e.status = ? ORDER BY e.expense_date DESC, e.id DESC',
+      `WHERE e.group_id = ? AND e.status = ?
+       ORDER BY e.expense_date DESC, COALESCE(e.expense_time, '00:00') DESC, e.id DESC`,
       [groupId.toString(), status],
     );
   }
@@ -382,6 +386,7 @@ function toExpense(rows: ExpenseShareRow[]): Expense {
     amount: Money.parse(row.original_amount, row.currency),
     exchangeRate: row.exchange_rate,
     expenseDate: fromIsoDate(row.expense_date),
+    expenseTime: row.expense_time,
     splitType: row.split_type,
     shares: rows.map((share) => ({
       userId: UserId.fromString(share.share_user_id),

@@ -1,8 +1,7 @@
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
-import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TEXTS } from '../../../shared/texts';
 import { DeletedExpensesComponent } from './deleted-expenses.component';
 
@@ -14,26 +13,22 @@ const EXPENSE = {
   originalAmount: '150000',
   currency: 'COP',
   expenseDate: '2026-11-17T00:00:00.000Z',
+  expenseTime: null,
   resourceVersion: 2,
 };
 
 function setup() {
   TestBed.configureTestingModule({
     imports: [DeletedExpensesComponent],
-    providers: [
-      provideRouter([]),
-      provideHttpClient(),
-      provideHttpClientTesting(),
-      {
-        provide: ActivatedRoute,
-        useValue: { snapshot: { paramMap: convertToParamMap({ groupId: 'grp_casa' }) } },
-      },
-    ],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
   });
   const fixture = TestBed.createComponent(DeletedExpensesComponent);
+  fixture.componentRef.setInput('groupId', 'grp_casa');
+  const restored = vi.fn();
+  fixture.componentInstance.restored.subscribe(restored);
   const http = TestBed.inject(HttpTestingController);
   fixture.detectChanges();
-  return { fixture, http, screen: fixture.nativeElement as HTMLElement };
+  return { fixture, http, restored, screen: fixture.nativeElement as HTMLElement };
 }
 
 describe('DeletedExpensesComponent', () => {
@@ -79,11 +74,11 @@ describe('DeletedExpensesComponent', () => {
     expect(screen.querySelector('li')).toBeNull();
     expect(screen.querySelector('[role="status"]')).toBe(status);
     expect(status?.textContent).toContain('Se restauró Mercado.');
-    expect(document.activeElement).toBe(screen.querySelector('h1'));
+    expect(document.activeElement).toBe(screen.querySelector('h2'));
   });
 
   it('shouldShowFormerPayerAndRestoreWithoutConfirmation', async () => {
-    const { fixture, http, screen } = setup();
+    const { fixture, http, restored, screen } = setup();
     http.expectOne(`${PATH}?status=DELETED`).flush({ data: [EXPENSE] });
     http.expectOne('/api/v1/groups/grp_casa/members').flush({ data: [] });
     await fixture.whenStable();
@@ -92,7 +87,8 @@ describe('DeletedExpensesComponent', () => {
     expect(row.textContent?.replace(/\s+/g, ' ')).toContain('$ 150.000');
     expect(row.textContent).toContain('17 nov 2026');
     expect(row.textContent).toContain('Pagó un exmiembro');
-    expect(screen.querySelector('a')?.getAttribute('href')).toBe('/grupos/grp_casa');
+    // Ya no es una pantalla aparte: no hay enlace de regreso al grupo.
+    expect(screen.querySelector('a')).toBeNull();
 
     const button = row.querySelector('button')!;
     button.click();
@@ -106,6 +102,7 @@ describe('DeletedExpensesComponent', () => {
     await fixture.whenStable();
     expect(screen.querySelector('li')).toBeNull();
     expect(screen.textContent).toContain(TEXTS.expenses.deletedEmpty);
+    expect(restored).toHaveBeenCalledTimes(1);
   });
 
   it.each([
@@ -137,6 +134,7 @@ describe('DeletedExpensesComponent', () => {
     expect(screen.querySelector('[role="alert"]')?.textContent).toContain(
       TEXTS.expenses.deletedLoadError,
     );
-    expect(screen.querySelector('a')?.getAttribute('href')).toBe('/grupos/grp_casa');
+    // Ya no es una pantalla aparte: no hay enlace de regreso al grupo.
+    expect(screen.querySelector('a')).toBeNull();
   });
 });

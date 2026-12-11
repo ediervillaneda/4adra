@@ -13,6 +13,8 @@ export interface ExpenseView {
   convertedAmount: string;
   calculationProfileVersion: number;
   expenseDate: string;
+  /** Hora "de pared" HH:MM; `null` si el gasto no tiene hora. */
+  expenseTime: string | null;
   split: {
     type: SplitType;
     participants: { userId: string; amount: string; percentage?: string; shares?: number }[];
@@ -39,6 +41,7 @@ export function toExpenseView(expense: Expense): ExpenseView {
     convertedAmount: amount,
     calculationProfileVersion: expense.calculationProfile.version,
     expenseDate: expense.expenseDate.toISOString(),
+    expenseTime: expense.expenseTime,
     split: {
       type: expense.splitType,
       participants: expense.shares.map((share) => ({

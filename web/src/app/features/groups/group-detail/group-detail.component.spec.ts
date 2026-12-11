@@ -14,6 +14,7 @@ import {
   ConfirmDialogData,
 } from '../../../shared/confirm-dialog.component';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
+import { TEXTS } from '../../../shared/texts';
 
 const CASA = {
   id: 'grp_casa',
@@ -67,6 +68,8 @@ let http: HttpTestingController;
 
 /** Lo que devuelve el diálogo "Cambiar rol" al cerrarse (undefined: cerrado sin cambios). */
 let dialogResult: unknown;
+let deletedExpenses: unknown[] = [];
+let balanceRequests = 0;
 let totalFails = false;
 let openedDialogs: unknown[];
 let closeDialog: ReturnType<typeof vi.fn>;
@@ -105,14 +108,23 @@ function render(userId: string | null = 'usr_otro'): ComponentFixture<GroupDetai
       {
         provide: BalancesService,
         useValue: {
-          getBalances: () =>
-            totalFails
+          getBalances: () => {
+            balanceRequests += 1;
+            return totalFails
               ? Promise.reject(new HttpErrorResponse({ status: 500 }))
-              : Promise.resolve({ currency: 'COP', totalExpenses: '480000' }),
+              : Promise.resolve({ currency: 'COP', totalExpenses: '480000' });
+          },
         },
       },
       // La lista de gastos (pestaña Gastos) tiene sus propias pruebas; aquí, un grupo sin gastos.
-      { provide: ExpensesService, useValue: { listExpenses: () => Promise.resolve([]) } },
+      {
+        provide: ExpensesService,
+        useValue: {
+          listExpenses: (_groupId: string, status?: string) =>
+            Promise.resolve(status === 'DELETED' ? deletedExpenses : []),
+          restoreExpense: () => Promise.resolve(),
+        },
+      },
       {
         provide: MatDialog,
         useValue: {
@@ -157,6 +169,14 @@ async function openTab(
   fixture.detectChanges();
 }
 
+/** Abre la pestaña de gastos eliminados sin esperar: su carga queda pendiente hasta que la prueba responda. */
+function clickDeletedTab(fixture: ComponentFixture<GroupDetailComponent>): void {
+  (fixture.nativeElement as HTMLElement)
+    .querySelector<HTMLElement>(`[role="tab"][aria-label="${TEXTS.expenses.deletedTitle}"]`)
+    ?.click();
+  fixture.detectChanges();
+}
+
 function tabLabels(element: HTMLElement): [string, boolean][] {
   return Array.from(element.querySelectorAll('[role="tab"]')).map((tab) => [
     tab.textContent?.trim() ?? '',
@@ -168,6 +188,8 @@ describe('GroupDetailComponent', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
     loadProfile = () => Promise.resolve();
+    deletedExpenses = [];
+    balanceRequests = 0;
   });
 
   afterEach(() => {
@@ -208,8 +230,77 @@ describe('GroupDetailComponent', () => {
       ['Balances', false],
       ['Pagos', false],
       ['Miembros', false],
+      ['delete', false],
     ]);
     expect(element.textContent).toContain('Todavía no hay gastos');
+  });
+
+  it.each([
+    ['OWNER', 'ACTIVE', true],
+    ['ADMINISTRATOR', 'ACTIVE', true],
+    ['MEMBER', 'ACTIVE', true],
+    ['READ_ONLY', 'ACTIVE', false],
+    ['OWNER', 'ARCHIVED', false],
+  ] as const)(
+    'shouldOfferTheDeletedExpensesTabNextToMembersFor%sInA%sGroup',
+    async (role, status, offered) => {
+      const element = await respondWithCasa(render(), role, status);
+
+      const tabs = Array.from(element.querySelectorAll('[role="tab"]'));
+      const deleted = tabs.find(
+        (tab) => tab.getAttribute('aria-label') === TEXTS.expenses.deletedTitle,
+      );
+
+      expect(deleted !== undefined).toBe(offered);
+      if (offered) {
+        // Solo el icono, justo después de Miembros.
+        expect(deleted?.textContent?.trim()).toBe('delete');
+        expect(tabs.indexOf(deleted as Element)).toBe(tabs.length - 1);
+        expect(tabs.at(-2)?.textContent?.trim()).toBe('Miembros');
+      }
+    },
+  );
+
+  it('shouldLoadTheDeletedExpensesOnlyWhenTheirTabIsOpened', async () => {
+    const fixture = render();
+    await respondWithCasa(fixture, 'OWNER');
+    http.expectNone('/api/v1/groups/grp_casa/members');
+
+    clickDeletedTab(fixture);
+    http.expectOne('/api/v1/groups/grp_casa/members').flush({ data: MEMBERS, ...META });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect((fixture.nativeElement as HTMLElement).textContent).toContain(
+      TEXTS.expenses.deletedEmpty,
+    );
+  });
+
+  it('shouldRefreshTheHeaderTotalWhenAnExpenseIsRestoredFromItsTab', async () => {
+    deletedExpenses = [
+      {
+        id: 'exp_1',
+        title: 'Mercado',
+        paidBy: 'usr_ana',
+        originalAmount: '100',
+        currency: 'COP',
+        expenseDate: '2026-11-17T00:00:00.000Z',
+        expenseTime: null,
+        resourceVersion: 2,
+      },
+    ];
+    const fixture = render();
+    await respondWithCasa(fixture, 'OWNER');
+    clickDeletedTab(fixture);
+    http.expectOne('/api/v1/groups/grp_casa/members').flush({ data: MEMBERS, ...META });
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const before = balanceRequests;
+
+    (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>('li button')?.click();
+    await fixture.whenStable();
+
+    expect(balanceRequests).toBe(before + 1);
   });
 
   it('shouldShowGroupNameDescriptionAndCurrency', async () => {

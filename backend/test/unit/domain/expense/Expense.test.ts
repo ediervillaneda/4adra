@@ -167,6 +167,7 @@ describe('Expense', () => {
       amount: Money.parse('500.00', 'USD'),
       exchangeRate: '1',
       expenseDate: new Date('2026-11-14T00:00:00.000Z'),
+      expenseTime: '19:30',
       splitType: 'EQUAL',
       shares: [
         { userId: UserId.fromString('user-a'), amount: Money.parse('250.00', 'USD') },
@@ -187,5 +188,6 @@ describe('Expense', () => {
       later,
     ]);
     expect(expense.shares.map((share) => share.amount.toString())).toEqual(['250.00', '250.00']);
+    expect(expense.expenseTime).toBe('19:30');
   });
 });

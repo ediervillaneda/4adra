@@ -66,6 +66,13 @@ interface ExpensePerson {
           }
         </mat-form-field>
         <mat-form-field appearance="outline">
+          <mat-label>{{ texts.expenses.expenseTime }}</mat-label>
+          <input matInput type="time" formControlName="expenseTime" />
+          @if (serverError('expenseTime'); as error) {
+            <mat-error>{{ error }}</mat-error>
+          }
+        </mat-form-field>
+        <mat-form-field appearance="outline">
           <mat-label>{{ texts.expenses.payer }}</mat-label>
           <select matNativeControl formControlName="paidBy" required>
             @for (member of loaded.members; track member.userId) {
@@ -213,6 +220,8 @@ export class CreateExpenseComponent {
       nonNullable: true,
       validators: [Validators.required],
     }),
+    // La hora del registro por omisión; se puede cambiar o borrar (un gasto sin hora es válido).
+    expenseTime: new FormControl(nowInLocalTime(), { nonNullable: true }),
     description: new FormControl('', { nonNullable: true }),
     paidBy: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     participants: new FormControl<string[]>([], {
@@ -319,6 +328,7 @@ export class CreateExpenseComponent {
       amount: expense.originalAmount,
       paidBy: expense.paidBy,
       expenseDate: expense.expenseDate.slice(0, 10),
+      expenseTime: expense.expenseTime ?? '',
       splitType: type,
       participants: participants.map(({ userId }) => userId),
       exactAmounts:
@@ -437,8 +447,16 @@ export class CreateExpenseComponent {
     if (this.saving() || this.stale()) {
       return;
     }
-    const { title, amount, expenseDate, description, paidBy, participants, splitType } =
-      this.form.getRawValue();
+    const {
+      title,
+      amount,
+      expenseDate,
+      expenseTime,
+      description,
+      paidBy,
+      participants,
+      splitType,
+    } = this.form.getRawValue();
     if (participants.length === 0) {
       this.form.controls.participants.markAsTouched();
       return;
@@ -456,6 +474,7 @@ export class CreateExpenseComponent {
         amount: toApiAmount(amount),
         currency: group.defaultCurrency,
         expenseDate: `${expenseDate}T00:00:00Z`,
+        expenseTime: expenseTime === '' ? null : expenseTime,
         split: {
           type: splitType,
           // En el orden de la lista de miembros, no en el que se marcaron.
@@ -535,6 +554,12 @@ function toApiShares(text: string): number | undefined {
   const digits = text.trim();
   const shares = Number(digits);
   return /^[0-9]+$/.test(digits) && Number.isSafeInteger(shares) && shares > 0 ? shares : undefined;
+}
+
+/** La hora local de ahora, como la pide un `<input type="time">` ("18:45"). */
+function nowInLocalTime(): string {
+  const now = new Date();
+  return `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
 }
 
 /** Hoy en la hora local del usuario, como lo pide un `<input type="date">` ("2026-11-18"). */
