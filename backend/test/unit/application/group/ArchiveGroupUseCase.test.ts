@@ -18,7 +18,11 @@ describe('ArchiveGroupUseCase', () => {
     scenario.joinAs('grp_casa', 'MEMBER');
     const archiveGroup = new ArchiveGroupUseCase(scenario.groups, scenario.balances, () => NOW);
 
-    const view = await archiveGroup.execute({ actor: ana, groupId: 'grp_casa' });
+    const view = await archiveGroup.execute({
+      actor: ana,
+      groupId: 'grp_casa',
+      requestId: 'req_1',
+    });
 
     expect(view).toMatchObject({
       id: 'grp_casa',
@@ -40,7 +44,9 @@ describe('ArchiveGroupUseCase', () => {
     const { groups, balances, owner, groupId } = await settlementScenario();
     const archiveGroup = new ArchiveGroupUseCase(groups, balances, () => NOW);
 
-    await expect(archiveGroup.execute({ actor: owner, groupId })).rejects.toMatchObject({
+    await expect(
+      archiveGroup.execute({ actor: owner, groupId, requestId: 'req_1' }),
+    ).rejects.toMatchObject({
       code: 'GROUP_HAS_BALANCES',
     });
     expect(groups.groupById(casa)?.status).toBe('ACTIVE');
@@ -55,7 +61,9 @@ describe('ArchiveGroupUseCase', () => {
     const write = vi.spyOn(groups, 'archive').mockResolvedValue({ status });
     const archiveGroup = new ArchiveGroupUseCase(groups, balances, () => NOW);
 
-    await expect(archiveGroup.execute({ actor: ana, groupId: 'grp_casa' })).rejects.toMatchObject({
+    await expect(
+      archiveGroup.execute({ actor: ana, groupId: 'grp_casa', requestId: 'req_1' }),
+    ).rejects.toMatchObject({
       code,
     });
     expect(write).toHaveBeenCalledTimes(attempts);
@@ -67,10 +75,18 @@ describe('ArchiveGroupUseCase', () => {
     const later = new Date('2026-11-14T09:00:00.000Z');
     let now = NOW;
     const archiveGroup = new ArchiveGroupUseCase(scenario.groups, scenario.balances, () => now);
-    const first = await archiveGroup.execute({ actor: ana, groupId: 'grp_casa' });
+    const first = await archiveGroup.execute({
+      actor: ana,
+      groupId: 'grp_casa',
+      requestId: 'req_1',
+    });
 
     now = later;
-    const second = await archiveGroup.execute({ actor: ana, groupId: 'grp_casa' });
+    const second = await archiveGroup.execute({
+      actor: ana,
+      groupId: 'grp_casa',
+      requestId: 'req_1',
+    });
 
     expect(second).toEqual(first);
     expect(scenario.groups.groupById(casa)?.version).toBe(2);
@@ -83,9 +99,9 @@ describe('ArchiveGroupUseCase', () => {
       scenario.joinAs('grp_casa', role);
       const archiveGroup = new ArchiveGroupUseCase(scenario.groups, scenario.balances, () => NOW);
 
-      await expect(archiveGroup.execute({ actor: juan, groupId: 'grp_casa' })).rejects.toThrow(
-        PermissionDeniedException,
-      );
+      await expect(
+        archiveGroup.execute({ actor: juan, groupId: 'grp_casa', requestId: 'req_1' }),
+      ).rejects.toThrow(PermissionDeniedException);
       expect(scenario.groups.groupById(casa)?.status).toBe('ACTIVE');
     },
   );
@@ -94,9 +110,9 @@ describe('ArchiveGroupUseCase', () => {
     const scenario = invitationScenario();
     const archiveGroup = new ArchiveGroupUseCase(scenario.groups, scenario.balances, () => NOW);
 
-    await expect(archiveGroup.execute({ actor: juan, groupId: 'grp_casa' })).rejects.toThrow(
-      GroupNotFoundException,
-    );
+    await expect(
+      archiveGroup.execute({ actor: juan, groupId: 'grp_casa', requestId: 'req_1' }),
+    ).rejects.toThrow(GroupNotFoundException);
     expect(scenario.groups.groupById(casa)?.status).toBe('ACTIVE');
   });
 });

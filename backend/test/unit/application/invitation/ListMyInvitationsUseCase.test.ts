@@ -57,6 +57,7 @@ describe('ListMyInvitationsUseCase', () => {
     await new ArchiveGroupUseCase(groups, balances, () => NOW).execute({
       actor: ana,
       groupId: 'grp_casa',
+      requestId: 'req_1',
     });
     const useCase = new ListMyInvitationsUseCase(invitations, () => NOW);
 

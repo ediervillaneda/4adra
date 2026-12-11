@@ -46,6 +46,7 @@ async function archivedCasa(): Promise<ArchivedCasa> {
   await new ArchiveGroupUseCase(scenario.groups, scenario.balances, () => NOW).execute({
     actor: ana,
     groupId: 'grp_casa',
+    requestId: 'req_1',
   });
   const snapshot = async (): Promise<Snapshot> => ({
     version: scenario.groups.groupById(casa)?.version,

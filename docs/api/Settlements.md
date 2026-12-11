@@ -83,7 +83,7 @@ If-Match: 1
 Idempotency-Key: fe012421-6896-486b-8aab-d943a13e00c7
 ```
 
-Cancela quien paga. Si quien paga es un exmiembro, cancela quien recibe o un Owner. Rechaza quien recibe, un Owner o un Administrator, excepto quien paga. Ambas operaciones requieren membresía activa, un rol distinto de Solo lectura y un grupo activo. En un grupo archivado, cualquier pendiente permanece pendiente.
+Cancela quien paga. Si quien paga es un exmiembro, cancela quien recibe o un Owner. Rechaza quien recibe, un Owner o un Administrator, excepto quien paga. Ambas operaciones requieren membresía activa, un rol distinto de Solo lectura y un grupo activo. Al archivar un grupo, sus pagos pendientes pasan a `CANCELLED` en la misma operación, con auditoría; en un grupo archivado no se resuelve ningún pago.
 
 Las solicitudes se envían sin cuerpo ni motivo. Cada operación devuelve `200` con el pago en estado `CANCELLED` o `REJECTED`, versión incrementada y `confirmedAt: null`. Estas transiciones prescinden de la validación de saldos. En una carrera entre confirmar, cancelar y rechazar un mismo pendiente, D1 aplica una sola transición y su entrada de auditoría.
 

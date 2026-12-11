@@ -156,6 +156,11 @@ export function composeApp(env: Env): Hono<AppEnv> {
     ),
     authHandler: (request) => auth.handler(request),
     generateRequestId: () => crypto.randomUUID(),
+    rateLimiters: {
+      anonymous: env.ANONYMOUS_LIMITER,
+      reads: env.READ_LIMITER,
+      mutations: env.MUTATION_LIMITER,
+    },
     deleteExpenseUseCase: new DeleteExpenseUseCase(
       groupRepository,
       expenseRepository,

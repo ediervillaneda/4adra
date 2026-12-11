@@ -752,7 +752,7 @@ it('shouldRejectArchivingWhenOnlyFormerMembersHaveOutstandingBalances', async ()
   expect(await groupState(s)).toEqual({ status: 'ACTIVE', version: 1 });
 });
 
-it('shouldArchiveWithZeroBalancesEvenWhenAPaymentIsPending', async () => {
+it('shouldArchiveWithZeroBalancesAndCancelThePendingPayment', async () => {
   const s = await scenario();
   const pending = await s.pending();
   const payment = await s.create(s.debtor, '100');
@@ -762,7 +762,7 @@ it('shouldArchiveWithZeroBalancesEvenWhenAPaymentIsPending', async () => {
   expect((await archiveScenario(s)).status).toBe(200);
   expect(await groupState(s)).toEqual({ status: 'ARCHIVED', version: 2 });
   expect(await body(await s.history())).toEqual(
-    expect.arrayContaining([expect.objectContaining({ id: pending.id, status: 'PENDING' })]),
+    expect.arrayContaining([expect.objectContaining({ id: pending.id, status: 'CANCELLED' })]),
   );
 });
 

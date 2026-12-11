@@ -170,9 +170,19 @@ export class D1GroupRepository implements GroupRepository {
     actorId: UserId,
     at: Date,
     revision: BalanceRevision,
+    requestId: string,
   ): Promise<GroupArchiveResult> {
     const group = groupId.toString();
-    const [, selected] = await this.database.batch<MemberGroupRow & { member_status: string }>([
+    // Pagos pendientes de un grupo ya archivado por su Owner, dentro del mismo batch.
+    const pendingOfArchived = `s.group_id = ? AND s.status = 'PENDING'
+      AND EXISTS (SELECT 1 FROM groups g JOIN group_members m ON m.group_id = g.id
+                  WHERE g.id = s.group_id AND g.status = 'ARCHIVED' AND m.user_id = ?
+                    AND m.status = 'ACTIVE' AND m.role = 'OWNER')`;
+    const values = (status: string, version: string, confirmedAt = 's.confirmed_at'): string =>
+      `json_object('groupId', s.group_id, 'fromUser', s.from_user, 'toUser', s.to_user,
+         'amount', s.amount, 'currency', s.currency, 'note', s.note, 'status', '${status}',
+         'resourceVersion', ${version}, 'createdAt', s.created_at, 'confirmedAt', ${confirmedAt})`;
+    const [, , , selected] = await this.database.batch<MemberGroupRow & { member_status: string }>([
       // Solo un grupo activo se archiva (archivar de nuevo no cambia nada) y el permiso del actor se
       // evalúa en la misma sentencia: D1 serializa las escrituras.
       this.database
@@ -187,13 +197,28 @@ export class D1GroupRepository implements GroupRepository {
         .bind(toIsoDate(at), group, actorId.toString(), ...bindBalanceRevision(group, revision)),
       this.database
         .prepare(
+          `INSERT INTO audit_logs (id, actor_id, entity, entity_id, operation, request_id,
+             occurred_at, previous_values, new_values)
+           SELECT lower(hex(randomblob(16))), ?, 'Settlement', s.id, 'SettlementCancelled', ?, ?,
+             ${values('PENDING', 's.version')}, ${values('CANCELLED', 's.version + 1')}
+           FROM settlements s WHERE ${pendingOfArchived}`,
+        )
+        .bind(actorId.toString(), requestId, toIsoDate(at), group, actorId.toString()),
+      this.database
+        .prepare(
+          `UPDATE settlements AS s SET status = 'CANCELLED', version = version + 1
+           WHERE ${pendingOfArchived}`,
+        )
+        .bind(group, actorId.toString()),
+      this.database
+        .prepare(
           `SELECT g.*, m.role, m.status AS member_status FROM groups g
            JOIN group_members m ON m.group_id = g.id
            WHERE g.id = ? AND m.user_id = ?`,
         )
         .bind(group, actorId.toString()),
     ]);
-    const row = selected?.results[0];
+    const row = selected?.results[0] as (MemberGroupRow & { member_status: string }) | undefined;
     if (row?.member_status !== 'ACTIVE') {
       return { status: 'NOT_MEMBER' };
     }

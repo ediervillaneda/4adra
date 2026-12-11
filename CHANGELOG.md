@@ -14,6 +14,14 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.9.0] - 2026-12-11
+
+### Agregado
+- Límite de solicitudes (ADR-011): 60 mutaciones y 300 lecturas por minuto y usuario, y 20 por minuto e IP sin sesión. Al superarlo, la API responde `429 RATE_LIMITED`.
+
+### Cambiado
+- Al archivar un grupo, sus pagos pendientes se cancelan y quedan auditados. Antes quedaban pendientes sin forma de resolverlos. El diálogo de archivar lo avisa.
+
 ## [0.8.0] - 2026-12-11
 
 ### Agregado
