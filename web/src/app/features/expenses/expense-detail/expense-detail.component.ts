@@ -13,7 +13,7 @@ import { MatListModule } from '@angular/material/list';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { ApiErrorEnvelope, Expense, GroupMember } from '../../../shared/api';
-import { formatExpenseDate, formatMoney } from '../../../shared/money-format';
+import { formatExpenseDateTime, formatMoney } from '../../../shared/money-format';
 import { BackLinkComponent } from '../../../shared/back-link.component';
 import { TEXTS } from '../../../shared/texts';
 
@@ -229,7 +229,7 @@ function toDetail(expense: Expense, members: GroupMember[]): ExpenseDetail {
   return {
     title: expense.title,
     amount: formatMoney(expense.originalAmount, expense.currency),
-    meta: `${formatExpenseDate(expense.expenseDate)} · ${TEXTS.expenses.paidBy(nameOf(expense.paidBy))}`,
+    meta: `${formatExpenseDateTime(expense.expenseDate, expense.expenseTime)} · ${TEXTS.expenses.paidBy(nameOf(expense.paidBy))}`,
     description: expense.description,
     // En el orden de la lista de miembros; los exmiembros, al final.
     shares: [...expense.split.participants]

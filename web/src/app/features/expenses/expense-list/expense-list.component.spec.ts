@@ -4,6 +4,7 @@ import { provideRouter } from '@angular/router';
 import { ExpenseListComponent } from './expense-list.component';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
 import { Expense, GroupMember, GroupSummary } from '../../../shared/api';
+import { TEXTS } from '../../../shared/texts';
 
 const CASA: GroupSummary = {
   id: 'grp_casa',
@@ -48,6 +49,7 @@ function expense(overrides: Partial<Expense>): Expense {
     convertedAmount: '150000',
     calculationProfileVersion: 1,
     expenseDate: '2026-11-17T00:00:00.000Z',
+    expenseTime: null,
     split: { type: 'EQUAL', participants: [] },
     status: 'ACTIVE',
     resourceVersion: 1,
@@ -61,6 +63,7 @@ function expense(overrides: Partial<Expense>): Expense {
 async function render(
   expenses: Expense[],
   group: GroupSummary = CASA,
+  members: GroupMember[] = MEMBERS,
 ): Promise<ComponentFixture<ExpenseListComponent>> {
   TestBed.configureTestingModule({
     imports: [ExpenseListComponent],
@@ -71,7 +74,7 @@ async function render(
   });
   const fixture = TestBed.createComponent(ExpenseListComponent);
   fixture.componentRef.setInput('group', group);
-  fixture.componentRef.setInput('members', MEMBERS);
+  fixture.componentRef.setInput('members', members);
   fixture.detectChanges();
   await fixture.whenStable();
   fixture.detectChanges();
@@ -82,6 +85,55 @@ async function render(
 function text(element: Element | null | undefined): string {
   return (element?.textContent ?? '').replace(/\s+/g, ' ').trim();
 }
+
+function root(fixture: ComponentFixture<ExpenseListComponent>): HTMLElement {
+  return fixture.nativeElement as HTMLElement;
+}
+
+function byTestId<T extends Element = HTMLElement>(
+  fixture: ComponentFixture<ExpenseListComponent>,
+  testId: string,
+): T | null {
+  return root(fixture).querySelector<T>(`[data-testid="${testId}"]`);
+}
+
+function titles(fixture: ComponentFixture<ExpenseListComponent>): string[] {
+  return Array.from(root(fixture).querySelectorAll('[data-testid="expense-title"]')).map((title) =>
+    text(title),
+  );
+}
+
+function click(fixture: ComponentFixture<ExpenseListComponent>, testId: string): void {
+  byTestId(fixture, testId)?.click();
+  fixture.detectChanges();
+}
+
+function fill(
+  fixture: ComponentFixture<ExpenseListComponent>,
+  testId: string,
+  value: string,
+): void {
+  const control = byTestId<HTMLInputElement | HTMLSelectElement>(fixture, testId);
+  if (!control) {
+    throw new Error(`No existe ${testId}`);
+  }
+  control.value = value;
+  control.dispatchEvent(new Event(control instanceof HTMLSelectElement ? 'change' : 'input'));
+  fixture.detectChanges();
+}
+
+const OCTOBER_AND_NOVEMBER = (): Expense[] => [
+  expense({ id: 'e4', title: 'Luz', expenseDate: '2026-11-17T00:00:00.000Z', paidBy: 'usr_juan' }),
+  expense({
+    id: 'e3',
+    title: 'Galletas Cascabel',
+    expenseDate: '2026-10-25T00:00:00.000Z',
+    expenseTime: '16:30',
+    description: 'Para la reunión',
+  }),
+  expense({ id: 'e2', title: 'Taxi', expenseDate: '2026-10-25T00:00:00.000Z', paidBy: 'usr_juan' }),
+  expense({ id: 'e1', title: 'Arriendo', expenseDate: '2026-10-01T00:00:00.000Z' }),
+];
 
 describe('ExpenseListComponent', () => {
   beforeEach(() => {
@@ -149,18 +201,12 @@ describe('ExpenseListComponent', () => {
     });
   });
 
-  it.each([
-    ['OWNER', 'ACTIVE', '/grupos/grp_casa/gastos/eliminados'],
-    ['ADMINISTRATOR', 'ACTIVE', '/grupos/grp_casa/gastos/eliminados'],
-    ['MEMBER', 'ACTIVE', '/grupos/grp_casa/gastos/eliminados'],
-    ['READ_ONLY', 'ACTIVE', null],
-    ['OWNER', 'ARCHIVED', null],
-  ] as const)('should offer deleted expenses for %s in a %s group', async (role, status, href) => {
-    const fixture = await render([], { ...CASA, role, status });
-    const link = (fixture.nativeElement as HTMLElement).querySelector(
-      '[data-testid="deleted-expenses"]',
-    );
-    expect(link?.getAttribute('href') ?? null).toBe(href);
+  it('shouldNotOfferDeletedExpensesFromTheListBecauseItIsATabNow', async () => {
+    const fixture = await render([], { ...CASA, role: 'OWNER' });
+
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[data-testid="deleted-expenses"]'),
+    ).toBeNull();
   });
 
   it('shouldLinkEachExpenseToItsDetail', async () => {
@@ -170,5 +216,121 @@ describe('ExpenseListComponent', () => {
       '[data-testid="expense-item"]',
     );
     expect(item?.getAttribute('href')).toBe('/grupos/grp_casa/gastos/exp_1');
+  });
+
+  it('shouldGroupTheExpensesByMonthWithTheirCountInTheReceivedOrder', async () => {
+    const fixture = await render(OCTOBER_AND_NOVEMBER());
+
+    const months = Array.from(root(fixture).querySelectorAll('[data-testid="month-header"]')).map(
+      (header) => [
+        text(header.querySelector('[data-testid="month-title"]')),
+        text(header.querySelector('[data-testid="month-count"]')),
+      ],
+    );
+
+    expect(months).toEqual([
+      ['Noviembre 2026', '1 gasto'],
+      ['Octubre 2026', '3 gastos'],
+    ]);
+    expect(titles(fixture)).toEqual(['Luz', 'Galletas Cascabel', 'Taxi', 'Arriendo']);
+  });
+
+  it('shouldShowTheTimeNextToTheDateOnlyWhenTheExpenseHasOne', async () => {
+    const fixture = await render(OCTOBER_AND_NOVEMBER());
+
+    const dates = Array.from(root(fixture).querySelectorAll('[data-testid="expense-date"]')).map(
+      (date) => text(date),
+    );
+
+    expect(dates).toEqual(['17 nov 2026', '25 oct 2026, 16:30', '25 oct 2026', '1 oct 2026']);
+  });
+
+  it('shouldOpenAndCloseTheFiltersKeepingThemAppliedWhenClosed', async () => {
+    const fixture = await render(OCTOBER_AND_NOVEMBER());
+    expect(byTestId(fixture, 'filters-panel')).toBeNull();
+
+    click(fixture, 'toggle-filters');
+    expect(byTestId(fixture, 'filters-panel')).not.toBeNull();
+    fill(fixture, 'filter-search', 'taxi');
+    click(fixture, 'close-filters');
+
+    expect(byTestId(fixture, 'filters-panel')).toBeNull();
+    expect(titles(fixture)).toEqual(['Taxi']);
+  });
+
+  it('shouldFilterBySearchDatesAndMemberAndUpdateTheMonthCounts', async () => {
+    const fixture = await render(OCTOBER_AND_NOVEMBER());
+    click(fixture, 'toggle-filters');
+
+    fill(fixture, 'filter-search', 'REUNION');
+    expect(titles(fixture)).toEqual(['Galletas Cascabel']);
+
+    fill(fixture, 'filter-search', '');
+    fill(fixture, 'filter-from', '2026-10-25');
+    fill(fixture, 'filter-to', '2026-11-30');
+    expect(titles(fixture)).toEqual(['Luz', 'Galletas Cascabel', 'Taxi']);
+
+    fill(fixture, 'filter-member', 'usr_juan');
+    expect(titles(fixture)).toEqual(['Luz', 'Taxi']);
+    expect(
+      Array.from(root(fixture).querySelectorAll('[data-testid="month-count"]')).map((count) =>
+        text(count),
+      ),
+    ).toEqual(['1 gasto', '1 gasto']);
+  });
+
+  it('shouldExplainWhenNothingMatchesAndRestoreTheListWhenClearingTheFilters', async () => {
+    const fixture = await render(OCTOBER_AND_NOVEMBER());
+    click(fixture, 'toggle-filters');
+
+    fill(fixture, 'filter-search', 'zzz');
+
+    expect(titles(fixture)).toEqual([]);
+    expect(text(byTestId(fixture, 'no-results'))).toContain(TEXTS.expenses.noResults);
+    click(fixture, 'clear-filters');
+    expect(titles(fixture)).toHaveLength(4);
+    expect(byTestId<HTMLInputElement>(fixture, 'filter-search')?.value).toBe('');
+  });
+
+  it('shouldNotOfferFiltersOrTheNoResultsNoticeWhenThereAreNoExpenses', async () => {
+    const fixture = await render([]);
+
+    expect(byTestId(fixture, 'toggle-filters')).toBeNull();
+    expect(byTestId(fixture, 'expenses-empty')).not.toBeNull();
+  });
+
+  it('shouldShowThePayerAvatarAndTheParticipantsAvatars', async () => {
+    const members: GroupMember[] = [
+      { ...(MEMBERS[0] as GroupMember), photoUrl: 'https://example.com/ana.jpg' },
+      ...MEMBERS.slice(1),
+    ];
+    const fixture = await render(
+      [
+        expense({
+          id: 'e1',
+          paidBy: 'usr_ana',
+          split: {
+            type: 'EQUAL',
+            participants: [
+              { userId: 'usr_ana', amount: '75000' },
+              { userId: 'usr_juan', amount: '75000' },
+            ],
+          },
+        }),
+        expense({ id: 'e2', paidBy: 'usr_juan' }),
+      ],
+      CASA,
+      members,
+    );
+
+    const [first, second] = Array.from(
+      root(fixture).querySelectorAll('[data-testid="expense-item"]'),
+    );
+
+    expect(first?.querySelector('[data-testid="payer-avatar"] img')?.getAttribute('src')).toBe(
+      'https://example.com/ana.jpg',
+    );
+    expect(text(second?.querySelector('[data-testid="payer-avatar"]'))).toBe('J');
+    expect(first?.querySelectorAll('[data-testid="participant-avatar"]')).toHaveLength(2);
   });
 });

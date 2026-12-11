@@ -24,6 +24,8 @@ Decisiones caras:
 3. [x] Como parte de un pago pendiente, quiero cancelarlo o rechazarlo, para descartar uno equivocado. Requiere: #2
 4. [x] Como miembro, quiero que nadie salga del grupo ni sea removido mientras su balance no esté en cero, para que no se pierdan deudas. Requiere: #2
 5. [x] Como Owner, quiero que un grupo solo se pueda archivar cuando todos sus balances estén en cero, para que no queden deudas congeladas en un grupo de solo lectura. Requiere: #2
+6. [x] Como miembro, quiero registrar y ver la hora de cada gasto, para ordenar mejor los gastos de un mismo día. (Fase de pruebas)
+7. [x] Como miembro, quiero filtrar la lista de gastos y verla agrupada por mes con filas más claras, para encontrar un gasto sin recorrer todo el historial. (Fase de pruebas) Requiere: #6
 
 ## Siguiente
 Con la 0.9.0 publicada, empieza la fase de pruebas:

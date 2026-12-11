@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ExpenseListComponent } from '../../expenses/expense-list/expense-list.component';
+import { DeletedExpensesComponent } from '../../expenses/deleted-expenses/deleted-expenses.component';
 import { SettlementListComponent } from '../../settlements/settlement-list.component';
 import { BalanceListComponent } from '../../balances/balance-list/balance-list.component';
 import { MatDialog } from '@angular/material/dialog';
@@ -27,7 +28,7 @@ import {
   ConfirmDialogData,
 } from '../../../shared/confirm-dialog.component';
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
-import { canEditGroup } from '../../../core/groups/group-permissions';
+import { canEditGroup, canWriteExpenses } from '../../../core/groups/group-permissions';
 
 type DetailState =
   | { status: 'loading' }
@@ -48,6 +49,7 @@ type DetailState =
     MatListModule,
     MatTabsModule,
     ExpenseListComponent,
+    DeletedExpensesComponent,
     BalanceListComponent,
     SettlementListComponent,
   ],
@@ -61,13 +63,39 @@ type DetailState =
         @if (content(); as content) {
           <header class="group-header">
             <div class="title-row">
-              <h1>{{ content.group.name }}</h1>
+              <div class="title">
+                <h1>{{ content.group.name }}</h1>
+                @if (!content.group.description && canEdit(content.group)) {
+                  <a
+                    class="edit-group"
+                    data-testid="edit-group"
+                    [routerLink]="['/grupos', content.group.id, 'editar']"
+                    [attr.aria-label]="texts.groups.editTitle"
+                    [attr.title]="texts.groups.editTitle"
+                  >
+                    <mat-icon>edit</mat-icon>
+                  </a>
+                }
+              </div>
               @if (totalExpenses(); as total) {
                 <p class="total" data-testid="total-expenses">{{ total }}</p>
               }
             </div>
             @if (content.group.description) {
-              <p class="description">{{ content.group.description }}</p>
+              <p class="description">
+                {{ content.group.description }}
+                @if (canEdit(content.group)) {
+                  <a
+                    class="edit-group"
+                    data-testid="edit-group"
+                    [routerLink]="['/grupos', content.group.id, 'editar']"
+                    [attr.aria-label]="texts.groups.editTitle"
+                    [attr.title]="texts.groups.editTitle"
+                  >
+                    <mat-icon>edit</mat-icon>
+                  </a>
+                }
+              </p>
             }
             @if (content.group.status === 'ARCHIVED') {
               <p class="archived-banner" role="status" data-testid="archived-banner">
@@ -75,18 +103,13 @@ type DetailState =
                 {{ texts.groups.archivedBanner }}
               </p>
             }
-            @if (canEdit(content.group)) {
-              <a
-                mat-stroked-button
-                data-testid="edit-group"
-                [routerLink]="['/grupos', content.group.id, 'editar']"
-                >{{ texts.groups.edit }}</a
-              >
-            }
           </header>
           <mat-tab-group class="group-tabs" animationDuration="0ms" mat-stretch-tabs="false">
             <mat-tab [label]="texts.expenses.tabTitle">
-              <app-expense-list [group]="content.group" [members]="content.members" />
+              <!-- Contenido diferido: al volver a la pestaña (p. ej. tras restaurar un gasto) se recarga. -->
+              <ng-template matTabContent>
+                <app-expense-list [group]="content.group" [members]="content.members" />
+              </ng-template>
             </mat-tab>
             <mat-tab [label]="texts.balances.tabTitle">
               <!-- Contenido diferido: cada vez que se abre la pestaña se pide el balance al día. -->
@@ -184,6 +207,17 @@ type DetailState =
                 </div>
               }
             </mat-tab>
+            @if (canWriteExpenses(content.group)) {
+              <!-- Solo el icono: quien puede escribir gastos puede ver y restaurar los eliminados. -->
+              <mat-tab [aria-label]="texts.expenses.deletedTitle">
+                <ng-template mat-tab-label>
+                  <mat-icon aria-hidden="true">delete</mat-icon>
+                </ng-template>
+                <ng-template matTabContent>
+                  <app-deleted-expenses [groupId]="content.group.id" (restored)="refreshTotal()" />
+                </ng-template>
+              </mat-tab>
+            }
           </mat-tab-group>
         }
       }
@@ -231,11 +265,34 @@ type DetailState =
       margin: 4px 0;
       color: var(--app-brand-soft-on-brand);
     }
-    .group-header a {
-      margin-top: 8px;
-      --mat-button-outlined-label-text-color: var(--app-on-brand);
-      --mat-button-outlined-outline-color: rgb(255 255 255 / 60%);
-      --mat-button-outlined-state-layer-color: var(--app-on-brand);
+    .title {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      min-width: 0;
+    }
+    /* Lápiz en línea con el texto: apagado en reposo, pleno al pasar el cursor o enfocarlo. */
+    .edit-group {
+      display: inline-flex;
+      vertical-align: middle;
+      margin-left: 2px;
+      padding: 4px;
+      border-radius: 50%;
+      color: var(--app-on-brand);
+      opacity: 0.7;
+      transition:
+        opacity 120ms,
+        background-color 120ms;
+    }
+    .edit-group mat-icon {
+      width: 18px;
+      height: 18px;
+      font-size: 18px;
+    }
+    .edit-group:hover,
+    .edit-group:focus-visible {
+      opacity: 1;
+      background-color: rgb(255 255 255 / 16%);
     }
     .section-title {
       font: var(--mat-sys-title-medium);
@@ -298,6 +355,13 @@ export class GroupDetailComponent {
   }
 
   /** Solo Owner y Administrator ven "Invitar"; el backend vuelve a validar el permiso. */
+  protected readonly canWriteExpenses = canWriteExpenses;
+
+  /** Restaurar un gasto cambia el total del encabezado. */
+  protected refreshTotal(): void {
+    void this.pendingTasks.run(() => this.loadTotal());
+  }
+
   protected canInvite(group: GroupSummary): boolean {
     return this.isActive(group) && (group.role === 'OWNER' || group.role === 'ADMINISTRATOR');
   }
