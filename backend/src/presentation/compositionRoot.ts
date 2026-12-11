@@ -113,7 +113,11 @@ export function composeApp(env: Env): Hono<AppEnv> {
     changeMemberRoleUseCase: new ChangeMemberRoleUseCase(groupRepository, () => new Date()),
     removeMemberUseCase: new RemoveMemberUseCase(groupRepository, getGroupBalancesUseCase, now),
     leaveGroupUseCase: new LeaveGroupUseCase(groupRepository, getGroupBalancesUseCase, now),
-    archiveGroupUseCase: new ArchiveGroupUseCase(groupRepository, () => new Date()),
+    archiveGroupUseCase: new ArchiveGroupUseCase(
+      groupRepository,
+      getGroupBalancesUseCase,
+      () => new Date(),
+    ),
     updateGroupUseCase: new UpdateGroupUseCase(groupRepository, () => new Date()),
     inviteMemberUseCase: new InviteMemberUseCase(
       groupRepository,

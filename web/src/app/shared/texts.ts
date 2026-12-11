@@ -80,6 +80,8 @@ export const TEXTS = {
     archiveGroupMessage:
       'No se puede deshacer. El grupo pasará a "Archivados": sus miembros lo seguirán viendo, pero nadie podrá cambiarlo.',
     archiveGroupErrors: {
+      GROUP_HAS_BALANCES: 'Para archivar el grupo, primero todos deben quedar al día.',
+      STALE_VERSION: 'El balance del grupo cambió. Vuelve a intentarlo.',
       PERMISSION_DENIED: 'Solo el Propietario puede archivar el grupo.',
     } as Record<string, string>,
     archivedBanner: 'Grupo archivado: puedes ver sus datos y sus miembros, pero no cambiarlos.',

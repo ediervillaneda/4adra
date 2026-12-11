@@ -43,7 +43,7 @@ async function archivedCasa(): Promise<ArchivedCasa> {
   scenario.joinAs('grp_casa', 'ADMINISTRATOR');
   scenario.seedInvitation({ id: 'inv_eva', groupId: 'grp_casa', email: 'eva@example.com' });
   const { code } = await scenario.createLink.execute({ actor: ana, groupId: 'grp_casa' });
-  await new ArchiveGroupUseCase(scenario.groups, () => NOW).execute({
+  await new ArchiveGroupUseCase(scenario.groups, scenario.balances, () => NOW).execute({
     actor: ana,
     groupId: 'grp_casa',
   });

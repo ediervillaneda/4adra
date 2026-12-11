@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { CreateExpenseUseCase } from '../../../../src/application/expense/CreateExpenseUseCase';
 import { NOW, invitationScenario, juan } from '../../../support/invitationScenario';
 import { InMemoryExpenseRepository } from '../../../support/InMemoryExpenseRepository';
@@ -161,6 +161,24 @@ describe('CreateExpenseUseCase', () => {
     }
     expect(expenses.stored).toEqual([]);
   });
+
+  it.each(['GROUP_NOT_FOUND', 'GROUP_ARCHIVED', 'PERMISSION_DENIED', 'MEMBER_NOT_ACTIVE'] as const)(
+    'shouldReportAnExpenseWriteRejectedAs%s',
+    async (status) => {
+      const { createExpense, expenses } = setUp();
+      vi.spyOn(expenses, 'createIdempotent').mockResolvedValueOnce({ status });
+
+      await expect(
+        createExpense.execute({
+          actor: juan,
+          groupId: 'grp_casa',
+          idempotencyKey: KEY,
+          input: mercado(),
+        }),
+      ).rejects.toMatchObject({ code: status });
+      expect(expenses.stored).toEqual([]);
+    },
+  );
 
   it('shouldDenyReadOnlyRejectAnArchivedGroupAndHideTheGroupFromNonMembers', async () => {
     const readOnly = setUp('READ_ONLY');

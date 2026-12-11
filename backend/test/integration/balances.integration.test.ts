@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SELF } from 'cloudflare:test';
+import { env, SELF } from 'cloudflare:test';
 import {
   API,
   createGroupAs,
@@ -88,7 +88,12 @@ describe('Balances (Worker + D1 + Better Auth)', () => {
     });
     expect(created.status).toBe(201);
     expect((await patchRole(ana, casa, juan.userId, 'READ_ONLY')).status).toBe(200);
-    expect((await SELF.fetch(`${url}/archive`, { method: 'POST', headers })).status).toBe(200);
+    const archived = await env.DB.prepare(
+      "UPDATE groups SET status = 'ARCHIVED', version = version + 1 WHERE id = ?",
+    )
+      .bind(casa)
+      .run();
+    expect(archived.meta.changes).toBe(1);
 
     const response = await SELF.fetch(`${url}/settlement-suggestions`, {
       headers: { cookie: juan.cookie },

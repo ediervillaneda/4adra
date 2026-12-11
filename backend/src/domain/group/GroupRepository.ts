@@ -60,7 +60,8 @@ export type GroupUpdateResult =
 export type GroupArchiveResult =
   | { status: 'ARCHIVED'; memberGroup: MemberGroup }
   | { status: 'PERMISSION_DENIED' }
-  | { status: 'NOT_MEMBER' };
+  | { status: 'NOT_MEMBER' }
+  | { status: 'STALE_BALANCE' };
 
 export interface GroupRepository {
   /** Guarda el grupo y la membresía OWNER de su creador en una sola operación atómica. */
@@ -77,9 +78,14 @@ export interface GroupRepository {
   ): Promise<GroupUpdateResult>;
   /**
    * El actor (Owner activo) archiva el grupo: sube la versión en uno y actualiza `updatedAt`. Si ya
-   * estaba archivado, no cambia nada y lo devuelve igual. El permiso se evalúa en la misma escritura.
+   * estaba archivado, lo devuelve igual. La escritura comprueba el permiso y la revisión del balance.
    */
-  archive(groupId: GroupId, actorId: UserId, at: Date): Promise<GroupArchiveResult>;
+  archive(
+    groupId: GroupId,
+    actorId: UserId,
+    at: Date,
+    revision: BalanceRevision,
+  ): Promise<GroupArchiveResult>;
   /** El grupo, sin importar quién lo pide; si no existe, `null`. */
   findById(groupId: GroupId): Promise<Group | null>;
   /** Grupos donde el usuario tiene una membresía activa. */

@@ -55,6 +55,8 @@ Los grupos archivados permiten consultar el historial de pagos. Las escrituras d
 
 ## Validación y concurrencia
 
+Al crear un gasto, la escritura en D1 comprueba que el grupo siga activo y que el autor conserve una membresía activa con uno de los roles autorizados.
+
 Validar esquema JSON, tipos, límites, campos permitidos, monedas ISO-4217, importes decimales positivos, participantes, estados, porcentajes, tasas y versiones. Usar `Idempotency-Key` en mutaciones, salvo al eliminar o restaurar gastos, que requieren únicamente `If-Match`. La edición de gastos requiere ambos encabezados. Para controlar la concurrencia, usar `If-Match` donde corresponda, restricciones `UNIQUE`/`CHECK` y escrituras `db.batch` atómicas en D1. Limitar tamaños de texto, archivos y participantes.
 
 Registrar, confirmar, cancelar y rechazar pagos requieren `Idempotency-Key` (UUID, única por actor entre las mutaciones de liquidaciones). Toda transición exige `If-Match` y D1 comprueba que el pago siga pendiente con esa versión. Al registrar y confirmar, D1 también comprueba los gastos activos con sus versiones y los pagos confirmados usados para validar el saldo. El batch aplica el cambio y registra su auditoría.

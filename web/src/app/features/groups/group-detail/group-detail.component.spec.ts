@@ -519,6 +519,29 @@ describe('GroupDetailComponent', () => {
     await expect(confirmed).rejects.toThrow('El grupo necesita al menos un Propietario.');
   });
 
+  it('shouldShowTheArchiveBalanceErrorAndKeepTheDialogOpen', async () => {
+    const element = await respondWithCasa(render('usr_zoe'), 'OWNER');
+    element.querySelector<HTMLButtonElement>(`[data-testid="archive-group"]`)?.click();
+
+    Object.assign(confirmDialogData, openedDialogs[0] as ConfirmDialogData);
+    const dialog = TestBed.createComponent(ConfirmDialogComponent);
+    dialog.detectChanges();
+    const content = dialog.nativeElement as HTMLElement;
+    content.querySelector<HTMLButtonElement>('[data-testid="confirm"]')?.click();
+    http
+      .expectOne('/api/v1/groups/grp_casa/archive')
+      .flush(
+        { error: { code: 'GROUP_HAS_BALANCES', message: 'Saldo pendiente.' }, ...META },
+        { status: 409, statusText: 'Conflict' },
+      );
+    await dialog.whenStable();
+    dialog.detectChanges();
+    expect(content.querySelector('[role="alert"]')?.textContent).toBe(
+      'Para archivar el grupo, primero todos deben quedar al día.',
+    );
+    expect(closeDialog).not.toHaveBeenCalled();
+  });
+
   it.each([
     [
       'Leave',

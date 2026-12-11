@@ -151,6 +151,16 @@ function audit(id: string, operation: string): Promise<number | null> {
     .first<number>('total');
 }
 
+/** Estado real heredado: un grupo archivado antes de exigir saldos en cero conserva su deuda. */
+async function markArchived(group: string): Promise<void> {
+  const archived = await env.DB.prepare(
+    "UPDATE groups SET status = 'ARCHIVED', version = version + 1 WHERE id = ?",
+  )
+    .bind(group)
+    .run();
+  expect(archived.meta.changes).toBe(1);
+}
+
 it('shouldRecordPendingPaymentWithoutChangingBalancesAndAuditCreation', async () => {
   const s = await scenario();
   const before = await body<{ members: unknown[] }>(await s.request(s.owner, 'balances'));
@@ -225,7 +235,7 @@ it('shouldAllowReadOnlyHistoryAndRejectBothWrites', async () => {
 it('shouldAllowArchivedHistoryAndRejectBothWrites', async () => {
   const s = await scenario();
   const payment = await s.pending();
-  expect((await s.request(s.owner, 'archive', { method: 'POST' })).status).toBe(200);
+  await markArchived(s.group);
   expect((await s.history()).status).toBe(200);
   await rejects(await s.create(), 409, 'GROUP_ARCHIVED');
   await rejects(await s.confirm(payment.id), 409, 'GROUP_ARCHIVED');
@@ -455,7 +465,7 @@ it('shouldBlockDiscardForReadOnlyAndArchivedGroupsAndHideGroupsFromOutsiders', a
     ]);
     expect((await patchRole(s.owner, s.group, actor.userId, 'MEMBER')).status).toBe(200);
   }
-  expect((await s.request(s.owner, 'archive', { method: 'POST' })).status).toBe(200);
+  await markArchived(s.group);
   await rejects(await discard(s, 'cancel', payment, s.debtor), 409, 'GROUP_ARCHIVED');
   await rejects(await discard(s, 'reject', payment, s.creditor), 409, 'GROUP_ARCHIVED');
   expect(await body(await s.history(s.debtor))).toMatchObject([
@@ -508,7 +518,7 @@ it('shouldReplayDiscardAfterRoleChangeAndArchivalAndRejectCrossOperationKeys', a
     'IDEMPOTENCY_CONFLICT',
   );
   expect((await patchRole(s.owner, s.group, s.debtor.userId, 'READ_ONLY')).status).toBe(200);
-  expect((await s.request(s.owner, 'archive', { method: 'POST' })).status).toBe(200);
+  await markArchived(s.group);
   const cancelReplay = await discard(s, 'cancel', cancelled, s.debtor, '1', cancelKey);
   const rejectReplay = await discard(s, 'reject', rejected, s.creditor, '1', rejectKey);
   expect(cancelReplay.status).toBe(200);
@@ -694,4 +704,205 @@ it('shouldRecalculateWhenAnExpenseOrConfirmedPaymentWinsTheMembershipWriteRace',
     removeWrite.mockRestore();
     expenseWrite.mockRestore();
   }
+});
+
+function archiveScenario(s: SettlementScenario): Promise<Response> {
+  return s.request(s.owner, 'archive', { method: 'POST' });
+}
+
+function groupState(s: SettlementScenario): Promise<{ status: string; version: number } | null> {
+  return env.DB.prepare('SELECT status, version FROM groups WHERE id = ?').bind(s.group).first();
+}
+
+function archiveScenarioCalls(s: SettlementScenario) {
+  const app = composeApp(env);
+  return async (actor: Person, path: string, init: RequestInit): Promise<Response> => {
+    const ctx = createExecutionContext();
+    const response = await app.fetch(
+      new Request(`${API}/groups/${s.group}/${path}`, {
+        ...init,
+        headers: { cookie: actor.cookie, ...init.headers },
+      }),
+      env,
+      ctx,
+    );
+    await waitOnExecutionContext(ctx);
+    return response;
+  };
+}
+
+it('shouldRejectArchivingWithOutstandingBalancesWithoutRevealingThemToOthers', async () => {
+  const s = await scenario();
+  const outsider = await signIn('outsider.archive.balance@example.com', 'Eva');
+  await rejects(await archiveScenario(s), 409, 'GROUP_HAS_BALANCES');
+  await rejects(await s.request(s.debtor, 'archive', { method: 'POST' }), 403, 'PERMISSION_DENIED');
+  await rejects(await s.request(outsider, 'archive', { method: 'POST' }), 404, 'GROUP_NOT_FOUND');
+  expect(await groupState(s)).toEqual({ status: 'ACTIVE', version: 1 });
+});
+
+it('shouldRejectArchivingWhenOnlyFormerMembersHaveOutstandingBalances', async () => {
+  const s = await scenario();
+  await changeScenarioExpenseStatus(s, 'DELETE');
+  for (const person of [s.debtor, s.creditor]) {
+    expect((await s.request(person, 'leave', { method: 'POST' })).status).toBe(200);
+  }
+  await changeScenarioExpenseStatus(s, 'POST');
+
+  await rejects(await archiveScenario(s), 409, 'GROUP_HAS_BALANCES');
+  expect(await groupState(s)).toEqual({ status: 'ACTIVE', version: 1 });
+});
+
+it('shouldArchiveWithZeroBalancesEvenWhenAPaymentIsPending', async () => {
+  const s = await scenario();
+  const pending = await s.pending();
+  const payment = await s.create(s.debtor, '100');
+  expect(payment.status).toBe(201);
+  expect((await s.confirm((await body<Payment>(payment)).id)).status).toBe(200);
+
+  expect((await archiveScenario(s)).status).toBe(200);
+  expect(await groupState(s)).toEqual({ status: 'ARCHIVED', version: 2 });
+  expect(await body(await s.history())).toEqual(
+    expect.arrayContaining([expect.objectContaining({ id: pending.id, status: 'PENDING' })]),
+  );
+});
+
+it('shouldReturnAnAlreadyArchivedGroupEvenWithOutstandingBalances', async () => {
+  const s = await scenario();
+  const previous = await env.DB.prepare(
+    "UPDATE groups SET status = 'ARCHIVED', version = version + 1 WHERE id = ?",
+  )
+    .bind(s.group)
+    .run();
+  expect(previous.meta.changes).toBe(1);
+
+  const archived = await archiveScenario(s);
+  expect(archived.status).toBe(200);
+  expect(await body(archived)).toMatchObject({ id: s.group, status: 'ARCHIVED' });
+  expect(await groupState(s)).toEqual({ status: 'ARCHIVED', version: 2 });
+});
+
+it('shouldRecalculateWhenAnExpenseOrConfirmedPaymentWinsTheArchiveWriteRace', async () => {
+  const groups = new D1GroupRepository(env.DB);
+  const archive = groups.archive.bind(groups);
+  const write = vi.spyOn(D1GroupRepository.prototype, 'archive');
+  try {
+    const expenseRace = await scenario();
+    await changeScenarioExpenseStatus(expenseRace, 'DELETE');
+    write.mockImplementationOnce(async (...args) => {
+      expect((await expenseRace.expense()).status).toBe(201);
+      return archive(...args);
+    });
+    await rejects(
+      await archiveScenarioCalls(expenseRace)(expenseRace.owner, 'archive', { method: 'POST' }),
+      409,
+      'GROUP_HAS_BALANCES',
+    );
+    expect(await groupState(expenseRace)).toEqual({ status: 'ACTIVE', version: 1 });
+
+    const paymentRace = await scenario();
+    const payment = await paymentRace.pending();
+    await changeScenarioExpenseStatus(paymentRace, 'DELETE');
+    write.mockImplementationOnce(async (...args) => {
+      // Al escribir, el conjunto de gastos activos vuelve a ser el mismo. Solo cambia el pago.
+      await changeScenarioExpenseStatus(paymentRace, 'POST');
+      expect((await paymentRace.confirm(payment.id)).status).toBe(200);
+      expect(
+        (
+          await paymentRace.request(paymentRace.owner, `expenses/${paymentRace.expenseId}`, {
+            method: 'DELETE',
+            headers: { 'if-match': '3' },
+          })
+        ).status,
+      ).toBe(200);
+      return archive(...args);
+    });
+    await rejects(
+      await archiveScenarioCalls(paymentRace)(paymentRace.owner, 'archive', { method: 'POST' }),
+      409,
+      'GROUP_HAS_BALANCES',
+    );
+    expect(await groupState(paymentRace)).toEqual({ status: 'ACTIVE', version: 1 });
+  } finally {
+    write.mockRestore();
+  }
+});
+
+async function expectExpenseWriteRejection(
+  s: SettlementScenario,
+  actor: Person,
+  beforeWrite: () => Promise<void>,
+  status: number,
+  code: string,
+): Promise<void> {
+  const expenses = new D1ExpenseRepository(env.DB);
+  const writeExpense = expenses.createIdempotent.bind(expenses);
+  const write = vi.spyOn(D1ExpenseRepository.prototype, 'createIdempotent');
+  write.mockImplementationOnce(async (...args) => {
+    await beforeWrite();
+    return writeExpense(...args);
+  });
+  try {
+    await rejects(
+      await archiveScenarioCalls(s)(actor, 'expenses', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'idempotency-key': crypto.randomUUID() },
+        body: JSON.stringify({
+          title: 'Gasto simultáneo',
+          paidBy: s.owner.userId,
+          amount: '100',
+          currency: 'COP',
+          expenseDate: '2026-11-17T00:00:00Z',
+          split: { type: 'EQUAL', participants: [{ userId: s.third.userId }] },
+        }),
+      }),
+      status,
+      code,
+    );
+    expect(
+      await env.DB.prepare(
+        "SELECT count(*) AS total FROM expenses WHERE group_id = ? AND title = 'Gasto simultáneo'",
+      )
+        .bind(s.group)
+        .first<number>('total'),
+    ).toBe(0);
+  } finally {
+    write.mockRestore();
+  }
+}
+
+it('shouldRejectCreatingAnExpenseWhenArchivingWinsTheWriteRace', async () => {
+  const s = await scenario();
+  await changeScenarioExpenseStatus(s, 'DELETE');
+  await expectExpenseWriteRejection(
+    s,
+    s.owner,
+    async () => {
+      expect((await archiveScenario(s)).status).toBe(200);
+    },
+    409,
+    'GROUP_ARCHIVED',
+  );
+});
+
+it('shouldRejectCreatingAnExpenseWhenTheAuthorLeavesOrLosesWriteAccess', async () => {
+  const s = await scenario();
+  await changeScenarioExpenseStatus(s, 'DELETE');
+  await expectExpenseWriteRejection(
+    s,
+    s.debtor,
+    async () => {
+      expect((await s.request(s.debtor, 'leave', { method: 'POST' })).status).toBe(200);
+    },
+    404,
+    'GROUP_NOT_FOUND',
+  );
+  await expectExpenseWriteRejection(
+    s,
+    s.creditor,
+    async () => {
+      expect((await patchRole(s.owner, s.group, s.creditor.userId, 'READ_ONLY')).status).toBe(200);
+    },
+    403,
+    'PERMISSION_DENIED',
+  );
 });
