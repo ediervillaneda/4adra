@@ -8,15 +8,18 @@ Plataforma para administrar gastos compartidos entre personas (grupos, balances,
 
 ## Estado actual
 
-- **Backend** (`backend/`): Cloudflare Worker `4adra` con Clean Architecture (domain/application/infrastructure/presentation).
-  - Stack: Hono + D1 + Better Auth (Google).
-  - `GET /api/v1/me` funciona de punta a punta.
-  - Pruebas: unitarias, de integración (runtime de Workers + D1 local) y de contrato (OpenAPI).
-- **Web** (`web/`): PWA en Angular 22 con login con Google, aviso de invitación, perfil editable y política de privacidad. Se instala en el celular y abre sin conexión. La sirve el mismo Worker.
-- **Android**: descartado (ADR-017). La PWA se instala en el celular desde el navegador.
-- **Documentación** (`docs/`): completa. Cubre arquitectura, modelo de dominio, reglas de negocio, algoritmos, seguridad, API, UI, roadmap y decisiones (ADRs).
+Versión **0.9.0** en producción: primera versión funcional, ahora en **fase de pruebas**. Detalle por versión en `CHANGELOG.md`.
 
-Revisa `docs/checklists/Fase0-FundacionTecnica.md` para el estado real pieza por pieza.
+- **Grupos:** crear, invitar por correo o enlace, roles, salir, remover y archivar.
+- **Gastos:** reparto en partes iguales, por montos exactos, porcentajes o partes; editar, eliminar y restaurar.
+- **Balances y liquidaciones:** quién paga a quién; registrar, confirmar, cancelar y rechazar pagos.
+- **Backend** (`backend/`): Cloudflare Worker `4adra` (Hono + D1 + Better Auth) con Clean Architecture y límite de solicitudes.
+- **Web** (`web/`): PWA en Angular 22, instalable en el celular; la sirve el mismo Worker.
+- **Android:** descartado (ADR-017).
+
+Aún no existen: múltiples monedas por grupo, adjuntos, categorías, notificaciones ni reportes (ver `docs/Roadmap.md`).
+
+Revisa `docs/checklists/Fase1-MVP.md` para lo que queda pendiente.
 
 ## Documento maestro
 
@@ -92,7 +95,7 @@ El deploy real a Cloudflare (migraciones D1 + `wrangler deploy`) solo se dispara
 | `docs/UISpecification.md` | Inventario de pantallas y navegación de la PWA |
 | `docs/Workflows.md` | Guía de los workflows de GitHub Actions con comandos de ejemplo |
 | `docs/api/*.md` | Contrato HTTP detallado por recurso |
-| `docs/checklists/Fase0-FundacionTecnica.md` | Checklist accionable de la fase actual |
+| `docs/checklists/Fase1-MVP.md` | Checklist accionable de la fase actual |
 
 ## Reglas no negociables (resumen)
 

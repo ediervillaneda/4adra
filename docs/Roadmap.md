@@ -38,7 +38,7 @@ Presenta una evolución por etapas. El roadmap orienta la priorización, pero no
 - Gastos de un pagador con repartos Equal, ExactAmount, Percentage y Shares.
 - Balance por grupo, soft delete, auditoría y recálculo idempotente.
 - Salir de un grupo, remover a un miembro y archivar un grupo solo con los balances correspondientes en cero.
-- Sugerencias de liquidación con estrategia predeterminada. Las historias #1 y #2 de la pieza 4 incorporan las sugerencias, el historial de pagos y su registro y confirmación. El rechazo y la cancelación siguen en el backlog.
+- Sugerencias de liquidación con estrategia predeterminada. Incluye registrar, confirmar, cancelar y rechazar pagos (publicado en 0.8.0).
 - PWA (PC y celular): crear/listar gastos, ver balances y grupos.
 
 **Criterios de salida:** todos los cálculos de dominio alcanzan cobertura completa; el flujo grupo → gasto → balance → liquidación funciona en local (`wrangler dev` + D1) y en la prueba de humo de producción.
