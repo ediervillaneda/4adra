@@ -8,16 +8,16 @@ import {
   PendingTasks,
   afterNextRender,
   inject,
+  input,
+  output,
   signal,
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { ActivatedRoute } from '@angular/router';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { ApiErrorEnvelope, Expense } from '../../../shared/api';
 import { formatExpenseDate, formatMoney } from '../../../shared/money-format';
-import { BackLinkComponent } from '../../../shared/back-link.component';
 import { TEXTS } from '../../../shared/texts';
 
 interface DeletedExpenseRow {
@@ -40,12 +40,11 @@ function expenseErrorCode(error: unknown): string {
 
 @Component({
   selector: 'app-deleted-expenses',
-  imports: [MatButtonModule, BackLinkComponent],
+  imports: [MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="deleted-expenses">
-      <app-back-link [link]="['/grupos', groupId]" [label]="texts.expenses.backToGroup" />
-      <h1 #heading tabindex="-1">{{ texts.expenses.deletedTitle }}</h1>
+      <h2 #heading tabindex="-1">{{ texts.expenses.deletedTitle }}</h2>
       <p role="status" [class.restore-status-empty]="!restoreStatus()">{{ restoreStatus() }}</p>
       @if (loadError(); as error) {
         <p role="alert">{{ error }}</p>
@@ -86,8 +85,9 @@ function expenseErrorCode(error: unknown): string {
     .deleted-expenses {
       max-width: 40rem;
     }
-    h1 {
-      font: var(--mat-sys-headline-medium);
+    .deleted-expenses > h2 {
+      font: var(--mat-sys-title-large);
+      margin-top: 16px;
     }
     .restore-status-empty {
       margin: 0;
@@ -105,7 +105,7 @@ function expenseErrorCode(error: unknown): string {
       border-bottom: 1px solid var(--mat-sys-outline-variant);
       overflow-wrap: anywhere;
     }
-    h2 {
+    .summary h2 {
       font: var(--mat-sys-title-medium);
       margin: 0;
     }
@@ -125,7 +125,10 @@ export class DeletedExpensesComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly heading = viewChild.required<ElementRef<HTMLHeadingElement>>('heading');
   protected readonly restoreStatus = signal('');
-  protected readonly groupId = inject(ActivatedRoute).snapshot.paramMap.get('groupId') ?? '';
+  /** El grupo del que se listan los gastos eliminados (pestaña del detalle del grupo). */
+  readonly groupId = input.required<string>();
+  /** Se emite al restaurar un gasto: cambia el total del grupo que muestra el encabezado. */
+  readonly restored = output<void>();
   protected readonly texts = TEXTS;
   protected readonly rows = signal<DeletedExpenseRow[] | null>(null);
   protected readonly loadError = signal<string | null>(null);
@@ -134,8 +137,8 @@ export class DeletedExpensesComponent implements OnInit {
     this.pendingTasks.run(async () => {
       try {
         const [expenses, members] = await Promise.all([
-          this.expensesService.listExpenses(this.groupId, 'DELETED'),
-          this.groupsService.listMembers(this.groupId),
+          this.expensesService.listExpenses(this.groupId(), 'DELETED'),
+          this.groupsService.listMembers(this.groupId()),
         ]);
         const names = new Map(members.map((member) => [member.userId, member.displayName]));
         this.rows.set(
@@ -172,9 +175,10 @@ export class DeletedExpensesComponent implements OnInit {
     this.updateRow(id, { restoring: true, error: null });
     this.pendingTasks.run(async () => {
       try {
-        await this.expensesService.restoreExpense(this.groupId, id, row.expense.resourceVersion);
+        await this.expensesService.restoreExpense(this.groupId(), id, row.expense.resourceVersion);
         this.rows.update((rows) => rows?.filter(({ expense }) => expense.id !== id) ?? null);
         this.restoreStatus.set(this.texts.expenses.restoreSuccess(row.expense.title));
+        this.restored.emit();
         afterNextRender(() => this.heading().nativeElement.focus(), { injector: this.injector });
       } catch (error) {
         this.updateRow(id, {

@@ -346,6 +346,14 @@ components:
           type: string
           format: date-time
           description: Día del gasto a las 00:00 Z.
+        expenseTime:
+          type: string
+          nullable: true
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          example: '18:45'
+          description: >-
+            Opcional. Hora "de pared" del gasto (HH:MM, 24 h, sin zona horaria). Solo se muestra y
+            ordena; no afecta a los balances. Ausente o `null` es "sin hora".
         split:
           $ref: '#/components/schemas/ExpenseWriteSplit'
     ExpenseWriteSplit:
@@ -442,6 +450,10 @@ components:
         expenseDate:
           type: string
           format: date-time
+        expenseTime:
+          type: string
+          nullable: true
+          description: Hora "de pared" HH:MM; `null` si el gasto no tiene hora.
         split:
           $ref: '#/components/schemas/Split'
         status:

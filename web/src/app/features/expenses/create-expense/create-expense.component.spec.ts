@@ -95,6 +95,7 @@ async function render(
           paidBy: 'usr_ex',
           description: 'Para la semana',
           expenseDate: '2026-11-17T00:00:00.000Z',
+          expenseTime: '08:15',
           resourceVersion: 3,
           split,
         },
@@ -174,6 +175,7 @@ describe('CreateExpenseComponent', () => {
   it('should keep a former member and send the full edited expense with its version', async () => {
     const fixture = await render(fakes, true, 'exp_1');
     expect(input(fixture, 'title').value).toBe('Mercado');
+    expect(input(fixture, 'expenseTime').value).toBe('08:15');
     expect(payerSelect(fixture).value).toBe('usr_ex');
     expect(participantBoxes(fixture).find(({ name }) => name === 'un exmiembro')?.box.checked).toBe(
       true,
@@ -192,6 +194,7 @@ describe('CreateExpenseComponent', () => {
       amount: '100',
       currency: 'COP',
       expenseDate: '2026-11-17T00:00:00Z',
+      expenseTime: '08:15',
       split: { type: 'SHARES', participants: [{ userId: 'usr_ex', shares: 2 }] },
     });
     request.flush({ data: { resourceVersion: 4 } });
@@ -267,6 +270,7 @@ describe('CreateExpenseComponent', () => {
   it('shouldSendAnEqualExpensePaidByMeAmongEveryActiveMemberAndGoBackToTheGroup', async () => {
     const fixture = await render(fakes);
     expect(input(fixture, 'expenseDate').value).toBe('2026-11-18');
+    expect(input(fixture, 'expenseTime').value).toBe('22:30');
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('COP');
 
     type(fixture, 'title', '  Mercado  ');
@@ -283,6 +287,7 @@ describe('CreateExpenseComponent', () => {
         amount: '150000',
         currency: 'COP',
         expenseDate: '2026-11-18T00:00:00Z',
+        expenseTime: '22:30',
         split: {
           type: 'EQUAL',
           participants: [{ userId: 'usr_juan' }, { userId: 'usr_ana' }],
@@ -291,6 +296,22 @@ describe('CreateExpenseComponent', () => {
       expect.stringMatching(/^[0-9a-f-]{36}$/),
     );
     expect(fakes.navigate).toHaveBeenCalledWith(['/grupos', 'grp_casa']);
+  });
+
+  it('shouldSendTheChosenTimeAndNullWhenItIsCleared', async () => {
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Taxi');
+    type(fixture, 'amount', '5000');
+
+    type(fixture, 'expenseTime', '07:05');
+    await submit(fixture);
+    type(fixture, 'expenseTime', '');
+    await submit(fixture);
+
+    const times = fakes.createExpense.mock.calls.map(
+      ([, request]) => (request as { expenseTime: string | null }).expenseTime,
+    );
+    expect(times).toEqual(['07:05', null]);
   });
 
   it('shouldSendACommaDecimalWithADotAndAnEmptyDescriptionAsNull', async () => {

@@ -114,6 +114,7 @@ POST /groups/grp_123/expenses
   "currency": "USD",
   "exchangeRate": "1.000000",
   "expenseDate": "2027-06-14T00:00:00Z",
+  "expenseTime": "18:45",
   "split": {
     "type": "PERCENTAGE",
     "participants": [

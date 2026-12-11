@@ -20,6 +20,8 @@ export function fingerprintOf(data: NewExpense): string {
     amount: data.amount.toString(),
     currency: data.amount.currency,
     expenseDate: data.expenseDate.toISOString(),
+    // Solo con hora, para no cambiar la huella de los pedidos que no la traen.
+    expenseTime: data.expenseTime ?? undefined,
     participants: data.participants.map((userId) => userId.toString()).sort(),
     // Solo en montos exactos, para no cambiar la huella de los repartos en partes iguales.
     exactShares: data.exactShares?.map(({ userId, amount }) => [

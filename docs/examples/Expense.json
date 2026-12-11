@@ -17,6 +17,7 @@
   "convertedAmount": "500.00",
   "baseCurrency": "USD",
   "expenseDate": "2027-06-14T00:00:00Z",
+  "expenseTime": "18:45",
   "calculationProfile": {
     "id": "default-v1",
     "version": 1,

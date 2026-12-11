@@ -27,6 +27,7 @@ function expense(
       paidBy: id(paidBy),
       amount: Money.parsePositive(amount, currency),
       expenseDate: NOW,
+      expenseTime: null,
       participants: participants.map(id),
     },
     { id: 'default', version: 1 },

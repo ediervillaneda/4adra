@@ -64,6 +64,7 @@ describe('CreateExpenseUseCase', () => {
       convertedAmount: '100',
       calculationProfileVersion: 1,
       expenseDate: '2026-11-12T00:00:00.000Z',
+      expenseTime: null,
       split: {
         type: 'EQUAL',
         participants: [

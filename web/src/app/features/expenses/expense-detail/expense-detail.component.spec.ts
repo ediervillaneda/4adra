@@ -15,7 +15,11 @@ const MEMBERS = ['Ana', 'Juan'].map((name) => ({
   joinedAt: '2026-11-12T15:00:00.000Z',
 }));
 
-function expense(paidBy: string, shares: [string, string][]): unknown {
+function expense(
+  paidBy: string,
+  shares: [string, string][],
+  expenseTime: string | null = null,
+): unknown {
   return {
     id: 'exp_1',
     groupId: 'grp_casa',
@@ -25,6 +29,7 @@ function expense(paidBy: string, shares: [string, string][]): unknown {
     originalAmount: '100',
     currency: 'COP',
     expenseDate: '2026-11-17T00:00:00.000Z',
+    expenseTime,
     split: {
       type: 'EQUAL',
       participants: shares.map(([userId, amount]) => ({ userId, amount })),
@@ -211,6 +216,14 @@ describe('ExpenseDetailComponent', () => {
     ]);
     expect(element.querySelector('a[href="/grupos/grp_casa"]')?.getAttribute('aria-label')).toBe(
       TEXTS.expenses.backToGroup,
+    );
+  });
+
+  it('shouldShowTheTimeNextToTheDateOnlyWhenTheExpenseHasOne', async () => {
+    const element = await render(found(expense('usr_juan', [['usr_juan', '100']], '18:45')));
+
+    expect(text(element.querySelector('[data-testid="detail-meta"]'))).toBe(
+      '17 nov 2026, 18:45 · Pagó Juan',
     );
   });
 
