@@ -55,12 +55,12 @@ Cada grupo tiene un `CalculationProfile` versionado. Determina estrategias de di
 ## Balances y liquidaciones
 
 ```text
-Balance = Pagado - Consumido
+Balance = Pagado - Consumido + Enviado - Recibido
 ```
 
 Positivo: recibe; negativo: paga; cero: saldado. La suma de balances de un grupo es cero.
 
-Una liquidación no modifica gastos; solo reduce deuda. Estados: `Pending`, `Confirmed`, `Rejected`, `Cancelled`. Al confirmarse, actualiza balances y genera auditoría y evento. No puede tener importe menor o igual a cero, origen igual a destino ni exceder la deuda aplicable.
+Una liquidación pendiente pasa a confirmada. La confirmación aplica el pago a los balances y registra auditoría. Al registrar y confirmar, el importe debe ser positivo, origen y destino deben diferir, y el monto no puede superar la deuda del origen ni el saldo a favor del destino. Ver [Liquidaciones](api/Settlements.md) para los permisos de registro y confirmación.
 
 ## Adjuntos, comentarios y categorías
 

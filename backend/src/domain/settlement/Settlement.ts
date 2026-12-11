@@ -1,0 +1,19 @@
+import { GroupId } from '../group/GroupId';
+import { Money } from '../money/Money';
+import { UserId } from '../user/UserId';
+
+export interface SettlementTransfer {
+  fromUser: UserId;
+  toUser: UserId;
+  amount: Money;
+  status: 'PENDING' | 'CONFIRMED';
+}
+
+export interface Settlement extends SettlementTransfer {
+  id: string;
+  groupId: GroupId;
+  note: string | null;
+  version: number;
+  createdAt: string;
+  confirmedAt: string | null;
+}

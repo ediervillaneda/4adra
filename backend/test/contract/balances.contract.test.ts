@@ -1,3 +1,4 @@
+import { settlementScenario } from '../support/settlementScenario';
 import * as fs from 'node:fs';
 import * as path from 'node:path';
 import * as yaml from 'js-yaml';
@@ -14,7 +15,13 @@ import { Email } from '../../src/domain/user/Email';
 import { InMemoryUserRepository } from '../support/InMemoryUserRepository';
 import { inMemoryGroupUseCases } from '../support/inMemoryGroupUseCases';
 
-type SchemaName = 'Balances' | 'SettlementSuggestionsResponse' | 'Error';
+type SchemaName =
+  | 'Balances'
+  | 'SettlementSuggestionsResponse'
+  | 'NewSettlement'
+  | 'SettlementResponse'
+  | 'SettlementHistoryResponse'
+  | 'Error';
 
 function schemaValidator(schema: SchemaName): ValidateFunction {
   const openapiPath = path.resolve(__dirname, '../../../docs/api/openapi.yaml');
@@ -105,7 +112,16 @@ describe('Contrato de balances contra docs/api/openapi.yaml', () => {
     expectValid(schemaValidator('Balances'), body.data);
     expect(body.data).toMatchObject({
       isDirty: false,
-      members: [{ userId: 'usr_ana', paid: '100.00', consumed: '100.00', balance: '0.00' }],
+      members: [
+        {
+          userId: 'usr_ana',
+          paid: '100.00',
+          consumed: '100.00',
+          sent: '0.00',
+          received: '0.00',
+          balance: '0.00',
+        },
+      ],
     });
 
     const suggestions = await call(
@@ -129,4 +145,82 @@ describe('Contrato de balances contra docs/api/openapi.yaml', () => {
     expect(missing.status).toBe(404);
     expectValid(schemaValidator('Error'), await missing.json());
   });
+});
+
+it('shouldMatchSettlementRequestsHistoryConfirmationsAndErrorsAgainstOpenApi', async () => {
+  const scenario = await settlementScenario();
+  const app = createApp({
+    ...inMemoryGroupUseCases(scenario.now),
+    listSettlementsUseCase: scenario.listSettlementsUseCase,
+    createSettlementUseCase: scenario.createSettlementUseCase,
+    confirmSettlementUseCase: scenario.confirmSettlementUseCase,
+    authenticationProvider: {
+      resolveSession: (request) =>
+        Promise.resolve({
+          actor: request.toString().includes('debtor') ? scenario.command.actor : scenario.owner,
+          renewedCredentials: [],
+        }),
+    },
+    auditLogWriter: { write: () => Promise.resolve() },
+    getCurrentUserProfileUseCase: new GetCurrentUserProfileUseCase(scenario.users, scenario.now),
+    updateCurrentUserProfileUseCase: new UpdateCurrentUserProfileUseCase(
+      scenario.users,
+      scenario.now,
+    ),
+    authHandler: () => Promise.resolve(new Response(null, { status: 404 })),
+    generateRequestId: () => 'req_settlement',
+  });
+  const url = `/api/v1/groups/${scenario.groupId}/settlements`;
+  const call = (
+    path: string,
+    method: string,
+    actor: string,
+    body?: unknown,
+  ): Response | Promise<Response> =>
+    app.request(
+      path,
+      {
+        method,
+        headers: {
+          cookie: `better-auth.session_token=${actor}`,
+          'content-type': 'application/json',
+          'if-match': '1',
+          'idempotency-key': crypto.randomUUID(),
+        },
+        ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+      },
+      {},
+      executionContext,
+    );
+
+  const validateRequest = schemaValidator('NewSettlement');
+  expectValid(validateRequest, scenario.paymentInput);
+  expect(validateRequest({ ...scenario.paymentInput, method: 'CASH' })).toBe(false);
+  expect(validateRequest({ ...scenario.paymentInput, currency: 'USD' })).toBe(false);
+
+  const creation = await call(url, 'POST', 'debtor', scenario.paymentInput);
+  expect(creation.status).toBe(201);
+  const created: { data: { id: string } } = await creation.json();
+  expectValid(schemaValidator('SettlementResponse'), created);
+  expect(created.data).toMatchObject({
+    currency: 'COP',
+    status: 'PENDING',
+    canConfirm: false,
+    note: null,
+  });
+  const history = await call(url, 'GET', 'owner');
+  expect(history.status).toBe(200);
+  const listed: unknown = await history.json();
+  expectValid(schemaValidator('SettlementHistoryResponse'), listed);
+  expect(listed).toMatchObject({ data: [{ status: 'PENDING', canConfirm: true }] });
+  const confirmed = await call(`${url}/${created.data.id}/confirm`, 'POST', 'owner');
+  expect(confirmed.status).toBe(200);
+  const result: unknown = await confirmed.json();
+  expectValid(schemaValidator('SettlementResponse'), result);
+  expect(result).toMatchObject({
+    data: { status: 'CONFIRMED', resourceVersion: 2, canConfirm: false },
+  });
+  const excessive = await call(url, 'POST', 'debtor', scenario.paymentInput);
+  expect(excessive.status).toBe(409);
+  expectValid(schemaValidator('Error'), await excessive.json());
 });

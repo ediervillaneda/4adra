@@ -131,10 +131,9 @@ El servidor valida miembros activos, congela tasa y versión del perfil, y guard
 | `GET /groups/{groupId}/balances` | Obtiene el balance calculado al consultar (ADR-020) |
 | `POST /groups/{groupId}/balances/recalculate` | Recálculo administrativo autorizado |
 | `GET /groups/{groupId}/settlement-suggestions` | Genera sugerencias en moneda base a partir del balance de la consulta. Acceso para cualquier miembro activo, incluido ReadOnly y en grupos archivados. Devuelve `404 GROUP_NOT_FOUND` a quienes carecen de membresía activa. Ignora `profileId` e `includeZeroBalances` |
-| `POST /groups/{groupId}/settlements` | Registra liquidación pendiente |
-| `GET /groups/{groupId}/settlements` | Lista liquidaciones |
-| `POST /groups/{groupId}/settlements/{settlementId}/confirm` | Confirma liquidación |
-| `POST /groups/{groupId}/settlements/{settlementId}/cancel` | Cancela una pendiente |
+| `POST /groups/{groupId}/settlements` | Registra un pago en moneda base con `Idempotency-Key` |
+| `GET /groups/{groupId}/settlements` | Lista el historial para cualquier miembro activo, incluido Solo lectura y grupos archivados |
+| `POST /groups/{groupId}/settlements/{settlementId}/confirm` | Confirma un pendiente con `If-Match` e `Idempotency-Key` |
 
 ```json
 POST /groups/grp_123/settlements
@@ -142,13 +141,11 @@ POST /groups/grp_123/settlements
   "fromUser": "usr_juan",
   "toUser": "usr_ana",
   "amount": "250.00",
-  "currency": "USD",
-  "method": "BANK_TRANSFER",
   "note": "Hotel"
 }
 ```
 
-Una confirmada no se modifica; una corrección se registra como operación compensatoria.
+Solo quien recibe, un Owner o un Administrator puede confirmar, con excepción de quien paga. Registrar y confirmar validan los saldos vigentes de ambas partes. La confirmación cambia los balances y las sugerencias en las siguientes consultas. Ver [Liquidaciones](api/Settlements.md) para los permisos y errores.
 
 ### Categorías
 

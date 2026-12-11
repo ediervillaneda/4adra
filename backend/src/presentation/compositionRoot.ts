@@ -1,3 +1,8 @@
+import { ConfirmSettlementUseCase } from '../application/settlement/ConfirmSettlementUseCase';
+import { CreateSettlementUseCase } from '../application/settlement/CreateSettlementUseCase';
+import { ListSettlementsUseCase } from '../application/settlement/ListSettlementsUseCase';
+import { SettlementWrites } from '../application/settlement/SettlementWrites';
+import { D1SettlementRepository } from '../infrastructure/d1/D1SettlementRepository';
 import { GetExpenseUseCase } from '../application/expense/GetExpenseUseCase';
 import { ClassicBalanceStrategy } from '../domain/balance/ClassicBalanceStrategy';
 import { Hono } from 'hono';
@@ -73,12 +78,16 @@ export function composeApp(env: Env): Hono<AppEnv> {
       : {}),
   });
 
+  const settlements = new D1SettlementRepository(env.DB);
+  const now = (): Date => new Date();
   const getGroupBalancesUseCase = new GetGroupBalancesUseCase(
     groupRepository,
     expenseRepository,
     new ClassicBalanceStrategy(),
-    () => new Date(),
+    now,
+    settlements,
   );
+  const settlementWrites = new SettlementWrites(getGroupBalancesUseCase, settlements, uuidv7);
   return createApp({
     authenticationProvider: new BetterAuthAuthenticationProvider(betterAuthSessionLookup(auth)),
     auditLogWriter: new D1AuditLogWriter(env.DB, () => uuidv7()),
@@ -166,6 +175,9 @@ export function composeApp(env: Env): Hono<AppEnv> {
     listExpensesUseCase: new ListExpensesUseCase(groupRepository, expenseRepository),
     getExpenseUseCase: new GetExpenseUseCase(groupRepository, expenseRepository),
     getGroupBalancesUseCase,
+    createSettlementUseCase: new CreateSettlementUseCase(settlementWrites, uuidv7, now),
+    listSettlementsUseCase: new ListSettlementsUseCase(groupRepository, settlements),
+    confirmSettlementUseCase: new ConfirmSettlementUseCase(settlementWrites, now),
     getSettlementSuggestionsUseCase: new GetSettlementSuggestionsUseCase(
       getGroupBalancesUseCase,
       new MinimumTransactionsStrategy(),

@@ -5,6 +5,7 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { MatTabsModule } from '@angular/material/tabs';
 import { ExpenseListComponent } from '../../expenses/expense-list/expense-list.component';
+import { SettlementListComponent } from '../../settlements/settlement-list.component';
 import { BalanceListComponent } from '../../balances/balance-list/balance-list.component';
 import { MatDialog } from '@angular/material/dialog';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
@@ -45,6 +46,7 @@ type DetailState =
     MatTabsModule,
     ExpenseListComponent,
     BalanceListComponent,
+    SettlementListComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -83,6 +85,14 @@ type DetailState =
               <!-- Contenido diferido: cada vez que se abre la pestaña se pide el balance al día. -->
               <ng-template matTabContent>
                 <app-balance-list [group]="content.group" />
+              </ng-template>
+            </mat-tab>
+            <mat-tab [label]="texts.settlements.tabTitle">
+              <ng-template matTabContent>
+                <app-settlement-list
+                  [group]="content.group"
+                  [actorId]="currentProfile.profile()?.id"
+                />
               </ng-template>
             </mat-tab>
             <mat-tab [label]="texts.groups.membersTitle">
@@ -214,7 +224,7 @@ export class GroupDetailComponent {
   protected readonly texts = TEXTS;
   protected readonly state = signal<DetailState>({ status: 'loading' });
   private readonly pendingTasks = inject(PendingTasks);
-  private readonly currentProfile = inject(CurrentProfileStore);
+  protected readonly currentProfile = inject(CurrentProfileStore);
   private readonly router = inject(Router);
 
   constructor() {

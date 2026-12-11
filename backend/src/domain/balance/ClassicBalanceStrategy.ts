@@ -1,3 +1,4 @@
+import { SettlementTransfer } from '../settlement/Settlement';
 import { Expense } from '../expense/Expense';
 import { Money } from '../money/Money';
 import { UserId } from '../user/UserId';
@@ -12,13 +13,14 @@ export class ClassicBalanceStrategy implements BalanceStrategy {
     currency: string,
     activeMembers: readonly UserId[],
     expenses: readonly Expense[],
+    settlements: readonly SettlementTransfer[] = [],
   ): MemberBalance[] {
     const zero = Money.zero(currency);
-    const totals = new Map<string, { userId: UserId; paid: Money; consumed: Money }>();
-    const totalsOf = (userId: UserId): { userId: UserId; paid: Money; consumed: Money } => {
+    const totals = new Map<string, Omit<MemberBalance, 'balance'>>();
+    const totalsOf = (userId: UserId): Omit<MemberBalance, 'balance'> => {
       let entry = totals.get(userId.toString());
       if (!entry) {
-        entry = { userId, paid: zero, consumed: zero };
+        entry = { userId, paid: zero, consumed: zero, sent: zero, received: zero };
         totals.set(userId.toString(), entry);
       }
       return entry;
@@ -32,13 +34,19 @@ export class ClassicBalanceStrategy implements BalanceStrategy {
         participant.consumed = participant.consumed.plus(share.amount);
       }
     }
+    for (const settlement of settlements) {
+      if (settlement.status === 'CONFIRMED') {
+        const sender = totalsOf(settlement.fromUser);
+        const recipient = totalsOf(settlement.toUser);
+        sender.sent = sender.sent.plus(settlement.amount);
+        recipient.received = recipient.received.plus(settlement.amount);
+      }
+    }
     return [...totals.entries()]
       .sort(([left], [right]) => (left < right ? -1 : 1))
-      .map(([, { userId, paid, consumed }]) => ({
-        userId,
-        paid,
-        consumed,
-        balance: paid.minus(consumed),
+      .map(([, totals]) => ({
+        ...totals,
+        balance: totals.paid.minus(totals.consumed).plus(totals.sent).minus(totals.received),
       }));
   }
 }

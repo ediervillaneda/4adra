@@ -1,43 +1,24 @@
-# Balance.md
+# Balance
 
-> **Dominio:** 4adra / Balance  
-> **Estado:** Draft
+> **Dominio:** 4adra / Balance
 
-> **Estado actual (ADR-020):** el balance se calcula en cada consulta desde los gastos activos y sus repartos. No hay tabla `balances`, marca `BalanceDirty` ni recálculo; lo descrito abajo sobre la proyección queda diferido.
+`Balance` es la posición financiera regenerable de un usuario en un grupo. Se calcula en cada consulta en la moneda base (ADR-020) desde los gastos activos, sus repartos y las liquidaciones confirmadas.
 
-## Propósito
+## Propiedades y cálculo
 
-`Balance` es una proyección regenerable de la posición financiera de un miembro en un grupo. No se modifica manualmente y no constituye el libro histórico de transacciones.
-
-## Propiedades
-
-`groupId`, `userId`, `currency`, `paid`, `consumed`, `balance`, `updatedAt`, `calculationRunId` y estado de proyección cuando sea necesario.
+El cálculo usa `userId`, `paid` y `consumed` de gastos, `sent` y `received` de pagos confirmados y el saldo `balance`, todos exactos en la moneda base.
 
 ```text
-balance = paid - consumed
-```
-
-Saldo positivo significa que el miembro debe recibir; saldo negativo, que debe aportar.
-
-## Fuentes y cálculo
-
-El `BalanceCalculator` inicia acumulados en cero, recorre gastos activos y sus splits, aplica liquidaciones confirmadas y persiste el resultado en moneda base. Las tasas históricas y las versiones de perfil guardadas en gastos garantizan reproducibilidad.
-
-Invariantes globales:
-
-```text
-Σ pagado = Σ consumido
+balance = paid - consumed + sent - received
+Σ paid = Σ consumed
+Σ sent = Σ received
 Σ balance = 0
 ```
 
-## Ciclo de vida
+Saldo positivo significa que al usuario le deben dinero. Saldo negativo significa que debe pagar. Se incluyen los miembros activos y los exmiembros que aparecen en un gasto activo o un pago confirmado, aunque no figuren en ninguno de los gastos activos.
 
-Crear/editar/eliminar/restaurar un gasto o confirmar una liquidación marca el grupo `BalanceDirty`. El backend recalcula de forma idempotente y atómica respecto a la proyección. Si falla, conserva o restaura una proyección conocida y registra el incidente; no acepta ediciones manuales.
+Cada consulta deriva el balance del estado vigente. `calculatedAt` indica cuándo se calculó e `isDirty` es `false`. Los gastos eliminados y pagos pendientes se excluyen.
 
 ## Relación con sugerencias
 
-El `DebtOptimizer` recibe balances calculados y devuelve transferencias sugeridas. La sugerencia no cambia balances; solo una `Settlement` confirmada lo hace.
-
-## Eventos
-
-`BalanceMarkedDirty` y `BalanceRecalculated`.
+La estrategia de liquidación recibe estos mismos balances y genera transferencias sugeridas. Las transferencias reales afectan el saldo cuando la liquidación se confirma.

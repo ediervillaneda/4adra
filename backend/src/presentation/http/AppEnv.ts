@@ -5,6 +5,7 @@ export interface AppEnv {
   Variables: {
     requestId: string;
     mutationReplayed?: boolean;
+    mutationAudited?: boolean;
     actor: AuthenticatedActor;
   };
 }

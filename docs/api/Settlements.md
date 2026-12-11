@@ -1,13 +1,11 @@
-# Settlements.md
+# Liquidaciones
 
 > **Área:** API / Liquidaciones  
 > **Versión API:** v1
 
-## Alcance
+Una liquidación registra un pago en la moneda base del grupo. Entra en el historial como `PENDING`. Solo al pasar a `CONFIRMED` cambia los balances y las sugerencias. Los gastos y sus repartos conservan sus valores.
 
-Una liquidación registra una transferencia entre dos miembros para reducir una deuda. No modifica gastos ni repartos. Solo las liquidaciones `CONFIRMED` afectan balances; una sugerencia del optimizador no es una liquidación.
-
-## Crear liquidación pendiente
+## Registrar un pago
 
 ```http
 POST /api/v1/groups/{groupId}/settlements
@@ -19,13 +17,13 @@ Idempotency-Key: 3e3545ed-9fef-4e65-aecc-9951e40a70f5
   "fromUser": "usr_juan",
   "toUser": "usr_ana",
   "amount": "250.00",
-  "currency": "USD",
-  "method": "BANK_TRANSFER",
   "note": "Hotel"
 }
 ```
 
-El actor debe tener permiso de crear liquidaciones y el origen/destino deben ser miembros válidos. `amount` es decimal positivo; `fromUser` y `toUser` deben diferir. La moneda debe ser compatible con la moneda de liquidación permitida por el grupo.
+Quien debe registra su pago. Si el deudor es un exmiembro, puede registrarlo quien recibe o un Owner activo. Los pagos pueden involucrar a exmiembros con saldo. Solo lectura puede consultar el historial. El monto es una cadena decimal positiva con la precisión de la moneda base. La nota es opcional, admite hasta 500 caracteres y se guarda sin espacios iniciales ni finales.
+
+La API valida la deuda de quien paga y el saldo a favor de quien recibe. Se admiten pagos parciales y varios pendientes que en conjunto superen esos saldos. Cada pendiente se vuelve a validar al confirmar.
 
 Respuesta `201`:
 
@@ -38,29 +36,26 @@ Respuesta `201`:
     "toUser": "usr_ana",
     "amount": "250.00",
     "currency": "USD",
-    "method": "BANK_TRANSFER",
     "note": "Hotel",
     "status": "PENDING",
     "createdAt": "2027-06-14T15:15:00Z",
     "confirmedAt": null,
-    "resourceVersion": 1
+    "resourceVersion": 1,
+    "canConfirm": false
   },
   "meta": { "requestId": "req_123" }
 }
 ```
 
-La creación valida que exista deuda aplicable según la política. El grupo puede permitir un importe parcial; nunca uno superior a la deuda vigente sin una autorización explícita y documentada.
-
-## Consultar liquidaciones
+## Consultar el historial
 
 ```http
-GET /api/v1/groups/{groupId}/settlements?status=PENDING&fromUser=usr_juan&toUser=usr_ana&limit=25&pageToken=...
-GET /api/v1/groups/{groupId}/settlements/{settlementId}
+GET /api/v1/groups/{groupId}/settlements
 ```
 
-Miembros activos pueden consultar las liquidaciones del grupo conforme a su rol. La lista se ordena por fecha de creación descendente y después por ID.
+Devuelve `200`, con un arreglo en `data` ordenado por `createdAt` descendente y, en caso de empate, por ID ascendente. Todo miembro activo puede consultar, incluso Solo lectura y en grupos archivados. `canConfirm` indica si el actor tiene permiso para confirmar ese pendiente. La deuda y el saldo a favor se comprueban al solicitar la confirmación.
 
-## Confirmar
+## Confirmar un pago
 
 ```http
 POST /api/v1/groups/{groupId}/settlements/{settlementId}/confirm
@@ -68,38 +63,28 @@ If-Match: 1
 Idempotency-Key: c19c5c61-af0e-4bbf-a8e2-3f3f8f0a6de7
 ```
 
-Solo el pagador, destinatario, Owner o Administrator pueden confirmar según la política del grupo. El backend vuelve a validar estado, membresías y deuda vigente dentro de la transacción. Al confirmar:
+Puede confirmar quien recibe, un Owner o un Administrator activo. Quien paga carece de permiso incluso si es Owner o Administrator. Un Owner puede confirmar el pago que registró por un exmiembro. La respuesta `200` devuelve el pago con estado `CONFIRMED`, `confirmedAt`, versión incrementada y `canConfirm: false`.
 
-1. Cambia estado a `CONFIRMED` y registra `confirmedAt`.
-2. Actualiza/recalcula balances de forma consistente.
-3. Registra auditoría y emite `SettlementConfirmed`.
-4. Notifica a las partes correspondientes.
+El servidor revalida los dos saldos vigentes. El batch de D1 condiciona la escritura a que sigan vigentes los gastos activos, sus versiones, las liquidaciones confirmadas, el permiso del actor y la versión del pago. Si otra escritura cambió el estado financiero, vuelve a consultar y validar antes de reintentar. Si el monto excede alguno de los saldos, devuelve `409 SETTLEMENT_AMOUNT_EXCEEDS_DEBT` y el pago sigue pendiente.
 
-Si el saldo cambió y el importe ya no es válido, se responde `409 SETTLEMENT_AMOUNT_EXCEEDS_DEBT`; el cliente debe consultar balances y crear una operación adecuada.
+## Idempotencia y auditoría
 
-## Cancelar o rechazar
+Registrar y confirmar requieren una `Idempotency-Key` UUID. La clave es única por actor entre ambas operaciones de liquidación. Un reintento con la misma clave y contenido devuelve el mismo pago en su estado actual y conserva el código de éxito de la operación, incluso si el grupo se archivó o el actor pasó a Solo lectura después de la escritura. El actor debe seguir siendo miembro activo. Reutilizar una clave con contenido distinto devuelve `409 IDEMPOTENCY_CONFLICT`. Se registra `SettlementCreated` o `SettlementConfirmed` una sola vez, en el mismo batch que el cambio.
 
-```http
-POST /api/v1/groups/{groupId}/settlements/{settlementId}/cancel
-POST /api/v1/groups/{groupId}/settlements/{settlementId}/reject
-```
+## Errores
 
-Solo una liquidación `PENDING` puede cancelarse o rechazarse. Cancelar suele corresponder al creador; rechazar al destinatario, Owner o Administrator. Ambos conservan el registro histórico y no alteran balances.
+| HTTP | Código | Situación |
+|---|---|---|
+| 400 | `VALIDATION_ERROR` | Cuerpo o encabezado inválido |
+| 400 | `INVALID_SETTLEMENT_AMOUNT` | Monto no positivo o formato inválido |
+| 400 | `SELF_SETTLEMENT` | Origen y destino coinciden |
+| 403 | `PERMISSION_DENIED` | Actor sin permiso para la operación |
+| 404 | `GROUP_NOT_FOUND` | Grupo inexistente o actor sin membresía activa |
+| 404 | `SETTLEMENT_NOT_FOUND` | Pago inexistente o de otro grupo |
+| 409 | `GROUP_ARCHIVED` | El grupo solo permite consultar el historial |
+| 409 | `SETTLEMENT_AMOUNT_EXCEEDS_DEBT` | El monto supera la deuda o el saldo a favor vigentes |
+| 409 | `INVALID_SETTLEMENT_STATE` | El pago ya está confirmado |
+| 409 | `STALE_VERSION` | Versión distinta de `If-Match` o cambios concurrentes que impiden aplicar la operación |
+| 409 | `IDEMPOTENCY_CONFLICT` | Clave reutilizada con contenido distinto |
 
-Una liquidación confirmada no se edita, cancela ni elimina. Una corrección se modela como una nueva liquidación compensatoria, con enlace auditado a la original si corresponde.
-
-## Estados y errores
-
-Estados: `PENDING`, `CONFIRMED`, `REJECTED`, `CANCELLED`.
-
-| Código | Situación |
-|---|---|
-| `SETTLEMENT_NOT_FOUND` | Liquidación inexistente o fuera del grupo |
-| `INVALID_SETTLEMENT_AMOUNT` | Importe no positivo o formato inválido |
-| `SELF_SETTLEMENT` | Origen y destino son el mismo usuario |
-| `SETTLEMENT_AMOUNT_EXCEEDS_DEBT` | Importe superior a deuda vigente |
-| `INVALID_SETTLEMENT_STATE` | Transición de estado no permitida |
-| `STALE_VERSION` | Confirmación concurrente |
-| `PERMISSION_DENIED` | Rol insuficiente |
-
-Crear, confirmar, cancelar y rechazar son operaciones auditables e idempotentes.
+Cancelar o rechazar pagos pendientes queda para la historia #3 de la pieza 4.

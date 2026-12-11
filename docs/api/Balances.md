@@ -3,7 +3,7 @@
 > **Área:** API / Balances y sugerencias de liquidación  
 > **Versión API:** v1
 
-> **Estado actual (ADR-020):** el balance se calcula en cada consulta desde los gastos activos y sus repartos. No hay tabla `balances`, marca `BalanceDirty` ni recálculo; lo descrito abajo sobre la proyección queda diferido.
+> **Estado actual (ADR-020):** el balance se calcula en cada consulta desde los gastos activos, sus repartos y los pagos confirmados. No hay tabla `balances`, marca `BalanceDirty` ni recálculo; lo descrito abajo sobre la proyección queda diferido.
 > `POST .../balances/recalculate` queda diferido.
 
 ## Alcance
@@ -16,7 +16,7 @@ Los balances son una proyección regenerable, no una fuente editable de verdad. 
 GET /api/v1/groups/{groupId}/balances
 ```
 
-Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. `members` trae a todos los miembros activos y a quien ya no lo es pero aparece en algún gasto (la PWA solo lo muestra si su saldo no es cero), por `userId` ascendente. Respuesta `200`:
+Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. `members` trae a todos los miembros activos y a quien ya no lo es pero aparece en un gasto activo o un pago confirmado (la PWA muestra a exmiembros con saldo o pagos), por `userId` ascendente. Respuesta `200`:
 
 ```json
 {
@@ -30,13 +30,17 @@ Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. 
         "userId": "usr_ana",
         "paid": "500.00",
         "consumed": "250.00",
-        "balance": "250.00"
+        "sent": "0.00",
+        "received": "100.00",
+        "balance": "150.00"
       },
       {
         "userId": "usr_juan",
         "paid": "0.00",
         "consumed": "250.00",
-        "balance": "-250.00"
+        "sent": "100.00",
+        "received": "0.00",
+        "balance": "-150.00"
       }
     ]
   },
@@ -44,7 +48,7 @@ Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. 
 }
 ```
 
-Invariantes de respuesta: `paid - consumed = balance` por miembro, y la suma de balances es exactamente cero en moneda base. Los importes son cadenas decimales.
+Cada saldo cumple `balance = paid - consumed + sent - received`. Los dos primeros campos reflejan gastos y los dos siguientes, pagos confirmados. Los importes son cadenas decimales en moneda base y la suma de balances es exactamente cero.
 
 ## Recálculo
 

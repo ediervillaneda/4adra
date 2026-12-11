@@ -4,7 +4,7 @@ import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { BalanceListComponent } from './balance-list.component';
 import { TEXTS } from '../../../shared/texts';
-import { BalanceMember, GroupMember, GroupSummary } from '../../../shared/api';
+import { BalanceMember, GroupMember, GroupSummary, Settlement } from '../../../shared/api';
 
 const CASA: GroupSummary = {
   id: 'grp_casa',
@@ -31,7 +31,7 @@ function member(userId: string, displayName: string): GroupMember {
 const MEMBERS = [member('usr_ana', 'Ana'), member('usr_eva', 'Eva'), member('usr_juan', 'Juan')];
 
 function balance(userId: string, paid: string, consumed: string, net: string): BalanceMember {
-  return { userId, paid, consumed, balance: net };
+  return { userId, paid, consumed, sent: '0', received: '0', balance: net };
 }
 
 /** Texto con los espacios duros de Intl.NumberFormat convertidos en normales. */
@@ -43,6 +43,7 @@ async function render(
   balances: BalanceMember[],
   members = MEMBERS,
   suggestions: { fromUser: string; toUser: string; amount: string }[] | 'error' = [],
+  payments: Pick<Settlement, 'fromUser' | 'toUser' | 'status'>[] = [],
 ): Promise<HTMLElement> {
   TestBed.configureTestingModule({
     imports: [BalanceListComponent],
@@ -69,6 +70,9 @@ async function render(
     },
     meta: { requestId: 'req_1' },
   });
+  http
+    .expectOne('/api/v1/groups/grp_casa/settlements')
+    .flush({ data: payments, meta: { requestId: 'req_1' } });
   const request = http.expectOne('/api/v1/groups/grp_casa/settlement-suggestions');
   if (suggestions === 'error') {
     request.flush(null, { status: 500, statusText: 'Server Error' });
@@ -95,6 +99,19 @@ function rows(element: HTMLElement): string[][] {
 }
 
 describe('BalanceListComponent', () => {
+  it('shouldShowPaymentsOnlyForNonzeroTransfersEvenWithoutExpenses', async () => {
+    const element = await render([
+      { ...balance('usr_ana', '0', '0', '-50'), received: '50' },
+      { ...balance('usr_zoe', '0', '0', '50'), sent: '50' },
+      balance('usr_eva', '0', '0', '0'),
+    ]);
+    expect(element.querySelector('[data-testid="balances-empty"]')).toBeNull();
+    expect(Array.from(element.querySelectorAll('[data-testid="balance-payments"]'), text)).toEqual([
+      'Pagos: envió $ 0 · recibió $ 50',
+      'Pagos: envió $ 50 · recibió $ 0',
+    ]);
+  });
+
   it('shouldShowSuggestedTransfersAndReuseFormerMemberNumbersFromTheBalanceList', async () => {
     const element = await render(
       [
@@ -197,6 +214,9 @@ describe('BalanceListComponent', () => {
       .expectOne('/api/v1/groups/grp_casa/balances')
       .flush(null, { status: 500, statusText: 'Server Error' });
     http
+      .expectOne('/api/v1/groups/grp_casa/settlements')
+      .flush({ data: [], meta: { requestId: 'req_1' } });
+    http
       .expectOne('/api/v1/groups/grp_casa/settlement-suggestions')
       .flush(null, { status: 500, statusText: 'Server Error' });
     await fixture.whenStable();
@@ -219,7 +239,7 @@ describe('BalanceListComponent', () => {
     fixture.detectChanges();
     const http = TestBed.inject(HttpTestingController);
     const body = { error: { code: 'GROUP_NOT_FOUND', message: 'x' }, meta: { requestId: 'req_1' } };
-    for (const path of ['members', 'balances', 'settlement-suggestions']) {
+    for (const path of ['members', 'balances', 'settlements', 'settlement-suggestions']) {
       http
         .expectOne(`/api/v1/groups/grp_casa/${path}`)
         .flush(body, { status: 404, statusText: 'Not Found' });
@@ -233,4 +253,21 @@ describe('BalanceListComponent', () => {
     expect(fixture.nativeElement.querySelectorAll('[role="alert"]')).toHaveLength(1);
     expect(fixture.nativeElement.querySelector('section.suggestions')).toBeNull();
   });
+});
+
+it('shouldCountFormerMembersWithoutVisibleRowsWhenNumberingBalancesAndSuggestions', async () => {
+  const element = await render(
+    [
+      balance('usr_ana', '50', '0', '50'),
+      balance('former-c', '0', '50', '-50'),
+      balance('former-a', '10', '10', '0'),
+    ],
+    MEMBERS,
+    [{ fromUser: 'former-c', toUser: 'usr_ana', amount: '50' }],
+    [{ fromUser: 'former-b', toUser: 'usr_ana', status: 'PENDING' }],
+  );
+  expect(rows(element).map(([name]) => name)).toEqual(['Ana', 'un exmiembro 3']);
+  expect(text(element.querySelector('[data-testid="suggestion-item"]'))).toBe(
+    'un exmiembro 3 le paga a Ana $ 50',
+  );
 });

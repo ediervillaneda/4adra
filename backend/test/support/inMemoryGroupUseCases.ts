@@ -1,3 +1,8 @@
+import { ConfirmSettlementUseCase } from '../../src/application/settlement/ConfirmSettlementUseCase';
+import { CreateSettlementUseCase } from '../../src/application/settlement/CreateSettlementUseCase';
+import { ListSettlementsUseCase } from '../../src/application/settlement/ListSettlementsUseCase';
+import { SettlementWrites } from '../../src/application/settlement/SettlementWrites';
+import { InMemorySettlementRepository } from './InMemorySettlementRepository';
 import { GetExpenseUseCase } from '../../src/application/expense/GetExpenseUseCase';
 import { ClassicBalanceStrategy } from '../../src/domain/balance/ClassicBalanceStrategy';
 import { CreateGroupUseCase } from '../../src/application/group/CreateGroupUseCase';
@@ -54,6 +59,9 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   updateExpenseUseCase: UpdateExpenseUseCase;
   listExpensesUseCase: ListExpensesUseCase;
   getGroupBalancesUseCase: GetGroupBalancesUseCase;
+  createSettlementUseCase: CreateSettlementUseCase;
+  listSettlementsUseCase: ListSettlementsUseCase;
+  confirmSettlementUseCase: ConfirmSettlementUseCase;
   getSettlementSuggestionsUseCase: GetSettlementSuggestionsUseCase;
   getExpenseUseCase: GetExpenseUseCase;
 } {
@@ -63,13 +71,17 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   const links = new InMemoryInviteLinkRepository(groups);
   const expenses = new InMemoryExpenseRepository();
   const hashCode = (code: string): Promise<string> => Promise.resolve(`sha256(${code})`);
+  const settlements = new InMemorySettlementRepository();
   const getGroupBalancesUseCase = new GetGroupBalancesUseCase(
     groups,
     expenses,
     new ClassicBalanceStrategy(),
     now,
+    settlements,
   );
   let sequence = 0;
+  const generateId = (): string => `set_${String((sequence += 1))}`;
+  const settlementWrites = new SettlementWrites(getGroupBalancesUseCase, settlements, generateId);
   return {
     createGroupUseCase: new CreateGroupUseCase(
       groups,
@@ -128,6 +140,9 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
     listExpensesUseCase: new ListExpensesUseCase(groups, expenses),
     getExpenseUseCase: new GetExpenseUseCase(groups, expenses),
     getGroupBalancesUseCase,
+    createSettlementUseCase: new CreateSettlementUseCase(settlementWrites, generateId, now),
+    listSettlementsUseCase: new ListSettlementsUseCase(groups, settlements),
+    confirmSettlementUseCase: new ConfirmSettlementUseCase(settlementWrites, now),
     getSettlementSuggestionsUseCase: new GetSettlementSuggestionsUseCase(
       getGroupBalancesUseCase,
       new MinimumTransactionsStrategy(),
