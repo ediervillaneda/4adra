@@ -14,6 +14,8 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.9.2] - 2026-12-11
+
 ### Añadido
 
 - El ícono de la app lleva a Inicio.

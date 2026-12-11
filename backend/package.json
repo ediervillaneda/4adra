@@ -1,6 +1,6 @@
 {
   "name": "@4adra/backend",
-  "version": "0.9.1",
+  "version": "0.9.2",
   "private": true,
   "description": "Backend de 4adra: Cloudflare Worker sobre Clean Architecture + DDD Lite.",
   "engines": {
