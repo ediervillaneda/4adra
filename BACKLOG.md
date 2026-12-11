@@ -30,3 +30,5 @@ Decisiones caras:
 - **Contratos:** las historias #4 y #5 cambian el comportamiento de salir, remover y archivar (error nuevo) y requieren autorización en `/story`.
 - **Anteriores:** la pieza 3 se publicó en la versión 0.7.0 (historias #1 a #10). Sus historias #11 y #12 son aquí la #4 y la #5. La pieza 2 se publicó en la 0.4.0.
 - **Balance calculado (ADR-020):** se calcula en cada consulta, sin tabla `balances`; los pagos confirmados entran en ese mismo cálculo.
+- **Pendiente para la #5:** crear un gasto no vuelve a comprobar al escribir el estado del grupo ni el rol del autor; un gasto podría quedar en un grupo recién archivado.
+- **Deuda anotada:** reintentar la creación de un gasto ya guardado puede responder `MEMBER_NOT_ACTIVE` si un participante salió entre los dos intentos.
