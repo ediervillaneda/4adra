@@ -14,6 +14,8 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.9.1] - 2026-12-11
+
 ### Cambiado
 
 - Identidad visual: el azul reemplaza al verde-azulado (también en logo e íconos) y la tipografía pasa a Schibsted Grotesk.
