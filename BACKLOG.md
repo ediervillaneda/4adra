@@ -30,4 +30,5 @@ Decisiones caras:
 - **Contratos:** las historias #4 y #5 cambian el comportamiento de salir, remover y archivar (error nuevo) y requieren autorización en `/story`.
 - **Anteriores:** la pieza 3 se publicó en la versión 0.7.0 (historias #1 a #10). Sus historias #11 y #12 son aquí la #4 y la #5. La pieza 2 se publicó en la 0.4.0.
 - **Balance calculado (ADR-020):** se calcula en cada consulta, sin tabla `balances`; los pagos confirmados entran en ese mismo cálculo.
+- **Deuda anotada:** al archivar un grupo, un pago pendiente queda pendiente para siempre: ya no se puede cancelar ni rechazar. Opciones sin decidir: cancelar los pendientes al archivar, o permitir cancelarlos en grupos archivados.
 - **Deuda anotada:** reintentar la creación de un gasto ya guardado puede responder `MEMBER_NOT_ACTIVE` si un participante salió entre los dos intentos.
