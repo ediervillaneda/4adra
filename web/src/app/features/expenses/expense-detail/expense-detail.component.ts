@@ -14,6 +14,7 @@ import { ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { ApiErrorEnvelope, Expense, GroupMember } from '../../../shared/api';
 import { formatExpenseDate, formatMoney } from '../../../shared/money-format';
+import { BackLinkComponent } from '../../../shared/back-link.component';
 import { TEXTS } from '../../../shared/texts';
 
 const DELETE_ERROR_MESSAGES = new Map([
@@ -47,10 +48,11 @@ type DetailState =
 /** Detalle de un gasto (historia #4 de la pieza 3): quién pagó y cuánto le toca a cada uno. */
 @Component({
   selector: 'app-expense-detail',
-  imports: [RouterLink, MatButtonModule, MatListModule],
+  imports: [RouterLink, MatButtonModule, MatListModule, BackLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let current = state();
+    <app-back-link [link]="['/grupos', groupId]" [label]="texts.expenses.backToGroup" />
     @switch (current.status) {
       @case ('loading') {
         <p>{{ texts.loading }}</p>
@@ -80,17 +82,20 @@ type DetailState =
           }
         </mat-list>
         @if (current.canEdit) {
-          <a mat-button [routerLink]="['/grupos', groupId, 'gastos', expenseId, 'editar']">
-            {{ texts.expenses.edit }}
-          </a>
-          <button
-            mat-button
-            type="button"
-            data-testid="delete-expense"
-            (click)="openDelete(current.version)"
-          >
-            {{ texts.expenses.delete }}
-          </button>
+          <div class="actions">
+            <a mat-flat-button [routerLink]="['/grupos', groupId, 'gastos', expenseId, 'editar']">
+              {{ texts.expenses.edit }}
+            </a>
+            <button
+              mat-stroked-button
+              class="danger"
+              type="button"
+              data-testid="delete-expense"
+              (click)="openDelete(current.version)"
+            >
+              {{ texts.expenses.delete }}
+            </button>
+          </div>
         }
       }
       @case ('notFound') {
@@ -99,9 +104,6 @@ type DetailState =
       @case ('error') {
         <p data-testid="detail-error" role="alert">{{ texts.errors.generic }}</p>
       }
-    }
-    @if (current.status !== 'loading') {
-      <a mat-button [routerLink]="['/grupos', groupId]">{{ texts.expenses.backToGroup }}</a>
     }
   `,
   styles: `
@@ -120,6 +122,16 @@ type DetailState =
     }
     mat-list {
       max-width: 560px;
+    }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 24px;
+    }
+    .danger {
+      --mat-button-outlined-label-text-color: var(--mat-sys-error);
+      --mat-button-outlined-state-layer-color: var(--mat-sys-error);
     }
     .share-amount {
       font: var(--mat-sys-title-medium);

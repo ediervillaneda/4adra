@@ -12,11 +12,12 @@ import {
   viewChild,
 } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
-import { ActivatedRoute, RouterLink } from '@angular/router';
+import { ActivatedRoute } from '@angular/router';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { ApiErrorEnvelope, Expense } from '../../../shared/api';
 import { formatExpenseDate, formatMoney } from '../../../shared/money-format';
+import { BackLinkComponent } from '../../../shared/back-link.component';
 import { TEXTS } from '../../../shared/texts';
 
 interface DeletedExpenseRow {
@@ -39,10 +40,11 @@ function expenseErrorCode(error: unknown): string {
 
 @Component({
   selector: 'app-deleted-expenses',
-  imports: [RouterLink, MatButtonModule],
+  imports: [MatButtonModule, BackLinkComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="deleted-expenses">
+      <app-back-link [link]="['/grupos', groupId]" [label]="texts.expenses.backToGroup" />
       <h1 #heading tabindex="-1">{{ texts.expenses.deletedTitle }}</h1>
       <p role="status" [class.restore-status-empty]="!restoreStatus()">{{ restoreStatus() }}</p>
       @if (loadError(); as error) {
@@ -60,7 +62,7 @@ function expenseErrorCode(error: unknown): string {
                   <p>{{ texts.expenses.paidBy(row.payer) }}</p>
                 </div>
                 <button
-                  mat-button
+                  mat-stroked-button
                   type="button"
                   [disabled]="row.restoring"
                   [attr.aria-label]="texts.expenses.restoreLabel(row.expense.title)"
@@ -78,7 +80,6 @@ function expenseErrorCode(error: unknown): string {
       } @else {
         <p>{{ texts.loading }}</p>
       }
-      <a mat-button [routerLink]="['/grupos', groupId]">{{ texts.expenses.backToGroup }}</a>
     </section>
   `,
   styles: `

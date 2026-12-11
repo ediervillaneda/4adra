@@ -87,3 +87,17 @@
     </form>
   }
 }
+
+<section class="appearance" aria-labelledby="appearance-title">
+  <h2 id="appearance-title">{{ texts.profile.appearance }}</h2>
+  <mat-button-toggle-group
+    aria-labelledby="appearance-title"
+    [value]="theme.choice()"
+    (change)="theme.choose($event.value)"
+  >
+    @for (choice of themeChoices; track choice) {
+      <mat-button-toggle [value]="choice">{{ texts.profile.themes[choice] }}</mat-button-toggle>
+    }
+  </mat-button-toggle-group>
+  <p class="hint">{{ texts.profile.appearanceHint }}</p>
+</section>

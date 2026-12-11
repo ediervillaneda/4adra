@@ -4,31 +4,64 @@
 // Learn more about theming and how to use it for your application's
 // custom components at https://material.angular.dev/guide/theming
 @use '@angular/material' as mat;
-@use './theme-colors' as theme; // generado desde la semilla verde-azulado #00796B
+@use './theme-colors' as theme; // generado desde la semilla verde-azulado #1F4FC4
 
 html {
   height: 100%;
+  // Sin elección guardada, la app sigue al sistema; ThemePreference fija data-theme.
+  color-scheme: light dark;
+
+  &[data-theme='light'] {
+    color-scheme: light;
+  }
+
+  &[data-theme='dark'] {
+    color-scheme: dark;
+  }
+
   @include mat.theme(
     (
       color: (
         primary: theme.$primary-palette,
         tertiary: theme.$tertiary-palette,
       ),
-      typography: Roboto,
+      typography: 'Schibsted Grotesk',
       density: 0,
     )
   );
+
+  // Marca (docs/brand/README.md).
+  --app-brand: light-dark(#1f4fc4, #17398f);
+  --app-on-brand: #ffffff;
+  --app-brand-soft-on-brand: #c9daf8;
+  --app-brand-soft: light-dark(#c9daf8, #233a73);
+  --app-action: light-dark(#0f2147, #a9c1ff);
+  --app-on-action: light-dark(#ffffff, #0b1e55);
+
+  --mat-sys-primary: light-dark(#1f4fc4, #a9c1ff);
+  --mat-sys-on-primary: light-dark(#ffffff, #0b1e55);
+  --mat-sys-primary-container: var(--app-brand-soft);
+  --mat-sys-on-primary-container: light-dark(#0f2147, #e7edfa);
+  --mat-sys-secondary-container: var(--app-brand-soft);
+  --mat-sys-on-secondary-container: light-dark(#0f2147, #e7edfa);
+  --mat-sys-background: light-dark(#f3f6fc, #0c1426);
+  --mat-sys-surface: light-dark(#f3f6fc, #0c1426);
+  --mat-sys-surface-container-lowest: light-dark(#ffffff, #09101f);
+  --mat-sys-surface-container-low: light-dark(#ffffff, #111a30);
+  --mat-sys-surface-container: light-dark(#ffffff, #131e36);
+  --mat-sys-surface-container-high: light-dark(#e6edf9, #1b2845);
+  --mat-sys-surface-container-highest: light-dark(#dce5f6, #22314f);
+  --mat-sys-on-background: light-dark(#0f2147, #e7edfa);
+  --mat-sys-on-surface: light-dark(#0f2147, #e7edfa);
+  --mat-sys-on-surface-variant: light-dark(#4c5b7c, #a9b7d6);
+  --mat-sys-outline-variant: light-dark(#d8e0f0, #2c3a5c);
+
+  // Saldos (UISpecification.md): el color acompaña a la frase y a la dirección, nunca va solo.
+  --balance-positive: light-dark(#17703a, #6fd694);
+  --balance-negative: light-dark(#b3361f, #ff9c85);
 }
 
 body {
-  // Default the application to a light color theme. This can be changed to
-  // `dark` to enable the dark color theme, or to `light dark` to defer to the
-  // user's system settings.
-  color-scheme: light;
-
-  // Set a default background, font and text colors for the application using
-  // Angular Material's system-level CSS variables. Learn more about these
-  // variables at https://material.angular.dev/guide/system-variables
   background-color: var(--mat-sys-surface);
   color: var(--mat-sys-on-surface);
   font: var(--mat-sys-body-medium);
@@ -37,9 +70,109 @@ body {
   margin: 0;
   height: 100%;
 }
-// Colores semánticos de balance (reglas de negocio, UISpecification.md): se usarán en las piezas 3 y 4.
-:root {
-  --balance-positive: #1b873f;
-  --balance-negative: #c62828;
-  --balance-zero: var(--mat-sys-on-surface-variant);
+
+// Botón principal flotante.
+.mat-mdc-fab.mat-mdc-extended-fab.fab {
+  --mat-fab-container-color: var(--app-action);
+  --mat-fab-foreground-color: var(--app-on-action);
+  --mat-fab-small-foreground-color: var(--app-on-action);
+
+  position: fixed;
+  right: 24px;
+  bottom: calc(96px + env(safe-area-inset-bottom));
+  z-index: 2;
+  color: var(--app-on-action);
+
+  @media (min-width: 840px) {
+    bottom: 24px;
+  }
+}
+
+// Filas separadas por línea, sin tarjetas.
+.app-rows .mat-mdc-list-item {
+  --mat-list-active-indicator-shape: 0;
+
+  height: auto;
+  min-height: 72px;
+  padding-block: 8px;
+  border-bottom: 1px solid var(--mat-sys-outline-variant);
+  border-radius: 0;
+}
+
+// La columna de la izquierda (fecha o inicial) no es un ícono: conserva su tamaño.
+.app-rows .mat-mdc-list-item .mdc-list-item__start.monogram {
+  width: 44px;
+  height: 44px;
+  align-self: center;
+}
+
+.app-rows .mat-mdc-list-item .mdc-list-item__start.date {
+  width: 40px;
+  height: auto;
+  align-self: center;
+}
+
+// Pestañas del grupo sobre el encabezado azul.
+.group-tabs {
+  --mat-tab-divider-height: 0;
+
+  .mat-mdc-tab-header {
+    margin-inline: -16px;
+    padding: 0 8px;
+    background: var(--app-brand);
+    border-bottom: 0;
+  }
+
+  .mat-mdc-tab {
+    min-width: 0;
+    padding: 0 12px;
+    border-radius: 8px 8px 0 0;
+    --mat-tab-inactive-label-text-color: var(--app-brand-soft-on-brand);
+    --mat-tab-inactive-hover-label-text-color: var(--app-on-brand);
+    --mat-tab-active-label-text-color: var(--mat-sys-on-surface);
+    --mat-tab-active-hover-label-text-color: var(--mat-sys-on-surface);
+    --mat-tab-active-focus-label-text-color: var(--mat-sys-on-surface);
+    --mat-tab-inactive-focus-label-text-color: var(--app-on-brand);
+  }
+
+  .mat-mdc-tab.mdc-tab--active {
+    background: var(--mat-sys-surface);
+  }
+
+  .mat-mdc-tab .mdc-tab-indicator {
+    display: none;
+  }
+
+  // El foco de teclado debe verse sobre el azul.
+  .mat-mdc-tab:focus-visible {
+    outline: 2px solid var(--app-on-brand);
+    outline-offset: -4px;
+  }
+
+  .mat-mdc-tab.mdc-tab--active:focus-visible {
+    outline-color: var(--mat-sys-primary);
+  }
+}
+
+// El contenido de la pestaña no se desplaza por dentro: desplaza la página, usando todo el alto.
+.group-tabs {
+  .mat-mdc-tab-body.mat-mdc-tab-body-active,
+  .mat-mdc-tab-body.mat-mdc-tab-body-active .mat-mdc-tab-body-content {
+    overflow: visible;
+  }
+
+  .mat-mdc-tab-body-content {
+    padding-top: 16px;
+  }
+}
+
+// Los `select` nativos abren la lista del navegador: Material les fija un texto oscuro que en el
+// tema oscuro no se ve.
+html {
+  --mat-form-field-select-option-text-color: var(--mat-sys-on-surface);
+  --mat-form-field-select-disabled-option-text-color: var(--mat-sys-on-surface-variant);
+}
+
+select option {
+  background-color: var(--mat-sys-surface-container);
 }

@@ -12,7 +12,6 @@ import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
 import { MatListModule } from '@angular/material/list';
 import { AuthService } from '../../core/auth/auth.service';
-import { ProfileReviewFlag } from '../../core/profile/profile-review-flag';
 import { CurrentProfileStore } from '../../core/profile/current-profile.store';
 import { GroupsService } from '../../core/groups/groups.service';
 import {
@@ -29,14 +28,6 @@ import { TEXTS } from '../../shared/texts';
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1>{{ greeting() }}</h1>
-    @if (showReviewHint) {
-      <mat-card appearance="outlined" class="hint">
-        <mat-card-content>{{ texts.home.reviewProfileHint }}</mat-card-content>
-        <mat-card-actions>
-          <a mat-button routerLink="/perfil">{{ texts.home.reviewProfileAction }}</a>
-        </mat-card-actions>
-      </mat-card>
-    }
     @if (invitationsLoadFailed()) {
       <p class="answer-error" role="alert">{{ texts.home.invitationsLoadError }}</p>
     }
@@ -46,7 +37,6 @@ import { TEXTS } from '../../shared/texts';
         @for (invitation of invitations(); track invitation.invitationId) {
           <mat-card appearance="outlined" class="invitation" data-testid="invitation-item">
             <mat-card-header>
-              <mat-icon mat-card-avatar>mail</mat-icon>
               <mat-card-title>{{ invitation.groupName }}</mat-card-title>
               <mat-card-subtitle>{{
                 texts.home.invitedBy(invitation.invitedByName, texts.groups.roles[invitation.role])
@@ -84,10 +74,12 @@ import { TEXTS } from '../../shared/texts';
     @if (groups() !== null) {
       @if (activeGroups().length > 0) {
         <h2 class="section-title">{{ texts.home.groupsTitle }}</h2>
-        <mat-nav-list>
+        <mat-nav-list class="app-rows">
           @for (group of activeGroups(); track group.id) {
             <a mat-list-item data-testid="group-item" [routerLink]="['/grupos', group.id]">
-              <mat-icon matListItemIcon>group</mat-icon>
+              <span matListItemIcon class="monogram" aria-hidden="true">{{
+                initialOf(group)
+              }}</span>
               <span matListItemTitle>{{ group.name }}</span>
               <span matListItemLine
                 >{{ texts.groups.roles[group.role] }} · {{ group.defaultCurrency }}</span
@@ -117,14 +109,16 @@ import { TEXTS } from '../../shared/texts';
           <summary class="section-title">
             {{ texts.home.archivedTitle }} ({{ archivedGroups().length }})
           </summary>
-          <mat-nav-list>
+          <mat-nav-list class="app-rows">
             @for (group of archivedGroups(); track group.id) {
               <a
                 mat-list-item
                 data-testid="archived-group-item"
                 [routerLink]="['/grupos', group.id]"
               >
-                <mat-icon matListItemIcon>inventory_2</mat-icon>
+                <span matListItemIcon class="monogram archived-monogram" aria-hidden="true">{{
+                  initialOf(group)
+                }}</span>
                 <span matListItemTitle>{{ group.name }}</span>
                 <span matListItemLine
                   >{{ texts.groups.roles[group.role] }} · {{ group.defaultCurrency }}</span
@@ -140,27 +134,31 @@ import { TEXTS } from '../../shared/texts';
     h1 {
       font: var(--mat-sys-headline-medium);
     }
-    .hint {
-      margin-bottom: 24px;
-    }
     .invitation {
       margin-bottom: 12px;
+      background: var(--app-brand-soft);
+      border-color: transparent;
+    }
+    /* La esquina recta repite la cuadrícula del logo. */
+    .monogram {
+      display: grid;
+      place-items: center;
+      width: 44px;
+      height: 44px;
+      border-radius: 12px 0 12px 12px;
+      background: var(--app-brand-soft);
+      color: var(--mat-sys-on-surface);
+      font: var(--mat-sys-title-large);
+      font-weight: 700;
+    }
+    .archived-monogram {
+      background: var(--mat-sys-surface-container-highest);
     }
     .answer-error {
       color: var(--mat-sys-error);
     }
     .section-title {
       font: var(--mat-sys-title-medium);
-    }
-    .fab {
-      position: fixed;
-      right: 24px;
-      bottom: calc(96px + env(safe-area-inset-bottom));
-    }
-    @media (min-width: 840px) {
-      .fab {
-        bottom: 24px;
-      }
     }
     .archived {
       margin-top: 24px;
@@ -204,7 +202,6 @@ export class HomeComponent {
   /** Invitaciones cuya última respuesta falló: su tarjeta muestra el error. */
   protected readonly failedInvitationIds = signal<ReadonlySet<string>>(new Set());
   private readonly pendingTasks = inject(PendingTasks);
-  protected readonly showReviewHint = !inject(ProfileReviewFlag).isReviewed();
   protected readonly greeting = computed(() => {
     const state = this.session();
     const name =
@@ -218,6 +215,11 @@ export class HomeComponent {
     void this.loadGroups();
     // PendingTasks: whenStable (y la app) esperan a que lleguen las invitaciones.
     void this.pendingTasks.run(() => this.loadInvitations());
+  }
+
+  protected initialOf(group: GroupSummary): string {
+    // Por puntos de código: un nombre que empieza con emoji no queda partido.
+    return (Array.from(group.name.trim())[0] ?? '').toLocaleUpperCase('es');
   }
 
   protected answer(invitationId: string, answer: 'accept' | 'decline'): void {
