@@ -16,6 +16,8 @@ export interface NewExpense {
   paidBy: UserId;
   amount: Money;
   expenseDate: Date;
+  /** Hora "de pared" del gasto (HH:MM, 24 h, sin zona horaria); solo se muestra y ordena. */
+  expenseTime: string | null;
   participants: UserId[];
   /** Solo en un reparto EXACT_AMOUNT: la parte de cada participante, ya validada. */
   exactShares?: SplitShare[];
@@ -30,6 +32,7 @@ const DESCRIPTION_MAX_LENGTH = 500;
 /** Tasa 1 escrita como decimal ("1", "1.000000"). */
 const RATE_ONE = /^1(?:\.0+)?$/;
 /** El día del gasto a las 00:00 Z (con o sin milisegundos). */
+const TIME_OF_DAY = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const DAY_AT_MIDNIGHT_UTC = /^(\d{4}-\d{2}-\d{2})T00:00:00(?:\.000)?Z$/;
 
 /**
@@ -59,7 +62,11 @@ export function validateNewExpense(input: unknown, groupCurrency: string): NewEx
   if (expenseDate === null) {
     issues.push({ field: 'expenseDate', reason: 'must_be_day_at_midnight_utc' });
   }
-  if (issues.length > 0 || paidBy === null || expenseDate === null) {
+  const expenseTime = parseExpenseTime(body.expenseTime);
+  if (expenseTime === undefined) {
+    issues.push({ field: 'expenseTime', reason: 'must_be_hh_mm' });
+  }
+  if (issues.length > 0 || paidBy === null || expenseDate === null || expenseTime === undefined) {
     throw new ValidationException(issues);
   }
 
@@ -78,6 +85,7 @@ export function validateNewExpense(input: unknown, groupCurrency: string): NewEx
     paidBy: UserId.fromString(paidBy),
     amount,
     expenseDate,
+    expenseTime,
     participants: split.participants,
     ...(split.type === 'EXACT_AMOUNT' ? { exactShares: parseExactShares(split, amount) } : {}),
     ...(split.type === 'PERCENTAGE'
@@ -85,6 +93,14 @@ export function validateNewExpense(input: unknown, groupCurrency: string): NewEx
       : {}),
     ...(split.type === 'SHARES' ? { weightedShares: parseWeightedShares(split, amount) } : {}),
   };
+}
+
+/** Ausente o `null` es "sin hora"; `undefined` en el resultado significa formato inválido. */
+function parseExpenseTime(value: unknown): string | null | undefined {
+  if (value === undefined || value === null) {
+    return null;
+  }
+  return typeof value === 'string' && TIME_OF_DAY.test(value) ? value : undefined;
 }
 
 function parseDayAtMidnightUtc(value: unknown): Date | null {

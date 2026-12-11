@@ -113,6 +113,7 @@ CREATE TABLE expenses (
   converted_amount TEXT NOT NULL,
   calculation_profile_version INTEGER NOT NULL,
   expense_date TEXT NOT NULL,
+  expense_time TEXT CHECK (expense_time IS NULL OR expense_time GLOB '[0-2][0-9]:[0-5][0-9]'),
   created_by TEXT NOT NULL REFERENCES users (id),
   status TEXT NOT NULL CHECK (status IN ('ACTIVE', 'ARCHIVED', 'DELETED')),
   created_at TEXT NOT NULL,

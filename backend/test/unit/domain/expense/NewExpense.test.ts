@@ -98,4 +98,23 @@ describe('validateNewExpense', () => {
       );
     }
   });
+
+  it('shouldAcceptAMissingOrNullExpenseTimeAsNull', () => {
+    expect(validateNewExpense(validBody(), 'COP').expenseTime).toBeNull();
+    expect(validateNewExpense(validBody({ expenseTime: null }), 'COP').expenseTime).toBeNull();
+  });
+
+  it('shouldAcceptAnExpenseTimeInHoursAndMinutes', () => {
+    for (const expenseTime of ['00:00', '09:05', '23:59']) {
+      expect(validateNewExpense(validBody({ expenseTime }), 'COP').expenseTime).toBe(expenseTime);
+    }
+  });
+
+  it('shouldRejectAnExpenseTimeThatIsNotHhMm', () => {
+    for (const expenseTime of ['24:00', '9:5', '12:60', '12:00:00', '', 930, true]) {
+      expect(issuesOf(validBody({ expenseTime })), String(expenseTime)).toEqual([
+        { field: 'expenseTime', reason: 'must_be_hh_mm' },
+      ]);
+    }
+  });
 });

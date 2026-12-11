@@ -55,7 +55,10 @@ export interface ExpenseRepository {
     idempotencyKey: string,
     fingerprint: string,
   ): Promise<ExpenseCreationResult>;
-  /** Gastos del grupo por estado por `expenseDate` descendente y luego por id descendente. */
+  /**
+   * Gastos del grupo por estado, por `expenseDate` descendente, luego por `expenseTime`
+   * descendente (sin hora cuenta como 00:00) y luego por id descendente.
+   */
   listActive(groupId: GroupId): Promise<Expense[]>;
   listDeleted(groupId: GroupId): Promise<Expense[]>;
   /** El gasto activo con ese id, solo si es de ese grupo; si no, `null`. */

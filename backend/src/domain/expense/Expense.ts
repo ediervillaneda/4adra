@@ -18,6 +18,7 @@ export interface ExpenseProps {
   amount: Money;
   exchangeRate: string;
   expenseDate: Date;
+  expenseTime: string | null;
   splitType: SplitType;
   shares: SplitShare[];
   calculationProfile: CalculationProfileRef;
@@ -103,6 +104,10 @@ export class Expense {
     return this.props.expenseDate;
   }
 
+  get expenseTime(): string | null {
+    return this.props.expenseTime;
+  }
+
   get splitType(): SplitType {
     return this.props.splitType;
   }
@@ -140,7 +145,14 @@ function expenseFields(
   data: NewExpense,
 ): Pick<
   ExpenseProps,
-  'title' | 'description' | 'paidBy' | 'amount' | 'expenseDate' | 'splitType' | 'shares'
+  | 'title'
+  | 'description'
+  | 'paidBy'
+  | 'amount'
+  | 'expenseDate'
+  | 'expenseTime'
+  | 'splitType'
+  | 'shares'
 > {
   return {
     title: data.title,
@@ -148,6 +160,7 @@ function expenseFields(
     paidBy: data.paidBy,
     amount: data.amount,
     expenseDate: data.expenseDate,
+    expenseTime: data.expenseTime,
     splitType: data.exactShares
       ? 'EXACT_AMOUNT'
       : data.percentageShares

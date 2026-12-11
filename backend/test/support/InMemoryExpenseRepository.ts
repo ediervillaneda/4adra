@@ -42,6 +42,7 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
       amount: expense.amount,
       exchangeRate: expense.exchangeRate,
       expenseDate: expense.expenseDate,
+      expenseTime: expense.expenseTime,
       splitType: expense.splitType,
       shares: [...expense.shares],
       calculationProfile: expense.calculationProfile,
@@ -126,6 +127,7 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
         .sort(
           (a, b) =>
             b.expenseDate.getTime() - a.expenseDate.getTime() ||
+            (b.expenseTime ?? '00:00').localeCompare(a.expenseTime ?? '00:00') ||
             b.id.toString().localeCompare(a.id.toString()),
         ),
     );
