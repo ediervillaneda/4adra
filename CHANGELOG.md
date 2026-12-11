@@ -14,6 +14,8 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.9.3] - 2026-12-11
+
 ### Añadido
 - Editar el grupo ahora es un lápiz discreto junto a la descripción (o al nombre, si no tiene descripción) y ya no un botón con texto.
 - "Gastos eliminados" pasa de botón a una pestaña con icono de papelera, a la derecha de Miembros. Ya no existe la ruta `/grupos/:id/gastos/eliminados`; restaurar un gasto actualiza el total del encabezado.
