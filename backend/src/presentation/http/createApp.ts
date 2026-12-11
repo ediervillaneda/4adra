@@ -1,7 +1,8 @@
-import { DiscardSettlementUseCase } from '../../application/settlement/DiscardSettlementUseCase';
+import { CancelSettlementUseCase } from '../../application/settlement/CancelSettlementUseCase';
 import { ConfirmSettlementUseCase } from '../../application/settlement/ConfirmSettlementUseCase';
 import { CreateSettlementUseCase } from '../../application/settlement/CreateSettlementUseCase';
 import { ListSettlementsUseCase } from '../../application/settlement/ListSettlementsUseCase';
+import { RejectSettlementUseCase } from '../../application/settlement/RejectSettlementUseCase';
 import {
   createGetSettlementsHandler,
   createPostSettlementTransitionHandler,
@@ -108,8 +109,8 @@ export interface AppDependencies {
   createSettlementUseCase: CreateSettlementUseCase;
   listSettlementsUseCase: ListSettlementsUseCase;
   confirmSettlementUseCase: ConfirmSettlementUseCase;
-  cancelSettlementUseCase: DiscardSettlementUseCase;
-  rejectSettlementUseCase: DiscardSettlementUseCase;
+  cancelSettlementUseCase: CancelSettlementUseCase;
+  rejectSettlementUseCase: RejectSettlementUseCase;
   getSettlementSuggestionsUseCase: GetSettlementSuggestionsUseCase;
   getExpenseUseCase: GetExpenseUseCase;
   /** Rutas de Better Auth (`/api/auth/*`): login con Google, callback, sesión, cierre. */

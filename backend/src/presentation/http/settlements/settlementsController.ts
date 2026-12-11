@@ -1,8 +1,9 @@
-import { DiscardSettlementUseCase } from '../../../application/settlement/DiscardSettlementUseCase';
 import { Context, Handler } from 'hono';
+import { CancelSettlementUseCase } from '../../../application/settlement/CancelSettlementUseCase';
 import { ConfirmSettlementUseCase } from '../../../application/settlement/ConfirmSettlementUseCase';
 import { CreateSettlementUseCase } from '../../../application/settlement/CreateSettlementUseCase';
 import { ListSettlementsUseCase } from '../../../application/settlement/ListSettlementsUseCase';
+import { RejectSettlementUseCase } from '../../../application/settlement/RejectSettlementUseCase';
 import { SettlementWriteCommand } from '../../../application/settlement/SettlementWrites';
 import { AppEnv } from '../AppEnv';
 import { readJsonBody } from '../readJsonBody';
@@ -44,7 +45,7 @@ export function createGetSettlementsHandler(
 }
 
 export function createPostSettlementTransitionHandler(
-  useCase: ConfirmSettlementUseCase | DiscardSettlementUseCase,
+  useCase: ConfirmSettlementUseCase | CancelSettlementUseCase | RejectSettlementUseCase,
 ): Handler<AppEnv, TransitionPath> {
   return async (c) => {
     const payment = await useCase.execute({

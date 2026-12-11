@@ -170,7 +170,7 @@ Convención de columnas: **Estados** asume siempre `Loading/Content/Empty/Error`
 
 Balances, sugerencias, historial y formulario de pago comparten las etiquetas de quienes ya no son miembros activos. Se usa «un exmiembro» si hay una sola persona y se numera por `UserId` ascendente si hay varias. Se cuenta a todos los exmiembros que aparecen en la respuesta de balances o en un pago, incluso si solo figuran en un pago pendiente. El formulario ofrece a los miembros activos y a quienes aparecen en balances. Las frases de cada transferencia pueden ocupar varias líneas en celular.
 
-El historial se recarga al registrar un pago y cuando la API rechaza una confirmación, cancelación o rechazo. El diálogo muestra el mensaje de error y el historial presenta el estado actualizado. Si falla la recarga después de registrar, el pago recién guardado sigue visible y «Registrar pago» queda deshabilitado hasta que se pueda volver a cargar el historial.
+El historial se recarga al registrar un pago y cuando la API rechaza una confirmación, cancelación o rechazo. Si el servidor devuelve `STALE_VERSION` o `INVALID_SETTLEMENT_STATE`, el diálogo se cierra y el historial muestra el mensaje de error. Para los demás errores, el diálogo sigue abierto y muestra el mensaje. Si falla la recarga después de registrar, el pago recién guardado sigue visible y «Registrar pago» queda deshabilitado hasta que se pueda volver a cargar el historial.
 
 ### Fase 2 — Motor configurable
 

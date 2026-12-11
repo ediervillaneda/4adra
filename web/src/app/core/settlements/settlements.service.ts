@@ -52,8 +52,12 @@ export class SettlementsService {
   }
 }
 
-export function settlementErrorMessage(error: unknown): string {
+export function settlementErrorCode(error: unknown): string | undefined {
   const body =
     error instanceof HttpErrorResponse ? (error.error as Partial<ApiErrorEnvelope> | null) : null;
-  return TEXTS.settlements.errors[body?.error?.code ?? ''] ?? TEXTS.errors.generic;
+  return body?.error?.code;
+}
+
+export function settlementErrorMessage(error: unknown): string {
+  return TEXTS.settlements.errors[settlementErrorCode(error) ?? ''] ?? TEXTS.errors.generic;
 }

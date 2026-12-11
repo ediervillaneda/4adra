@@ -1,7 +1,8 @@
-import { DiscardSettlementUseCase } from '../../src/application/settlement/DiscardSettlementUseCase';
+import { CancelSettlementUseCase } from '../../src/application/settlement/CancelSettlementUseCase';
 import { ConfirmSettlementUseCase } from '../../src/application/settlement/ConfirmSettlementUseCase';
 import { CreateSettlementUseCase } from '../../src/application/settlement/CreateSettlementUseCase';
 import { ListSettlementsUseCase } from '../../src/application/settlement/ListSettlementsUseCase';
+import { RejectSettlementUseCase } from '../../src/application/settlement/RejectSettlementUseCase';
 import { SettlementWrites } from '../../src/application/settlement/SettlementWrites';
 import { InMemorySettlementRepository } from './InMemorySettlementRepository';
 import { GetExpenseUseCase } from '../../src/application/expense/GetExpenseUseCase';
@@ -63,8 +64,8 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   createSettlementUseCase: CreateSettlementUseCase;
   listSettlementsUseCase: ListSettlementsUseCase;
   confirmSettlementUseCase: ConfirmSettlementUseCase;
-  cancelSettlementUseCase: DiscardSettlementUseCase;
-  rejectSettlementUseCase: DiscardSettlementUseCase;
+  cancelSettlementUseCase: CancelSettlementUseCase;
+  rejectSettlementUseCase: RejectSettlementUseCase;
   getSettlementSuggestionsUseCase: GetSettlementSuggestionsUseCase;
   getExpenseUseCase: GetExpenseUseCase;
 } {
@@ -146,8 +147,8 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
     createSettlementUseCase: new CreateSettlementUseCase(settlementWrites, generateId, now),
     listSettlementsUseCase: new ListSettlementsUseCase(groups, settlements),
     confirmSettlementUseCase: new ConfirmSettlementUseCase(settlementWrites, now),
-    cancelSettlementUseCase: new DiscardSettlementUseCase(settlementWrites, 'cancel'),
-    rejectSettlementUseCase: new DiscardSettlementUseCase(settlementWrites, 'reject'),
+    cancelSettlementUseCase: new CancelSettlementUseCase(settlementWrites),
+    rejectSettlementUseCase: new RejectSettlementUseCase(settlementWrites),
     getSettlementSuggestionsUseCase: new GetSettlementSuggestionsUseCase(
       getGroupBalancesUseCase,
       new MinimumTransactionsStrategy(),

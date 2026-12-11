@@ -17,6 +17,7 @@ import { BalancesService } from '../../core/balances/balances.service';
 import { GroupsService } from '../../core/groups/groups.service';
 import {
   SettlementAction,
+  settlementErrorCode,
   settlementErrorMessage,
   SettlementsService,
 } from '../../core/settlements/settlements.service';
@@ -49,6 +50,9 @@ import {
           </button>
         }
       </div>
+      @if (transitionError(); as error) {
+        <p role="alert">{{ error }}</p>
+      }
       @if (loading()) {
         <p role="status">{{ texts.loading }}</p>
       } @else if (failed()) {
@@ -150,6 +154,7 @@ export class SettlementListComponent implements OnInit {
   protected readonly payments = signal<Settlement[]>([]);
   protected readonly loading = signal(false);
   protected readonly failed = signal(false);
+  protected readonly transitionError = signal<string | null>(null);
   protected readonly formatDate = formatPaymentDate;
   private readonly balances = signal<BalanceMember[]>([]);
   private readonly members = signal<SettlementPerson[]>([]);
@@ -226,6 +231,7 @@ export class SettlementListComponent implements OnInit {
   }
 
   protected transition(payment: Settlement, action: SettlementAction): void {
+    this.transitionError.set(null);
     const key = crypto.randomUUID();
     this.dialogs.open<ConfirmDialogComponent, ConfirmDialogData, true>(ConfirmDialogComponent, {
       data: {
@@ -239,7 +245,13 @@ export class SettlementListComponent implements OnInit {
           } catch (error) {
             this.payments.set([]);
             this.load();
-            throw new Error(settlementErrorMessage(error), { cause: error });
+            const code = settlementErrorCode(error);
+            const message = settlementErrorMessage(error);
+            if (code === 'STALE_VERSION' || code === 'INVALID_SETTLEMENT_STATE') {
+              this.transitionError.set(message);
+              return;
+            }
+            throw new Error(message, { cause: error });
           }
         },
       },

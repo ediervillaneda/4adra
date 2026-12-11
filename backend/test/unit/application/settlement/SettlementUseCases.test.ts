@@ -275,7 +275,7 @@ it('shouldDiscardWithoutAllowanceAndReplayBothTerminalResultsAfterRestrictionsCh
   expect(await s.rejectSettlementUseCase.execute(reject)).toEqual(rejected);
 });
 
-it('shouldExposeCancellationOnlyToThePayerOrTheRecipientAndOwnersForAForemerPayer', async () => {
+it('shouldExposeCancellationOnlyToThePayerOrTheRecipientAndOwnersForAFormerPayer', async () => {
   const s = await settlementScenario();
   const groupId = GroupId.fromString(s.groupId);
   s.addMember(s.groupId, 'usr_other_owner', 'Owner2', 'OWNER');
