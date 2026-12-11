@@ -174,7 +174,7 @@ describe('GroupDetailComponent', () => {
     expect(tabLabels(element)).toEqual([
       ['Gastos', true],
       ['Balances', false],
-      ['Liquidaciones', false],
+      ['Pagos', false],
       ['Miembros', false],
     ]);
     expect(element.textContent).toContain('Todavía no hay gastos');

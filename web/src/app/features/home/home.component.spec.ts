@@ -4,7 +4,6 @@ import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { HomeComponent } from './home.component';
 import { AuthService, SessionState } from '../../core/auth/auth.service';
-import { ProfileReviewFlag } from '../../core/profile/profile-review-flag';
 import { CurrentProfileStore } from '../../core/profile/current-profile.store';
 import { GroupsService } from '../../core/groups/groups.service';
 import {
@@ -16,7 +15,6 @@ import { GroupSummary, ReceivedInvitation, UserProfile } from '../../shared/api'
 import { ANA_PROFILE } from '../../core/profile/profile.fixtures';
 
 interface RenderOptions {
-  reviewed?: boolean;
   profile?: UserProfile | null;
   groups?: GroupSummary[];
   invitations?: ReceivedInvitation[];
@@ -64,7 +62,6 @@ async function render(options: RenderOptions = {}): Promise<HTMLElement> {
     providers: [
       provideRouter([]),
       { provide: AuthService, useValue: { session } },
-      { provide: ProfileReviewFlag, useValue: { isReviewed: () => options.reviewed ?? true } },
       {
         provide: CurrentProfileStore,
         useValue: { profile: signal(options.profile ?? null), load: () => Promise.resolve() },
@@ -113,12 +110,6 @@ describe('HomeComponent', () => {
     const element = await render({ profile: { ...ANA_PROFILE, displayName: 'Anita' } });
 
     expect(element.textContent).toContain('Hola, Anita');
-  });
-
-  it('homeShouldShowReviewProfileHintUntilProfileSaved', async () => {
-    expect((await render({ reviewed: false })).textContent).toContain('Revisa tu perfil');
-    TestBed.resetTestingModule();
-    expect((await render({ reviewed: true })).textContent).not.toContain('Revisa tu perfil');
   });
 
   it('homeShouldListGroupsWithNameRoleAndCurrency', async () => {

@@ -1,12 +1,24 @@
 # Marca de 4adra
 
-**Logo:** monograma "4a" sobre una cuadrícula de 2×2, que alude a que las cuentas "cuadran". El "4" va en blanco y la "a" en menta, sobre fondo verde-azulado.
+**Logo:** monograma "4a" sobre una cuadrícula de 2×2, que alude a que las cuentas "cuadran". El "4" va en blanco y la "a" en azul claro, sobre fondo azul.
 
-| Color | Hex |
-|---|---|
-| Verde-azulado (primario) | `#00796B` |
-| Menta | `#B2DFDB` |
-| Blanco | `#FFFFFF` |
+| Rol | Claro | Oscuro |
+|---|---|---|
+| Marca (barra, logo) | `#1F4FC4` | barra `#17398F`, logo `#1F4FC4` |
+| Acción (`primary`) | `#1F4FC4` | `#A9C1FF` |
+| Azul claro (selección, "a" del logo) | `#C9DAF8` | `#233A73` (selección) |
+| Fondo | `#F3F6FC` | `#0C1426` |
+| Superficie | `#FFFFFF` | `#131E36` |
+| Texto | `#0F2147` | `#E7EDFA` |
+| Texto secundario | `#4C5B7C` | `#A9B7D6` |
+| A favor | `#17703A` | `#6FD694` |
+| En contra | `#B3361F` | `#FF9C85` |
+
+- **Tipografía:** Schibsted Grotesk.
+- **Íconos de interfaz:** Material Symbols Outlined, siempre con el color del texto que acompañan; sin colores propios.
+- **Verde y rojo** significan saldo; no se usan como adorno.
+- **Imágenes** (fotos de perfil): sin filtros ni tintes en ningún tema.
+- Los colores viven en `web/src/styles.scss`. La paleta Material (`_theme-colors.scss`) sale de la semilla `#1F4FC4` con `ng generate @angular/material:theme-color`.
 
 - **Fuente de verdad:** `web/public/icons/icon.svg`. Es un vector redibujado a partir de `logo-original-ia.png`, la imagen generada con IA que se eligió entre 4 propuestas.
 - `web/src/app/shared/brand-logo.component.ts` repite la misma geometría en línea.

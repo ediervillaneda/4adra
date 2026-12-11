@@ -14,6 +14,22 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+### Cambiado
+
+- Identidad visual: el azul reemplaza al verde-azulado (también en logo e íconos) y la tipografía pasa a Schibsted Grotesk.
+- Balances dibuja cada saldo desde un eje en cero.
+- "Volver al grupo" es una flecha arriba a la izquierda; "Editar" y "Eliminar" de un gasto se ven como botones.
+- El detalle del grupo lleva encabezado azul con las pestañas. "Liquidaciones" pasa a llamarse "Pagos" y "Quién paga a quién", "Para quedar al día".
+- Gastos muestra la fecha en columna, los grupos muestran su inicial y los botones principales flotan abajo.
+
+### Añadido
+
+- Temas claro y oscuro, con selector en "Mi perfil".
+
+### Quitado
+
+- El aviso "Revisa tu perfil" de Inicio.
+
 ## [0.9.0] - 2026-12-11
 
 ### Agregado

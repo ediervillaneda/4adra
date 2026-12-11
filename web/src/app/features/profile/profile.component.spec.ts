@@ -4,7 +4,6 @@ import { MatSnackBar } from '@angular/material/snack-bar';
 import { ProfileComponent } from './profile.component';
 import { ProfileService, ProfileValidationError } from '../../core/profile/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { ProfileReviewFlag } from '../../core/profile/profile-review-flag';
 import { CurrentProfileStore } from '../../core/profile/current-profile.store';
 import { ANA_PROFILE } from '../../core/profile/profile.fixtures';
 
@@ -12,7 +11,6 @@ interface Fakes {
   getProfile: ReturnType<typeof vi.fn>;
   updateProfile: ReturnType<typeof vi.fn>;
   signOut: ReturnType<typeof vi.fn>;
-  markReviewed: ReturnType<typeof vi.fn>;
   openSnackBar: ReturnType<typeof vi.fn>;
   setProfile: ReturnType<typeof vi.fn>;
 }
@@ -26,7 +24,6 @@ async function render(fakes: Fakes): Promise<ComponentFixture<ProfileComponent>>
         useValue: { getProfile: fakes.getProfile, updateProfile: fakes.updateProfile },
       },
       { provide: AuthService, useValue: { signOut: fakes.signOut } },
-      { provide: ProfileReviewFlag, useValue: { markReviewed: fakes.markReviewed } },
       { provide: MatSnackBar, useValue: { open: fakes.openSnackBar } },
       { provide: CurrentProfileStore, useValue: { set: fakes.setProfile } },
     ],
@@ -43,7 +40,6 @@ function newFakes(): Fakes {
     getProfile: vi.fn().mockResolvedValue(ANA_PROFILE),
     updateProfile: vi.fn(),
     signOut: vi.fn().mockResolvedValue(undefined),
-    markReviewed: vi.fn(),
     openSnackBar: vi.fn(),
     setProfile: vi.fn(),
   };
@@ -95,7 +91,6 @@ describe('ProfileComponent', () => {
     expect(fakes.openSnackBar).toHaveBeenCalledWith('Perfil guardado', undefined, {
       duration: 3000,
     });
-    expect(fakes.markReviewed).toHaveBeenCalled();
     expect(fakes.setProfile).toHaveBeenCalledWith({ ...ANA_PROFILE, displayName: 'Ana P.' });
   });
 
@@ -111,7 +106,6 @@ describe('ProfileComponent', () => {
     const field = input(fixture, 'timeZone').closest('mat-form-field') as HTMLElement;
     expect(field.textContent).toContain('Zona horaria no válida.');
     expect(input(fixture, 'timeZone').value).toBe('Marte/Olympus');
-    expect(fakes.markReviewed).not.toHaveBeenCalled();
   });
 
   it('componentShouldNotCallApiWhenNameIsBlank', async () => {
