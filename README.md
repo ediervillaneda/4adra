@@ -8,7 +8,7 @@ Plataforma para administrar gastos compartidos entre personas (grupos, balances,
 
 ## Estado actual
 
-Versión **0.9.0** en producción: primera versión funcional, ahora en **fase de pruebas**. Detalle por versión en `CHANGELOG.md`.
+Versión **0.9.2** en producción: primera versión funcional (0.9.0) más la identidad azul, los temas claro y oscuro (0.9.1) y el gasto total por grupo (0.9.2), en **fase de pruebas**. Detalle por versión en `CHANGELOG.md`.
 
 - **Grupos:** crear, invitar por correo o enlace, roles, salir, remover y archivar.
 - **Gastos:** reparto en partes iguales, por montos exactos, porcentajes o partes; editar, eliminar y restaurar.

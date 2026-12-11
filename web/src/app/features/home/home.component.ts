@@ -207,7 +207,8 @@ export class HomeComponent {
     const name =
       this.currentProfile.profile()?.displayName ??
       (state.status === 'authenticated' ? state.user.name : '');
-    return TEXTS.home.greeting(name);
+    // Solo el primer nombre del que está en Mi perfil (o el de Google mientras carga).
+    return TEXTS.home.greeting(name.trim().split(/\s+/)[0]);
   });
 
   constructor() {

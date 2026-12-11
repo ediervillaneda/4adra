@@ -112,6 +112,12 @@ describe('HomeComponent', () => {
     expect(element.textContent).toContain('Hola, Anita');
   });
 
+  it('homeShouldGreetWithOnlyTheFirstName', async () => {
+    const element = await render({ profile: { ...ANA_PROFILE, displayName: ' Ana  María Pérez' } });
+
+    expect(element.querySelector('h1')?.textContent?.trim()).toBe('Hola, Ana');
+  });
+
   it('homeShouldListGroupsWithNameRoleAndCurrency', async () => {
     const element = await render({
       groups: [

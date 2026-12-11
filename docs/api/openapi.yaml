@@ -487,6 +487,10 @@ components:
           format: date-time
         isDirty:
           type: boolean
+        totalExpenses:
+          allOf:
+            - $ref: '#/components/schemas/Money'
+          description: Suma de los gastos activos, en la moneda del grupo.
         members:
           type: array
           items:
