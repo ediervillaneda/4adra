@@ -1,3 +1,4 @@
+import { RateLimiter, RateLimiters } from '../../src/presentation/http/middleware/rateLimit';
 import { CancelSettlementUseCase } from '../../src/application/settlement/CancelSettlementUseCase';
 import { ConfirmSettlementUseCase } from '../../src/application/settlement/ConfirmSettlementUseCase';
 import { CreateSettlementUseCase } from '../../src/application/settlement/CreateSettlementUseCase';
@@ -39,6 +40,7 @@ import { InMemoryUserRepository } from './InMemoryUserRepository';
 
 /** Casos de uso de grupos sobre repositorios en memoria, para armar AppDependencies en pruebas. */
 export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-12T15:00:00Z')): {
+  rateLimiters: RateLimiters;
   createGroupUseCase: CreateGroupUseCase;
   listMyGroupsUseCase: ListMyGroupsUseCase;
   getGroupUseCase: GetGroupUseCase;
@@ -86,7 +88,11 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   let sequence = 0;
   const generateId = (): string => `set_${String((sequence += 1))}`;
   const settlementWrites = new SettlementWrites(getGroupBalancesUseCase, settlements, generateId);
+  const unlimited: RateLimiter = {
+    limit: (): Promise<{ success: boolean }> => Promise.resolve({ success: true }),
+  };
   return {
+    rateLimiters: { anonymous: unlimited, reads: unlimited, mutations: unlimited },
     createGroupUseCase: new CreateGroupUseCase(
       groups,
       users,

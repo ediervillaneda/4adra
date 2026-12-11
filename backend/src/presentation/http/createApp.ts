@@ -15,6 +15,7 @@ import { authenticateMiddleware } from './middleware/authenticate';
 import { auditTrailMiddleware } from './middleware/auditTrail';
 import { handleError } from './middleware/errorHandler';
 import { errorEnvelope } from './responseEnvelope';
+import { authRoutesRateLimit, RateLimiters, userRateLimit } from './middleware/rateLimit';
 import { createGetMeHandler, createPatchMeHandler } from './users/meController';
 import {
   createGetGroupHandler,
@@ -116,19 +117,28 @@ export interface AppDependencies {
   /** Rutas de Better Auth (`/api/auth/*`): login con Google, callback, sesión, cierre. */
   authHandler: (request: Request) => Promise<Response>;
   generateRequestId: () => string;
+  rateLimiters: RateLimiters;
 }
 
 export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   const app = new Hono<AppEnv>().basePath('/api');
 
   app.use(requestIdMiddleware(dependencies.generateRequestId));
+  app.use('/auth/*', authRoutesRateLimit(dependencies.rateLimiters));
   app.on(['GET', 'POST'], '/auth/*', (c) => dependencies.authHandler(c.req.raw));
 
   app.use(
     '/v1/*',
     auditTrailMiddleware(dependencies.auditLogWriter, () => new Date()),
   );
-  app.use('/v1/*', authenticateMiddleware(dependencies.authenticationProvider));
+  app.use(
+    '/v1/*',
+    authenticateMiddleware(
+      dependencies.authenticationProvider,
+      dependencies.rateLimiters.anonymous,
+    ),
+  );
+  app.use('/v1/*', userRateLimit(dependencies.rateLimiters));
   app.get('/v1/me', createGetMeHandler(dependencies.getCurrentUserProfileUseCase));
   app.patch('/v1/me', createPatchMeHandler(dependencies.updateCurrentUserProfileUseCase));
   app.post('/v1/groups', createPostGroupsHandler(dependencies.createGroupUseCase));

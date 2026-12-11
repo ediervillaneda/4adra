@@ -78,13 +78,15 @@ export interface GroupRepository {
   ): Promise<GroupUpdateResult>;
   /**
    * El actor (Owner activo) archiva el grupo: sube la versión en uno y actualiza `updatedAt`. Si ya
-   * estaba archivado, lo devuelve igual. La escritura comprueba el permiso y la revisión del balance.
+   * estaba archivado, lo devuelve igual. La escritura comprueba el permiso y la revisión del balance, y cancela (con auditoría) los pagos
+   * pendientes: en un grupo archivado ya no se podrían resolver.
    */
   archive(
     groupId: GroupId,
     actorId: UserId,
     at: Date,
     revision: BalanceRevision,
+    requestId: string,
   ): Promise<GroupArchiveResult>;
   /** El grupo, sin importar quién lo pide; si no existe, `null`. */
   findById(groupId: GroupId): Promise<Group | null>;

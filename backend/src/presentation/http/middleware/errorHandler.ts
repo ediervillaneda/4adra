@@ -4,6 +4,7 @@ import { AppEnv } from '../AppEnv';
 import { DomainError } from '../../../domain/errors/DomainError';
 import { ValidationException } from '../../../domain/errors/ValidationException';
 import { errorEnvelope } from '../responseEnvelope';
+import { RATE_LIMIT_PERIOD_SECONDS } from './rateLimit';
 
 const STATUS_BY_CODE: Record<string, ContentfulStatusCode> = {
   UNAUTHENTICATED: 401,
@@ -35,6 +36,7 @@ const STATUS_BY_CODE: Record<string, ContentfulStatusCode> = {
   SETTLEMENT_NOT_FOUND: 404,
   SETTLEMENT_AMOUNT_EXCEEDS_DEBT: 409,
   INVALID_SETTLEMENT_STATE: 409,
+  RATE_LIMITED: 429,
 };
 
 /** Traduce errores a HTTP con el sobre estándar; nunca filtra detalles internos. */
@@ -43,6 +45,9 @@ export function handleError(error: unknown, c: Context<AppEnv>): Response {
 
   if (error instanceof DomainError) {
     const status = STATUS_BY_CODE[error.code] ?? 400;
+    if (status === 429) {
+      c.header('retry-after', String(RATE_LIMIT_PERIOD_SECONDS));
+    }
     const details = error instanceof ValidationException ? [...error.details] : undefined;
     return c.json(errorEnvelope(error.code, error.message, requestId, details), status);
   }

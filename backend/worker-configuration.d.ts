@@ -10,6 +10,9 @@ interface __BaseEnv_Env {
 	GOOGLE_CLIENT_SECRET: string;
 	TRUSTED_ORIGINS: string;
 	DEV_LOGIN_EMAIL: string;
+	ANONYMOUS_LIMITER: RateLimit;
+	MUTATION_LIMITER: RateLimit;
+	READ_LIMITER: RateLimit;
 }
 declare namespace Cloudflare {
 	interface GlobalProps {

@@ -61,7 +61,9 @@ Validar esquema JSON, tipos, límites, campos permitidos, monedas ISO-4217, impo
 
 Registrar, confirmar, cancelar y rechazar pagos requieren `Idempotency-Key` (UUID, única por actor entre las mutaciones de liquidaciones). Toda transición exige `If-Match` y D1 comprueba que el pago siga pendiente con esa versión. Al registrar y confirmar, D1 también comprueba los gastos activos con sus versiones y los pagos confirmados usados para validar el saldo. El batch aplica el cambio y registra su auditoría.
 
-Límites por defecto (ADR-011, ajustables vía `appSettings` sin cambio de código): adjuntos en `image/jpeg`, `image/png`, `image/webp` o `application/pdf`, máximo 10 MB por archivo y 5 adjuntos activos por gasto. Rate limiting por defecto: 60 solicitudes/minuto por usuario autenticado en mutaciones, 300/minuto en lecturas, y 20/minuto por IP en rutas no autenticadas; exceder el límite responde `429 RATE_LIMITED`.
+Límites por defecto (ADR-011, ajustables vía `appSettings` sin cambio de código): adjuntos en `image/jpeg`, `image/png`, `image/webp` o `application/pdf`, máximo 10 MB por archivo y 5 adjuntos activos por gasto. Rate limiting por defecto: 60 solicitudes/minuto por usuario autenticado en mutaciones, 300/minuto en lecturas, y 20/minuto por IP en rutas no autenticadas; exceder el límite responde `429 RATE_LIMITED` con `Retry-After: 60`.
+
+Se aplican con los bindings de Rate Limiting de Workers (`ratelimits` en `backend/wrangler.jsonc`; las cifras se cambian ahí). El contador es por ubicación de Cloudflare y aproximado. En `/api/auth/get-session`, que la PWA consulta continuamente, se usa el límite de lecturas por IP.
 
 ## Protección de datos
 

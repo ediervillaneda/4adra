@@ -21,7 +21,7 @@ Un usuario puede crear y pertenecer a grupos, registrar gastos y confirmar liqui
 
 Para salir del grupo o ser removido, el miembro debe tener un balance exactamente en cero. Un saldo a favor y una deuda bloquean ambas operaciones con `MEMBER_HAS_BALANCE`. Solo cuentan los gastos activos y los pagos confirmados. Se permite salir con un pago pendiente si el balance es cero. El pago pendiente no puede confirmarse mientras el balance no lo permita y puede cancelarse o rechazarse según los permisos vigentes.
 
-Un grupo debe conservar al menos un propietario, puede tener administradores, gastos y archivarse; archivarlo conserva sus registros. Solo un Owner puede archivarlo y todos los balances, incluidos los de exmiembros, deben estar en cero. Los pagos pendientes no afectan el balance. El archivado comprueba que los gastos activos y los pagos confirmados del cálculo sigan vigentes.
+Un grupo debe conservar al menos un propietario, puede tener administradores, gastos y archivarse; archivarlo conserva sus registros. Solo un Owner puede archivarlo y todos los balances, incluidos los de exmiembros, deben estar en cero. Los pagos pendientes no afectan el balance y se cancelan, con auditoría, al archivar. El archivado comprueba que los gastos activos y los pagos confirmados del cálculo sigan vigentes.
 
 | Rol | Permisos principales |
 |---|---|

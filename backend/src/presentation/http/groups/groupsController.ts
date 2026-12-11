@@ -100,6 +100,7 @@ export function createPostArchiveGroupHandler(
     const group = await useCase.execute({
       actor: c.get('actor'),
       groupId: c.req.param('groupId'),
+      requestId: c.get('requestId'),
     });
     return c.json(successEnvelope(group, c.get('requestId')), 200);
   };
