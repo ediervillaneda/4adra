@@ -63,6 +63,7 @@ describe('GetGroupBalancesUseCase', () => {
       currency: 'COP',
       calculatedAt: NOW.toISOString(),
       isDirty: false,
+      totalExpenses: '100',
       members: [
         { userId: 'usr_ana', paid: '0', consumed: '50', sent: '0', received: '0', balance: '-50' },
         {

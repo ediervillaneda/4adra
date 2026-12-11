@@ -93,6 +93,18 @@ describe('AppShellComponent', () => {
     expect(refreshSession).toHaveBeenCalled();
   });
 
+  it('shellShouldTakeTheUserHomeFromTheLogo', async () => {
+    for (const isWide of [false, true]) {
+      TestBed.resetTestingModule();
+      const element = await render(isWide);
+
+      const link = element.querySelector('[data-testid="home-link"]');
+      expect(link?.getAttribute('href')).toBe('/');
+      expect(link?.getAttribute('aria-label')).toBe('Ir a Inicio');
+      expect(link?.querySelector('app-brand-logo')).not.toBeNull();
+    }
+  });
+
   it('shellShouldShowRailFrom840', async () => {
     const element = await render(true);
 

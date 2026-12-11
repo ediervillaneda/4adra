@@ -8,6 +8,7 @@ import { BalanceStrategy, MemberBalance } from '../../domain/balance/BalanceStra
 import { ExpenseRepository } from '../../domain/expense/ExpenseRepository';
 import { GroupNotFoundException } from '../../domain/group/errors';
 import { GroupId } from '../../domain/group/GroupId';
+import { Money } from '../../domain/money/Money';
 import { GroupMember, GroupRepository, MemberGroup } from '../../domain/group/GroupRepository';
 
 interface GroupBalanceSnapshot {
@@ -27,6 +28,8 @@ export interface GroupBalancesView {
   calculatedAt: string;
   /** El balance se calcula en cada consulta (ADR-020), así que nunca está desactualizado. */
   isDirty: false;
+  /** Suma de los gastos activos; los eliminados y los pagos no cuentan. */
+  totalExpenses: string;
   members: {
     userId: string;
     paid: string;
@@ -54,12 +57,15 @@ export class GetGroupBalancesUseCase {
     actor: AuthenticatedActor;
     groupId: string;
   }): Promise<GroupBalancesView> {
-    const { currency, calculatedAt, balances } = await this.calculate(command);
+    const { currency, calculatedAt, balances, expenses } = await this.calculate(command);
     return {
       groupId: command.groupId,
       currency,
       calculatedAt,
       isDirty: false,
+      totalExpenses: expenses
+        .reduce((total, { amount }) => total.plus(amount), Money.zero(currency))
+        .toString(),
       members: balances.map(({ userId, paid, consumed, sent, received, balance }) => ({
         userId: userId.toString(),
         paid: paid.toString(),

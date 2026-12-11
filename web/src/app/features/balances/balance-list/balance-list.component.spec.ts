@@ -66,6 +66,7 @@ async function render(
       currency: 'COP',
       calculatedAt: '2026-11-12T15:00:00.000Z',
       isDirty: false,
+      totalExpenses: '0',
       members: balances,
     },
     meta: { requestId: 'req_1' },

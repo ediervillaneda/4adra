@@ -16,6 +16,7 @@ export const TEXTS = {
   },
   nav: {
     home: 'Inicio',
+    goHome: 'Ir a Inicio',
     profile: 'Perfil',
     privacy: 'Privacidad',
   },
@@ -142,6 +143,7 @@ export const TEXTS = {
     owes: (amount: string) => `Debe ${amount}`,
     settled: 'Al día',
     suggestionsTitle: 'Para quedar al día',
+    totalExpenses: (amount: string): string => `Gasto total: ${amount}`,
     suggestionsLoading: 'Cargando sugerencias…',
     suggestionsEmpty: 'No hay nada que saldar',
     suggestion: (from: string, to: string) => `${from} le paga a ${to}`,

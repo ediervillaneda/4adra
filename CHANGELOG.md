@@ -14,6 +14,14 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.9.2] - 2026-12-11
+
+### Añadido
+
+- El ícono de la app lleva a Inicio.
+- Inicio saluda solo con el primer nombre.
+- El detalle del grupo muestra el gasto total, con el código de la moneda, junto al nombre; deja de repetir "Moneda base".
+
 ## [0.9.1] - 2026-12-11
 
 ### Cambiado
