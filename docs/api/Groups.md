@@ -55,7 +55,7 @@ POST /api/v1/groups/{groupId}/archive
 Idempotency-Key: 5e32a108-0235-49b1-bf72-91960f66a8e8
 ```
 
-Sin cuerpo. Solo Owner archiva: Administrator, Member y ReadOnly reciben `403 PERMISSION_DENIED`, y quien no es miembro activo, `404 GROUP_NOT_FOUND`. El grupo pasa a `ARCHIVED`, sube su `version` y actualiza `updatedAt`; responde `200` con el grupo. Archivar un grupo ya archivado responde `200` sin cambios. El archivado es irreversible desde la app; restaurar es una operación administrativa documentada. Por ahora se ignora `Idempotency-Key`.
+Sin cuerpo. Solo Owner archiva: Administrator, Member y ReadOnly reciben `403 PERMISSION_DENIED`, y quien no es miembro activo, `404 GROUP_NOT_FOUND`. Si algún miembro o exmiembro debe dinero o tiene saldo a favor, responde `409 GROUP_HAS_BALANCES`. Los pagos pendientes permiten archivar cuando todos los balances están en cero. En ese caso, el grupo pasa a `ARCHIVED`, sube su `version` y actualiza `updatedAt`; responde `200` con el grupo. Archivar un grupo ya archivado responde `200` sin cambios, incluso si conserva saldos de antes de esta regla. El archivado es irreversible desde la app; restaurar es una operación administrativa documentada. Por ahora se ignora `Idempotency-Key`.
 
 Un grupo archivado conserva sus datos históricos y queda de solo lectura:
 
@@ -63,7 +63,7 @@ Un grupo archivado conserva sus datos históricos y queda de solo lectura:
 - Cualquier operación que lo cambie a él o a sus miembros responde `409 GROUP_ARCHIVED` y no cambia nada: editarlo, invitar por correo, crear un enlace, cambiar un rol, remover a alguien, salir del grupo y aceptar una invitación.
 - Sus invitaciones pendientes dejan de aparecer en `GET /invitations`, y sus enlaces responden `404 INVITE_LINK_NOT_FOUND`.
 
-El estado del grupo se revisa al leerlo, no dentro de cada escritura: una operación que empezó justo antes de archivar puede terminar igual.
+La escritura de archivado aplica solo si los gastos activos y los pagos confirmados siguen siendo los usados en el cálculo. Ante un cambio concurrente, se vuelve a calcular el balance. Si los cambios persisten tras varios intentos, responde `409 STALE_VERSION`. La creación de un gasto comprueba en la misma escritura que el grupo siga activo y el autor conserve una membresía activa con permiso para registrar gastos.
 
 ## Miembros e invitaciones
 
@@ -104,7 +104,8 @@ La lectura devuelve perfil, versión y fecha de activación. Owner o Administrat
 | `GROUP_NOT_FOUND` | Grupo inexistente o no visible |
 | `GROUP_ARCHIVED` | Mutación no permitida en grupo archivado (`409`) |
 | `PERMISSION_DENIED` | Rol insuficiente |
-| `STALE_VERSION` | `If-Match` no coincide |
+| `GROUP_HAS_BALANCES` | Queda al menos un saldo distinto de cero al archivar (`409`) |
+| `STALE_VERSION` | `If-Match` no coincide o los balances siguen cambiando durante el intento de archivar |
 | `LAST_OWNER` | Intento de remover o degradar el último Owner |
 | `INVALID_CALCULATION_PROFILE` | Perfil no disponible o incompatible |
 

@@ -874,8 +874,9 @@ paths:
     post:
       summary: Archiva el grupo (solo Owner); irreversible desde la app
       description: >
+        Todos los balances, incluidos los de exmiembros, deben estar en cero. Los pagos pendientes se permiten.
         El grupo pasa a ARCHIVED y queda de solo lectura: sus mutaciones responden 409 GROUP_ARCHIVED.
-        Archivar un grupo ya archivado responde 200 sin cambios. Por ahora se ignora Idempotency-Key.
+        Archivar un grupo ya archivado responde 200 sin cambios aunque conserve saldos. Por ahora se ignora Idempotency-Key.
       parameters:
         - $ref: '#/components/parameters/GroupId'
         - $ref: '#/components/parameters/IdempotencyKey'
@@ -897,6 +898,12 @@ paths:
                 $ref: '#/components/schemas/Error'
         '404':
           description: GROUP_NOT_FOUND (el actor no es miembro activo)
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        '409':
+          description: GROUP_HAS_BALANCES (algún saldo es distinto de cero) | STALE_VERSION (los balances siguen cambiando tras varios intentos)
           content:
             application/json:
               schema:

@@ -80,6 +80,11 @@ export class GetGroupBalancesUseCase {
     if (memberGroup === null) {
       throw new GroupNotFoundException();
     }
+    return this.calculateForMember(memberGroup);
+  }
+
+  async calculateForMember(memberGroup: MemberGroup): Promise<GroupBalanceSnapshot> {
+    const groupId = memberGroup.group.id;
     const currency = memberGroup.group.defaultCurrency;
     const [members, expenses, settlements] = await Promise.all([
       this.groupRepository.listActiveMembers(groupId),

@@ -51,10 +51,13 @@ describe('ListMyInvitationsUseCase', () => {
   });
 
   it('shouldExcludeInvitationsToArchivedGroups', async () => {
-    const { groups, invitations, seedInvitation } = invitationScenario();
+    const { groups, invitations, seedInvitation, balances } = invitationScenario();
     seedInvitation({ id: 'inv_casa', groupId: 'grp_casa' });
     seedInvitation({ id: 'inv_playa', groupId: 'grp_playa' });
-    await new ArchiveGroupUseCase(groups, () => NOW).execute({ actor: ana, groupId: 'grp_casa' });
+    await new ArchiveGroupUseCase(groups, balances, () => NOW).execute({
+      actor: ana,
+      groupId: 'grp_casa',
+    });
     const useCase = new ListMyInvitationsUseCase(invitations, () => NOW);
 
     const views = await useCase.execute(juan);

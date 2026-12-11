@@ -41,7 +41,7 @@ Define el contrato HTTP público para el cliente web (PWA). Un Cloudflare Worker
 | 401 | `UNAUTHENTICATED` | Cookie de sesión ausente, alterada o expirada |
 | 403 | `PERMISSION_DENIED` | Permisos insuficientes |
 | 404 | `GROUP_NOT_FOUND` | Recurso inexistente o no visible |
-| 409 | `STALE_VERSION`, `CONFLICT`, `GROUP_ARCHIVED`, `IDEMPOTENCY_CONFLICT` | Conflicto de concurrencia o de estado |
+| 409 | `STALE_VERSION`, `CONFLICT`, `GROUP_ARCHIVED`, `GROUP_HAS_BALANCES`, `IDEMPOTENCY_CONFLICT` | Conflicto de concurrencia o de estado |
 | 422 | `CURRENCY_MISMATCH`, `MEMBER_NOT_ACTIVE` | Regla de dominio incumplida |
 | 429 | `RATE_LIMITED` | Límite de solicitudes |
 | 500 | `INTERNAL_ERROR` | Error inesperado |
@@ -67,7 +67,7 @@ La tabla anterior es un resumen; cada recurso documenta su catálogo completo de
 | `GET /groups` | Lista grupos del usuario |
 | `GET /groups/{groupId}` | Consulta grupo |
 | `PATCH /groups/{groupId}` | Edita el nombre y la descripción (Owner/Administrator; la moneda base no cambia) |
-| `POST /groups/{groupId}/archive` | Archiva el grupo (solo Owner; irreversible desde la app): queda de solo lectura y sus mutaciones responden `409 GROUP_ARCHIVED` |
+| `POST /groups/{groupId}/archive` | Archiva el grupo (solo Owner; irreversible desde la app) si todos los balances, incluidos los de exmiembros, están en cero. Si queda saldo, devuelve `409 GROUP_HAS_BALANCES`. Si ya estaba archivado, devuelve `200` sin cambios |
 | `GET /groups/{groupId}/members` | Lista miembros |
 | `POST /groups/{groupId}/members/invitations` | Invita miembro |
 | `GET /invitations` | Lista las invitaciones pendientes y vigentes dirigidas al correo del actor |
@@ -96,7 +96,7 @@ Salir y remover devuelven `409 MEMBER_HAS_BALANCE` cuando el balance de la perso
 
 | Método y ruta | Descripción |
 |---|---|
-| `POST /groups/{groupId}/expenses` | Registra gasto y splits |
+| `POST /groups/{groupId}/expenses` | Registra un gasto y su reparto. Al escribir verifica el estado del grupo, la membresía activa y el rol del autor |
 | `GET /groups/{groupId}/expenses` | Lista gastos activos (predeterminado) o eliminados con `status=DELETED` en un grupo activo, para Owner, Administrator y Member |
 | `GET /groups/{groupId}/expenses/{expenseId}` | Consulta gasto |
 | `PATCH /groups/{groupId}/expenses/{expenseId}` | Edita un gasto activo con el cuerpo completo del alta, `If-Match` e `Idempotency-Key` |

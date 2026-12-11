@@ -21,6 +21,7 @@ Ver `docs/Workflows.md`.
 
 ### Cambiado
 - Salir de un grupo o remover a un miembro exige que su balance esté en cero (pieza 4, historia #4). La API devuelve `409 MEMBER_HAS_BALANCE` para una deuda o un saldo a favor. Cada diálogo explica el motivo y permanece abierto. La escritura comprueba los gastos activos y los pagos confirmados usados en el cálculo.
+- Archivar un grupo exige que todos los balances estén en cero, incluidos los de exmiembros (pieza 4, historia #5). Si queda saldo, la API devuelve `409 GROUP_HAS_BALANCES` y el diálogo explica el motivo y permanece abierto. Al archivar, D1 vuelve a comprobar los gastos activos y los pagos confirmados. Al crear un gasto, D1 verifica que el grupo siga activo y que el autor siga teniendo permiso.
 
 ## [0.7.0] - 2026-12-10
 

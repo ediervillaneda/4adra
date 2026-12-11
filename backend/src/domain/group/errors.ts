@@ -62,6 +62,14 @@ export class MemberHasBalanceException extends DomainError {
   }
 }
 
+export class GroupHasBalancesException extends DomainError {
+  readonly code = 'GROUP_HAS_BALANCES';
+
+  constructor() {
+    super('Para archivar el grupo, primero todos deben quedar al día.');
+  }
+}
+
 export class StaleGroupBalanceException extends DomainError {
   readonly code = 'STALE_VERSION';
 

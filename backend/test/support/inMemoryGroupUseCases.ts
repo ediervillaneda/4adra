@@ -99,7 +99,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
     changeMemberRoleUseCase: new ChangeMemberRoleUseCase(groups, now),
     removeMemberUseCase: new RemoveMemberUseCase(groups, getGroupBalancesUseCase, now),
     leaveGroupUseCase: new LeaveGroupUseCase(groups, getGroupBalancesUseCase, now),
-    archiveGroupUseCase: new ArchiveGroupUseCase(groups, now),
+    archiveGroupUseCase: new ArchiveGroupUseCase(groups, getGroupBalancesUseCase, now),
     updateGroupUseCase: new UpdateGroupUseCase(groups, now),
     inviteMemberUseCase: new InviteMemberUseCase(
       groups,

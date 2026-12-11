@@ -8,6 +8,11 @@ import {
   MemberNotActiveException,
 } from '../../domain/expense/errors';
 import { validateNewExpense } from '../../domain/expense/NewExpense';
+import {
+  GroupArchivedException,
+  GroupNotFoundException,
+  PermissionDeniedException,
+} from '../../domain/group/errors';
 import { GroupId } from '../../domain/group/GroupId';
 import { GroupRepository } from '../../domain/group/GroupRepository';
 import { ROLES_THAT_WRITE_EXPENSES } from '../../domain/group/MemberRole';
@@ -66,6 +71,15 @@ export class CreateExpenseUseCase {
       idempotencyKey,
       fingerprintOf(data),
     );
+    if (result.status === 'GROUP_NOT_FOUND') {
+      throw new GroupNotFoundException();
+    }
+    if (result.status === 'GROUP_ARCHIVED') {
+      throw new GroupArchivedException();
+    }
+    if (result.status === 'PERMISSION_DENIED') {
+      throw new PermissionDeniedException();
+    }
     if (result.status === 'IDEMPOTENCY_CONFLICT') {
       throw new IdempotencyConflictException();
     }

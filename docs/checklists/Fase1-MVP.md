@@ -27,7 +27,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 
 - [x] `CreateGroup` (y `ListMyGroups`).
 - [x] `GetGroup` y `ListGroupMembers` (solo para miembros activos; si no, `GROUP_NOT_FOUND`).
-- [x] `ArchiveGroup` (solo Owner; archivar de nuevo responde igual; un grupo archivado rechaza cualquier cambio con `409 GROUP_ARCHIVED`).
+- [x] `ArchiveGroup` (solo Owner y con todos los balances en cero, incluidos los de exmiembros; archivar de nuevo responde igual. La escritura comprueba los gastos activos y los pagos confirmados del cálculo (pieza 4, historia #5)).
 - [x] `InviteMember` (Owner/Administrator; solo correos de la lista de acceso; reinvitar devuelve la pendiente vigente).
 - [x] `ListMyInvitations`, `AcceptInvitation`, `DeclineInvitation` (solo el destinatario; una invitación ajena es `INVITATION_NOT_FOUND`; aceptar crea el perfil si falta y no duplica una membresía activa).
 - [x] `CreateInviteLink`, `GetInviteLink`, `JoinGroupWithInviteLink` (crear: Owner/Administrator, reemplaza el anterior; unirse: entra como Member, crea el perfil si falta y no duplica una membresía activa).
@@ -35,6 +35,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `RemoveMember` (Owner; Administrator solo a Member/ReadOnly; nunca a sí mismo). Si el balance es distinto de cero, responde `409 MEMBER_HAS_BALANCE` (pieza 4, historia #4).
 - [x] `LeaveGroup` (cualquier rol; el único Owner recibe `409 LAST_OWNER`). Si el balance es distinto de cero, responde `409 MEMBER_HAS_BALANCE` (pieza 4, historia #4).
 - [x] `CreateExpense`, `ListExpenses`, `GetExpense` y `UpdateExpense`, con los cuatro tipos de reparto del MVP. La edición requiere `If-Match` e `Idempotency-Key` (pieza 3, historia #8).
+- [x] La escritura de `CreateExpense` comprueba que el grupo siga activo y el autor conserve una membresía activa con permiso (pieza 4, historia #5).
 - [x] `DeleteExpense` y `RestoreExpense` con `If-Match`, control de permisos y reintento sin efectos al alcanzar el estado solicitado.
 - [x] `CalculateBalances`: calculado en cada consulta (ADR-020), sin ciclo `BalanceDirty`; hecho en la historia #3 de la pieza 3.
 - [x] `GetSettlementSuggestions` con `MinimumTransactions` sobre los balances actuales, sin persistencia (pieza 4, historia #1).
@@ -81,6 +82,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Remover a un miembro (confirmación en el detalle), y reingreso por invitación o enlace.
 - [x] Salir del grupo (confirmación en el detalle, vuelve a Inicio).
 - [x] Mostrar el motivo en los diálogos de salida y remoción cuando hay saldo pendiente. Ambos permanecen abiertos (pieza 4, historia #4).
+- [x] Mostrar el motivo en el diálogo de archivado si queda algún saldo. El diálogo permanece abierto (pieza 4, historia #5).
 - [x] Editar el nombre y la descripción del grupo (`/grupos/:groupId/editar`, Owner y Administrador).
 - [x] Crear, listar, consultar y editar gastos con reparto Equal, ExactAmount, Percentage o Shares.
 - [x] Eliminar gastos desde el detalle, con confirmación, control de versión y reintento idempotente.

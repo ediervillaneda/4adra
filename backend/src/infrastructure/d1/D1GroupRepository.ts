@@ -165,7 +165,12 @@ export class D1GroupRepository implements GroupRepository {
     return { status: 'UPDATED', memberGroup: fromRow(row) };
   }
 
-  async archive(groupId: GroupId, actorId: UserId, at: Date): Promise<GroupArchiveResult> {
+  async archive(
+    groupId: GroupId,
+    actorId: UserId,
+    at: Date,
+    revision: BalanceRevision,
+  ): Promise<GroupArchiveResult> {
     const group = groupId.toString();
     const [, selected] = await this.database.batch<MemberGroupRow & { member_status: string }>([
       // Solo un grupo activo se archiva (archivar de nuevo no cambia nada) y el permiso del actor se
@@ -176,9 +181,10 @@ export class D1GroupRepository implements GroupRepository {
            WHERE id = ? AND status = 'ACTIVE'
              AND EXISTS (SELECT 1 FROM group_members
                          WHERE group_id = groups.id AND user_id = ? AND status = 'ACTIVE'
-                           AND role = 'OWNER')`,
+                           AND role = 'OWNER')
+             AND ${BALANCE_REVISION_MATCHES}`,
         )
-        .bind(toIsoDate(at), group, actorId.toString()),
+        .bind(toIsoDate(at), group, actorId.toString(), ...bindBalanceRevision(group, revision)),
       this.database
         .prepare(
           `SELECT g.*, m.role, m.status AS member_status FROM groups g
@@ -193,6 +199,9 @@ export class D1GroupRepository implements GroupRepository {
     }
     if (row.role !== 'OWNER') {
       return { status: 'PERMISSION_DENIED' };
+    }
+    if (row.status !== 'ARCHIVED') {
+      return { status: 'STALE_BALANCE' };
     }
     return { status: 'ARCHIVED', memberGroup: fromRow(row) };
   }

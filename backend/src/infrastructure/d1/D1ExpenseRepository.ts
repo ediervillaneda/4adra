@@ -9,7 +9,7 @@ import {
   ExpenseRevisionKey,
 } from '../../domain/expense/ExpenseRepository';
 import { GroupId } from '../../domain/group/GroupId';
-import { ROLES_THAT_WRITE_EXPENSES } from '../../domain/group/MemberRole';
+import { MemberRole, ROLES_THAT_WRITE_EXPENSES } from '../../domain/group/MemberRole';
 import { Money } from '../../domain/money/Money';
 import { UserId } from '../../domain/user/UserId';
 import { fromIsoDate, toIsoDate } from './isoDate';
@@ -99,7 +99,9 @@ export class D1ExpenseRepository implements ExpenseRepository {
   ): Promise<ExpenseCreationResult> {
     const id = expense.id.toString();
     const amount = expense.amount.toString();
-    // Un solo batch atómico: si el autor ya usó la clave, ni el gasto ni sus partes se escriben.
+    const group = expense.groupId.toString();
+    const author = expense.createdBy.toString();
+    // El permiso, el gasto, sus partes y la clave se comprueban en un solo batch atómico.
     const results = await this.database.batch([
       this.database
         .prepare(
@@ -108,7 +110,12 @@ export class D1ExpenseRepository implements ExpenseRepository {
              calculation_profile_version, expense_date, status, version, created_by, created_at,
              updated_at, idempotency_key, request_fingerprint)
            SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
-           WHERE NOT EXISTS (
+           WHERE EXISTS (
+             SELECT 1 FROM groups g JOIN group_members m ON m.group_id = g.id
+             WHERE g.id = ? AND g.status = 'ACTIVE' AND m.user_id = ? AND m.status = 'ACTIVE'
+               AND m.role IN (SELECT value FROM json_each(?))
+           )
+           AND NOT EXISTS (
              SELECT 1 FROM json_each(?) people
              WHERE NOT EXISTS (
                SELECT 1 FROM group_members
@@ -138,10 +145,13 @@ export class D1ExpenseRepository implements ExpenseRepository {
           toIsoDate(expense.updatedAt),
           idempotencyKey,
           fingerprint,
+          group,
+          author,
+          JSON.stringify(ROLES_THAT_WRITE_EXPENSES),
           JSON.stringify(
             [expense.paidBy, ...expense.shares.map(({ userId }) => userId)].map(String),
           ),
-          expense.groupId.toString(),
+          group,
         ),
       ...expense.shares.map((share) =>
         this.database
@@ -162,11 +172,29 @@ export class D1ExpenseRepository implements ExpenseRepository {
         .prepare(
           'SELECT id, request_fingerprint FROM expenses WHERE created_by = ? AND idempotency_key = ?',
         )
-        .bind(expense.createdBy.toString(), idempotencyKey),
+        .bind(author, idempotencyKey),
+      this.database
+        .prepare(
+          `SELECT g.status, m.role FROM groups g JOIN group_members m ON m.group_id = g.id
+           WHERE g.id = ? AND m.user_id = ? AND m.status = 'ACTIVE'`,
+        )
+        .bind(group, author),
     ]);
-    const stored = results.at(-1)?.results[0] as
+    const stored = results.at(-2)?.results[0] as
       { id: string; request_fingerprint: string } | undefined;
+    // Una clave ya guardada conserva la respuesta de reintento aunque haya cambiado el permiso.
     if (!stored) {
+      const membership = results.at(-1)?.results[0] as
+        { status: 'ACTIVE' | 'ARCHIVED'; role: MemberRole } | undefined;
+      if (!membership) {
+        return { status: 'GROUP_NOT_FOUND' };
+      }
+      if (membership.status === 'ARCHIVED') {
+        return { status: 'GROUP_ARCHIVED' };
+      }
+      if (!ROLES_THAT_WRITE_EXPENSES.includes(membership.role)) {
+        return { status: 'PERMISSION_DENIED' };
+      }
       return { status: 'MEMBER_NOT_ACTIVE' };
     }
     if (stored.id === id) {
