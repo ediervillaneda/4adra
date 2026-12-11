@@ -126,7 +126,7 @@ describe('BalanceListComponent', () => {
       ],
     );
 
-    expect(text(element.querySelector('h3'))).toBe('Quién paga a quién');
+    expect(text(element.querySelector('h3'))).toBe('Para quedar al día');
     expect(rows(element).map(([name]) => name)).toEqual([
       'Ana',
       'un exmiembro 1',
@@ -159,6 +159,20 @@ describe('BalanceListComponent', () => {
       ['Eva', 'Pagó $ 5.000', 'Consumió $ 5.000', 'Al día', 'status settled'],
       ['Juan', 'Pagó $ 0', 'Consumió $ 30.000', 'Debe $ 30.000', 'status owes'],
     ]);
+  });
+
+  it('shouldDrawEachBalanceFromTheZeroAxisRelativeToTheLargestOne', async () => {
+    const element = await render([
+      balance('usr_ana', '90000', '30000', '60000'),
+      balance('usr_eva', '5000', '5000', '0'),
+      balance('usr_juan', '0', '30000', '-30000'),
+    ]);
+
+    const bars = Array.from(element.querySelectorAll('[data-testid="balance-item"]'), (row) => {
+      const bar = row.querySelector<HTMLElement>('.bar');
+      return bar && [bar.className, bar.style.width];
+    });
+    expect(bars).toEqual([['bar owed', '50%'], null, ['bar owes', '25%']]);
   });
 
   it('shouldSayThereAreNoExpensesToSplit', async () => {

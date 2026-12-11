@@ -101,6 +101,17 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [ ] Pruebas de contrato contra `docs/api/openapi.yaml`. — Faltan las de liquidaciones.
 - [ ] E2E críticos 1–4 de `docs/TestingGuide.md` § "E2E críticos" ejecutados en staging.
 
+## Fase de pruebas (desde 0.9.0)
+
+En producción, con dos cuentas y a 400 px:
+
+- [ ] Crear grupo, invitar por enlace y unirse.
+- [ ] Registrar un gasto con cada tipo de reparto.
+- [ ] Editar, eliminar y restaurar un gasto, revisando los balances.
+- [ ] Registrar y confirmar un pago; cancelar uno y rechazar otro.
+- [ ] Intentar salir y archivar con deuda: ambos se rechazan.
+- [ ] Saldar todo, dejar un pago pendiente y archivar: el pago queda «Cancelado».
+
 ## Criterios de salida
 
 - [x] Todos los cálculos de dominio del MVP alcanzan 100 % de cobertura. — El umbral de 100 % se exige en `vitest.config.ts`.

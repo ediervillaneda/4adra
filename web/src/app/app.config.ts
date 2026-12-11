@@ -10,6 +10,7 @@ import { provideHttpClient, withFetch, withInterceptors } from '@angular/common/
 import { provideRouter } from '@angular/router';
 import { authErrorInterceptor } from './core/http/auth-error.interceptor';
 import { routes } from './app.routes';
+import { ThemePreference } from './core/theme/theme-preference';
 import { provideServiceWorker } from '@angular/service-worker';
 
 export const appConfig: ApplicationConfig = {
@@ -18,6 +19,10 @@ export const appConfig: ApplicationConfig = {
     // index.html carga Material Symbols Outlined; mat-icon debe usar esa clase.
     provideAppInitializer(() => {
       inject(MatIconRegistry).setDefaultFontSetClass('material-symbols-outlined');
+    }),
+    // Aplica el tema guardado antes de pintar la primera pantalla.
+    provideAppInitializer(() => {
+      inject(ThemePreference);
     }),
     provideRouter(routes),
     provideHttpClient(withFetch(), withInterceptors([authErrorInterceptor])),

@@ -209,7 +209,7 @@ describe('ExpenseDetailComponent', () => {
       ['Ana', '$ 50'],
       ['Juan', '$ 50'],
     ]);
-    expect(text(element.querySelector('a[href="/grupos/grp_casa"]'))).toBe(
+    expect(element.querySelector('a[href="/grupos/grp_casa"]')?.getAttribute('aria-label')).toBe(
       TEXTS.expenses.backToGroup,
     );
   });

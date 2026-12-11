@@ -9,7 +9,6 @@ import {
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { MatListModule } from '@angular/material/list';
 import { BalancesService } from '../../../core/balances/balances.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import {
@@ -35,12 +34,13 @@ interface BalanceRow {
   payments: string | null;
   status: BalanceStatus;
   statusText: string;
+  /** Ancho de la barra en % de la pista; la mayor deuda o saldo llega al borde (50 %). */
+  barWidth: number;
 }
 
 /** Pestaña "Balances" del detalle del grupo (historia #3 de la pieza 3). */
 @Component({
   selector: 'app-balance-list',
-  imports: [MatListModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (failed()) {
@@ -49,25 +49,31 @@ interface BalanceRow {
       @if (rows.length === 0) {
         <p class="empty" data-testid="balances-empty">{{ texts.balances.empty }}</p>
       } @else {
-        <mat-list>
+        <ul class="balances">
           @for (row of rows; track row.userId) {
-            <mat-list-item data-testid="balance-item" [class.with-payments]="row.payments">
-              <span matListItemTitle data-testid="balance-name">{{ row.name }}</span>
-              <span matListItemLine data-testid="balance-paid">{{ row.paid }}</span>
-              <span matListItemLine class="consumption">
-                <span data-testid="balance-consumed">{{ row.consumed }}</span>
-                @if (row.payments) {
-                  <span class="payments" data-testid="balance-payments">{{ row.payments }}</span>
-                }
-              </span>
-              <span matListItemMeta>
+            <li data-testid="balance-item">
+              <div class="heading">
+                <span class="name" data-testid="balance-name">{{ row.name }}</span>
                 <span data-testid="balance-status" class="status" [class]="row.status">{{
                   row.statusText
                 }}</span>
-              </span>
-            </mat-list-item>
+              </div>
+              <!-- Eje en cero: a la izquierda quien debe, a la derecha a quien le deben. -->
+              <div class="axis" aria-hidden="true">
+                @if (row.status !== 'settled') {
+                  <span class="bar" [class]="row.status" [style.width.%]="row.barWidth"></span>
+                }
+              </div>
+              <div class="detail">
+                <span data-testid="balance-paid">{{ row.paid }}</span>
+                <span data-testid="balance-consumed">{{ row.consumed }}</span>
+                @if (row.payments) {
+                  <span data-testid="balance-payments">{{ row.payments }}</span>
+                }
+              </div>
+            </li>
           }
-        </mat-list>
+        </ul>
       }
     }
     @if (!failed()) {
@@ -81,7 +87,9 @@ interface BalanceRow {
           @if (lines.length) {
             <ul>
               @for (line of lines; track $index) {
-                <li data-testid="suggestion-item">{{ line }}</li>
+                <li data-testid="suggestion-item">
+                  <span>{{ line.phrase }}</span>&ngsp;<span class="amount">{{ line.amount }}</span>
+                </li>
               }
             </ul>
           } @else {
@@ -96,25 +104,76 @@ interface BalanceRow {
     }
   `,
   styles: `
-    mat-list-item.with-payments {
-      height: auto;
-      min-height: 100px;
-      padding-block: 0.5rem;
+    .balances {
+      list-style: none;
+      margin: 16px 0 0;
+      padding: 0;
     }
-    .with-payments .consumption {
-      overflow: visible;
+    .balances li {
+      padding-block: 10px;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
     }
-    .payments {
-      display: block;
-      white-space: normal;
+    .heading {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 12px;
+    }
+    .name {
+      font: var(--mat-sys-title-medium);
+      overflow-wrap: anywhere;
+    }
+    .axis {
+      position: relative;
+      height: 12px;
+      margin-block: 6px;
+    }
+    .axis::after {
+      content: '';
+      position: absolute;
+      left: calc(50% - 1px);
+      inset-block: -3px;
+      width: 2px;
+      background: var(--mat-sys-on-surface);
+    }
+    .bar {
+      position: absolute;
+      inset-block: 0;
+    }
+    .bar.owed {
+      left: 50%;
+      border-radius: 0 4px 4px 0;
+      background: var(--balance-positive);
+    }
+    .bar.owes {
+      right: 50%;
+      border-radius: 4px 0 0 4px;
+      background: var(--balance-negative);
+    }
+    .detail {
+      display: flex;
+      flex-direction: column;
+      color: var(--mat-sys-on-surface-variant);
       overflow-wrap: anywhere;
     }
     .suggestions {
-      padding-inline: 1rem;
+      margin-top: 24px;
       overflow-wrap: anywhere;
     }
     .suggestions ul {
-      padding-inline-start: 1.25rem;
+      list-style: none;
+      padding: 0;
+    }
+    .suggestions li {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 4px 12px;
+      padding-block: 12px;
+      border-bottom: 1px solid var(--mat-sys-outline-variant);
+    }
+    .amount {
+      font: var(--mat-sys-title-medium);
     }
     .empty,
     .settled {
@@ -123,11 +182,11 @@ interface BalanceRow {
     .status {
       font: var(--mat-sys-title-small);
     }
-    .owed {
-      color: light-dark(#1b6e3c, #7edb9c);
+    .status.owed {
+      color: var(--balance-positive);
     }
-    .owes {
-      color: var(--mat-sys-error);
+    .status.owes {
+      color: var(--balance-negative);
     }
   `,
 })
@@ -167,13 +226,13 @@ export class BalanceListComponent implements OnInit {
       return null;
     }
     const names = this.names();
-    return view.suggestions.map(({ fromUser, toUser, amount }) =>
-      TEXTS.balances.suggestion(
+    return view.suggestions.map(({ fromUser, toUser, amount }) => ({
+      phrase: TEXTS.balances.suggestion(
         names.get(fromUser) ?? TEXTS.expenses.formerMember,
         names.get(toUser) ?? TEXTS.expenses.formerMember,
-        formatMoney(amount, view.currency),
       ),
-    );
+      amount: formatMoney(amount, view.currency),
+    }));
   });
 
   ngOnInit(): void {
@@ -227,6 +286,8 @@ function toRows(
     const index = order.indexOf(userId);
     return index === -1 ? order.length : index;
   };
+  // Única conversión a número: solo da el ancho de las barras, nunca un monto que se muestre.
+  const largest = Math.max(0, ...balances.map(magnitude));
   return balances
     .filter(
       (member) => order.includes(member.userId) || !isZero(member.balance) || hasPayments(member),
@@ -236,14 +297,21 @@ function toRows(
         positionOf(left) - positionOf(right) ||
         (left.userId < right.userId ? -1 : Number(left.userId > right.userId)),
     )
-    .map((entry) => toRow(entry, currency, names));
+    .map((entry) => ({
+      ...toRow(entry, currency, names),
+      barWidth: largest === 0 ? 0 : (magnitude(entry) / largest) * 50,
+    }));
+}
+
+function magnitude({ balance }: BalanceMember): number {
+  return Math.abs(Number(balance));
 }
 
 function toRow(
   { userId, paid, consumed, sent, received, balance }: BalanceMember,
   currency: string,
   names: ReadonlyMap<string, string>,
-): BalanceRow {
+): Omit<BalanceRow, 'barWidth'> {
   const texts = TEXTS.balances;
   const name = names.get(userId) ?? TEXTS.expenses.formerMember;
   const paidText = texts.paid(formatMoney(paid, currency));

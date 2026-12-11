@@ -25,6 +25,14 @@ Decisiones caras:
 4. [x] Como miembro, quiero que nadie salga del grupo ni sea removido mientras su balance no esté en cero, para que no se pierdan deudas. Requiere: #2
 5. [x] Como Owner, quiero que un grupo solo se pueda archivar cuando todos sus balances estén en cero, para que no queden deudas congeladas en un grupo de solo lectura. Requiere: #2
 
+## Siguiente
+Con la 0.9.0 publicada, empieza la fase de pruebas:
+1. Verificación manual en producción con dos cuentas a 400 px (lista en `docs/checklists/Fase1-MVP.md`).
+2. Uso real durante un par de semanas, anotando fallos y molestias.
+3. Backlog de la siguiente fase (`docs/Roadmap.md`), con lo aprendido.
+
+Pendiente técnico: faltan las pruebas de contrato de liquidaciones.
+
 ## Notas
 - **Corregir un pago ya confirmado:** queda fuera de este backlog, sin decidir. Los documentos hablan de un "pago compensatorio", pero eso choca con la regla de pagar solo deudas existentes.
 - **Contratos:** las historias #4 y #5 cambian el comportamiento de salir, remover y archivar (error nuevo) y requieren autorización en `/story`.

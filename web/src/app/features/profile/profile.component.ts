@@ -3,14 +3,15 @@ import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatButtonModule } from '@angular/material/button';
+import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ProfileService, ProfileValidationError } from '../../core/profile/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
-import { ProfileReviewFlag } from '../../core/profile/profile-review-flag';
 import { CurrentProfileStore } from '../../core/profile/current-profile.store';
+import { ThemeChoice, ThemePreference } from '../../core/theme/theme-preference';
 import {
   ProfileChanges,
   SUPPORTED_CURRENCIES,
@@ -31,6 +32,7 @@ const ALL_TIME_ZONES: readonly string[] = Intl.supportedValuesOf('timeZone');
     ReactiveFormsModule,
     MatAutocompleteModule,
     MatButtonModule,
+    MatButtonToggleModule,
     MatFormFieldModule,
     MatInputModule,
     MatSelectModule,
@@ -42,10 +44,11 @@ const ALL_TIME_ZONES: readonly string[] = Intl.supportedValuesOf('timeZone');
 export class ProfileComponent {
   private readonly profiles = inject(ProfileService);
   private readonly auth = inject(AuthService);
-  private readonly reviewFlag = inject(ProfileReviewFlag);
   private readonly snackBar = inject(MatSnackBar);
   private readonly currentProfile = inject(CurrentProfileStore);
 
+  protected readonly theme = inject(ThemePreference);
+  protected readonly themeChoices: readonly ThemeChoice[] = ['system', 'light', 'dark'];
   protected readonly texts = TEXTS;
   protected readonly currencies = SUPPORTED_CURRENCIES;
   protected readonly languages = SUPPORTED_LANGUAGES;
@@ -108,7 +111,6 @@ export class ProfileComponent {
       const updated = await this.profiles.updateProfile(changes);
       this.applyProfile(updated);
       this.currentProfile.set(updated);
-      this.reviewFlag.markReviewed();
       this.snackBar.open(TEXTS.profile.saved, undefined, { duration: 3000 });
     } catch (error) {
       if (error instanceof ProfileValidationError) {

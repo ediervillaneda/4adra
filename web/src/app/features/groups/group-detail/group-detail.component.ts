@@ -56,28 +56,30 @@ type DetailState =
       }
       @case ('content') {
         @if (content(); as content) {
-          <h1>{{ content.group.name }}</h1>
-          @if (content.group.description) {
-            <p class="description">{{ content.group.description }}</p>
-          }
-          <p class="currency">
-            {{ texts.groups.defaultCurrency }}: {{ content.group.defaultCurrency }}
-          </p>
-          @if (content.group.status === 'ARCHIVED') {
-            <p class="archived-banner" role="status" data-testid="archived-banner">
-              <mat-icon>inventory_2</mat-icon>
-              {{ texts.groups.archivedBanner }}
+          <header class="group-header">
+            <h1>{{ content.group.name }}</h1>
+            @if (content.group.description) {
+              <p class="description">{{ content.group.description }}</p>
+            }
+            <p class="currency">
+              {{ texts.groups.defaultCurrency }}: {{ content.group.defaultCurrency }}
             </p>
-          }
-          @if (canEdit(content.group)) {
-            <a
-              mat-stroked-button
-              data-testid="edit-group"
-              [routerLink]="['/grupos', content.group.id, 'editar']"
-              >{{ texts.groups.edit }}</a
-            >
-          }
-          <mat-tab-group animationDuration="0ms" mat-stretch-tabs="false">
+            @if (content.group.status === 'ARCHIVED') {
+              <p class="archived-banner" role="status" data-testid="archived-banner">
+                <mat-icon>inventory_2</mat-icon>
+                {{ texts.groups.archivedBanner }}
+              </p>
+            }
+            @if (canEdit(content.group)) {
+              <a
+                mat-stroked-button
+                data-testid="edit-group"
+                [routerLink]="['/grupos', content.group.id, 'editar']"
+                >{{ texts.groups.edit }}</a
+              >
+            }
+          </header>
+          <mat-tab-group class="group-tabs" animationDuration="0ms" mat-stretch-tabs="false">
             <mat-tab [label]="texts.expenses.tabTitle">
               <app-expense-list [group]="content.group" [members]="content.members" />
             </mat-tab>
@@ -191,12 +193,29 @@ type DetailState =
     }
   `,
   styles: `
+    /* Llega a los bordes del contenido y continúa en las pestañas. */
+    .group-header {
+      margin: -16px -16px 0;
+      padding: 16px;
+      background: var(--app-brand);
+      color: var(--app-on-brand);
+    }
     h1 {
       font: var(--mat-sys-headline-medium);
+      font-weight: 800;
+      margin: 0 0 4px;
+      overflow-wrap: anywhere;
     }
     .description,
     .currency {
-      color: var(--mat-sys-on-surface-variant);
+      margin: 4px 0;
+      color: var(--app-brand-soft-on-brand);
+    }
+    .group-header a {
+      margin-top: 8px;
+      --mat-button-outlined-label-text-color: var(--app-on-brand);
+      --mat-button-outlined-outline-color: rgb(255 255 255 / 60%);
+      --mat-button-outlined-state-layer-color: var(--app-on-brand);
     }
     .section-title {
       font: var(--mat-sys-title-medium);

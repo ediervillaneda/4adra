@@ -36,3 +36,11 @@ form {
   gap: 12px;
   justify-content: space-between;
 }
+
+.appearance {
+  margin-top: 32px;
+
+  h2 {
+    font: var(--mat-sys-title-medium);
+  }
+}
