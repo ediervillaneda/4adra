@@ -15,6 +15,7 @@ import { toGroupSummaryView } from './toGroupSummaryView';
 export interface ArchiveGroupCommand {
   actor: AuthenticatedActor;
   groupId: string;
+  requestId: string;
 }
 
 /**
@@ -53,6 +54,7 @@ export class ArchiveGroupUseCase {
         actorId,
         this.now(),
         balanceRevision(snapshot),
+        command.requestId,
       );
       if (result.status === 'NOT_MEMBER') {
         throw new GroupNotFoundException();

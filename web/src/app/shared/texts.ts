@@ -78,7 +78,7 @@ export const TEXTS = {
     archiveGroup: 'Archivar grupo',
     archiveGroupTitle: (groupName: string): string => `¿Archivar «${groupName}»?`,
     archiveGroupMessage:
-      'No se puede deshacer. El grupo pasará a "Archivados": sus miembros lo seguirán viendo, pero nadie podrá cambiarlo.',
+      'No se puede deshacer. El grupo pasará a "Archivados": sus miembros lo seguirán viendo, pero nadie podrá cambiarlo. Los pagos pendientes se cancelarán.',
     archiveGroupErrors: {
       GROUP_HAS_BALANCES: 'Para archivar el grupo, primero todos deben quedar al día.',
       STALE_VERSION: 'El balance del grupo cambió. Vuelve a intentarlo.',

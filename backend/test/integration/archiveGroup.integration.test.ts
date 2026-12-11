@@ -159,4 +159,32 @@ describe('Archivar el grupo (Worker + D1 + Better Auth)', () => {
       .first<{ status: string }>();
     expect(invitation?.status).toBe('PENDING');
   });
+
+  it('shouldCancelPendingPaymentsAndAuditThemWhenArchiving', async () => {
+    const ana = await signIn('ana.archiva.pagos@example.com', 'Ana');
+    const juan = await signIn('juan.archiva.pagos@example.com', 'Juan');
+    const casa = await createGroupAs(ana, 'Casa');
+    await joinAsMember(ana, juan, casa);
+    // Un pago pendiente sin deuda vigente, como el que queda si el gasto se elimina después.
+    await env.DB.prepare(
+      `INSERT INTO settlements (id, group_id, from_user, to_user, amount, currency, status, version, created_at)
+       VALUES (?, ?, ?, ?, '10', 'COP', 'PENDING', 1, '2026-12-11T00:00:00.000Z')`,
+    )
+      .bind('set_archiva', casa, juan.userId, ana.userId)
+      .run();
+
+    expect((await archive(ana, casa)).status).toBe(200);
+
+    expect(
+      await env.DB.prepare('SELECT status, version FROM settlements WHERE id = ?')
+        .bind('set_archiva')
+        .first(),
+    ).toEqual({ status: 'CANCELLED', version: 2 });
+    const { results } = await env.DB.prepare(
+      "SELECT actor_id, operation FROM audit_logs WHERE entity = 'Settlement' AND entity_id = ?",
+    )
+      .bind('set_archiva')
+      .all();
+    expect(results).toEqual([{ actor_id: ana.userId, operation: 'SettlementCancelled' }]);
+  });
 });

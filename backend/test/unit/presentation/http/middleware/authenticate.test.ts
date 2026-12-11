@@ -22,7 +22,10 @@ const actor: AuthenticatedActor = {
 function appWith(provider: AuthenticationProvider): Hono<AppEnv> {
   const app = new Hono<AppEnv>();
   app.use(requestIdMiddleware(() => 'req_1'));
-  app.use(authenticateMiddleware(provider));
+  const anonymous = {
+    limit: (): Promise<{ success: boolean }> => Promise.resolve({ success: true }),
+  };
+  app.use(authenticateMiddleware(provider, anonymous));
   app.get('/api/v1/me', (c) => c.json({ userId: c.get('actor').userId.toString() }));
   app.onError(handleError);
   return app;

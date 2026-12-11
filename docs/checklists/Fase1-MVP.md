@@ -14,14 +14,14 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 
 ### Dominio (100 % cobertura exigida por `docs/TestingGuide.md`)
 
-- [ ] Value objects: `Money`, `Percentage`, `CurrencyCode`, `Email`, `UserId`, `GroupId`, `ExpenseId` (`docs/domain/Money.md`, `docs/domain/Currency.md`).
-- [ ] Entidades: `User`, `Group`, `Membership`, `Invitation`, `Expense`, `Split`, `Settlement`, `Balance`, `Category`, `AuditLog` (`docs/DomainModel.md`).
-- [ ] `SplitStrategy`: `Equal`, `ExactAmount`, `Percentage`, `Shares` — con residuales deterministas por `UserId` ascendente (`docs/Algorithms.md`).
-- [ ] `BalanceCalculator` (estrategia `Classic`): `Σ Pagado = Σ Consumido`, `Σ Balance = 0`, idempotente (`docs/domain/Balance.md`).
+- [x] Value objects: `Money`, `Percentage`, `CurrencyCode`, `Email`, `UserId`, `GroupId`, `ExpenseId` (`docs/domain/Money.md`, `docs/domain/Currency.md`).
+- [ ] Entidades: `User`, `Group`, `Membership`, `Invitation`, `Expense`, `Split`, `Settlement`, `Balance`, `Category`, `AuditLog` (`docs/DomainModel.md`). — Hechas `User`, `Group`, `Invitation`, `Expense`, `Settlement` y la entrada de auditoría; membresía y reparto son tipos, y el balance se calcula (ADR-020). No existe `Category`.
+- [x] `SplitStrategy`: `Equal`, `ExactAmount`, `Percentage`, `Shares` — con residuales deterministas por `UserId` ascendente (`docs/Algorithms.md`).
+- [x] `BalanceCalculator` (estrategia `Classic`): `Σ Pagado = Σ Consumido`, `Σ Balance = 0`, idempotente (`docs/domain/Balance.md`). — `ClassicBalanceStrategy`.
 - [x] `SettlementStrategy` con `MinimumTransactions` (greedy determinista) (`docs/Algorithms.md`).
-- [ ] `CurrencyConverter` con estrategia `HistoricRate` (tasa congelada por gasto).
+- [ ] `CurrencyConverter` con estrategia `HistoricRate` (tasa congelada por gasto). — Sin implementar: hoy todo va en la moneda base del grupo.
 - [ ] `RoundingStrategy` `HalfEven` por defecto.
-- [ ] Errores de dominio específicos: `GroupNotFoundException`, `ExpenseNotFoundException`, `PermissionDeniedException`, `CurrencyMismatchException`, `InvalidSplitException` (`docs/Architecture.md`).
+- [x] Errores de dominio específicos: `GroupNotFoundException`, `ExpenseNotFoundException`, `PermissionDeniedException`, `CurrencyMismatchException`, `InvalidSplitException` (`docs/Architecture.md`).
 
 ### Casos de uso (Application, ≥95 % cobertura)
 
@@ -41,7 +41,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `GetSettlementSuggestions` con `MinimumTransactions` sobre los balances actuales, sin persistencia (pieza 4, historia #1).
 - [x] Registro, listado y confirmación de pagos pendientes (pieza 4, historia #2).
 - [x] Cancelación y rechazo de pagos pendientes, con control de versión, idempotencia y auditoría (pieza 4, historia #3).
-- [ ] `UpdateProfile` (`GET/PATCH /me`).
+- [x] `UpdateProfile` (`GET/PATCH /me`).
 - [ ] Idempotencia vía `Idempotency-Key` en las mutaciones que la requieren (`docs/Security.md`, `docs/ApiSpecification.md`).
 
 ### Infraestructura (≥80 % cobertura)
@@ -60,18 +60,18 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 
 ### Presentation / API (≥70 % cobertura)
 
-- [ ] Handlers HTTP delgados para cada ruta del MVP en `docs/api/openapi.yaml` (Auth, Groups, Members, Invitations, Expenses, Balances, Settlements).
-- [ ] Middleware de autenticación (`Authorization: Bearer`) y de auditoría común.
-- [ ] Mapeo de errores de dominio a códigos HTTP de `docs/ApiSpecification.md` y `docs/api/*.md`.
-- [ ] Rate limiting por defecto (60/min mutaciones, 300/min lecturas, 20/min por IP no autenticada — ADR-011).
+- [x] Handlers HTTP delgados para cada ruta del MVP en `docs/api/openapi.yaml` (Auth, Groups, Members, Invitations, Expenses, Balances, Settlements).
+- [x] Middleware de autenticación (`Authorization: Bearer`) y de auditoría común. — Sesión por cookie de Better Auth, no `Bearer`.
+- [x] Mapeo de errores de dominio a códigos HTTP de `docs/ApiSpecification.md` y `docs/api/*.md`.
+- [x] Rate limiting por defecto (60/min mutaciones, 300/min lecturas, 20/min por IP no autenticada — ADR-011). Bindings de Rate Limiting de Workers; el contador es por ubicación.
 
 ### PWA (MVP)
 
 - [x] Cancelar y rechazar pagos pendientes desde el historial según los permisos de la API (pieza 4, historia #3), con confirmación en diálogo y actualización de estado.
 - [ ] Verificar manualmente la cancelación y el rechazo con dos cuentas a 400 px.
 
-- [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 1 — MVP" (autenticación/perfil, grupos y miembros, gastos, balances y liquidaciones).
-- [ ] Autenticación ("Continuar con Google" con el cliente de Better Auth) y perfil.
+- [x] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 1 — MVP" (autenticación/perfil, grupos y miembros, gastos, balances y liquidaciones).
+- [x] Autenticación ("Continuar con Google" con el cliente de Better Auth) y perfil.
 - [x] Crear y listar grupos (Inicio y `/grupos/nuevo`).
 - [x] Ver un grupo y sus miembros con su rol (`/grupos/:groupId`).
 - [x] Archivar grupos (confirmación en el detalle, sección "Archivados" en Inicio, detalle de solo lectura).
@@ -97,13 +97,13 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 ### Pruebas
 
 - [ ] Casos de `docs/TestingGuide.md` § "Pruebas de dominio obligatorias" cubiertos para las 4 estrategias de reparto del MVP.
-- [ ] Pruebas de integración en el runtime de Workers con D1 local (repositorios, autorización por rol, rutas autenticadas, idempotencia y concurrencia).
-- [ ] Pruebas de contrato contra `docs/api/openapi.yaml`.
+- [x] Pruebas de integración en el runtime de Workers con D1 local (repositorios, autorización por rol, rutas autenticadas, idempotencia y concurrencia).
+- [ ] Pruebas de contrato contra `docs/api/openapi.yaml`. — Faltan las de liquidaciones.
 - [ ] E2E críticos 1–4 de `docs/TestingGuide.md` § "E2E críticos" ejecutados en staging.
 
 ## Criterios de salida
 
-- [ ] Todos los cálculos de dominio del MVP alcanzan 100 % de cobertura.
+- [x] Todos los cálculos de dominio del MVP alcanzan 100 % de cobertura. — El umbral de 100 % se exige en `vitest.config.ts`.
 - [ ] El flujo grupo → gasto → balance → liquidación funciona en local (`wrangler dev` + D1) y en la prueba de humo de producción.
 - [ ] Ningún gasto ni liquidación puede crearse, editarse o confirmarse sin pasar por autorización y auditoría.
 
