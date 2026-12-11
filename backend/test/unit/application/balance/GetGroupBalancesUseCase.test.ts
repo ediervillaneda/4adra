@@ -5,6 +5,7 @@ import { describe, it, expect } from 'vitest';
 import { GetGroupBalancesUseCase } from '../../../../src/application/balance/GetGroupBalancesUseCase';
 import { CreateExpenseUseCase } from '../../../../src/application/expense/CreateExpenseUseCase';
 import { GroupId } from '../../../../src/domain/group/GroupId';
+import { Settlement } from '../../../../src/domain/settlement/Settlement';
 import { UserId } from '../../../../src/domain/user/UserId';
 import { NOW, invitationScenario, juan } from '../../../support/invitationScenario';
 import { InMemoryExpenseRepository } from '../../../support/InMemoryExpenseRepository';
@@ -21,6 +22,7 @@ function setUp(): {
     expenses,
     new ClassicBalanceStrategy(),
     () => NOW,
+    { list: (): Promise<Settlement[]> => Promise.resolve([]) },
   );
   return { getBalances, expenses, scenario };
 }
@@ -62,8 +64,15 @@ describe('GetGroupBalancesUseCase', () => {
       calculatedAt: NOW.toISOString(),
       isDirty: false,
       members: [
-        { userId: 'usr_ana', paid: '0', consumed: '50', balance: '-50' },
-        { userId: 'usr_juan', paid: '100', consumed: '50', balance: '50' },
+        { userId: 'usr_ana', paid: '0', consumed: '50', sent: '0', received: '0', balance: '-50' },
+        {
+          userId: 'usr_juan',
+          paid: '100',
+          consumed: '50',
+          sent: '0',
+          received: '0',
+          balance: '50',
+        },
       ],
     });
 

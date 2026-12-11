@@ -30,6 +30,9 @@ const STATUS_BY_CODE: Record<string, ContentfulStatusCode> = {
   CURRENCY_MISMATCH: 422,
   IDEMPOTENCY_CONFLICT: 409,
   EXPENSE_NOT_FOUND: 404,
+  SETTLEMENT_NOT_FOUND: 404,
+  SETTLEMENT_AMOUNT_EXCEEDS_DEBT: 409,
+  INVALID_SETTLEMENT_STATE: 409,
 };
 
 /** Traduce errores a HTTP con el sobre estándar; nunca filtra detalles internos. */

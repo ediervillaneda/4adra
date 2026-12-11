@@ -16,6 +16,7 @@ Ver `docs/Workflows.md`.
 
 ### Agregado
 - «Quién paga a quién» en la pestaña Balances (pieza 4, historia #1). Muestra transferencias sugeridas en moneda base para miembros activos, incluso en grupos archivados.
+- Pestaña «Liquidaciones» para registrar pagos pendientes y confirmarlos desde el historial (pieza 4, historia #2). La confirmación aplica el pago a balances y sugerencias. La API valida ambos saldos, exige idempotencia y control de versión en la confirmación, y registra la auditoría junto con el pago (migración `0010`).
 
 ## [0.7.0] - 2026-12-10
 

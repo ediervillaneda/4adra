@@ -53,6 +53,42 @@ function calculate(
 const THREE = ['usr_ana', 'usr_eva', 'usr_juan'];
 
 describe('ClassicBalanceStrategy', () => {
+  it('shouldNetOnlyConfirmedPaymentsAndKeepFormerParticipantsInZeroSum', () => {
+    const rows = new ClassicBalanceStrategy().calculate(
+      'COP',
+      [id('usr_ana')],
+      [],
+      [
+        {
+          fromUser: id('usr_zoe'),
+          toUser: id('usr_ana'),
+          amount: Money.parse('60', 'COP'),
+          status: 'CONFIRMED',
+        },
+        {
+          fromUser: id('usr_leo'),
+          toUser: id('usr_ana'),
+          amount: Money.parse('20', 'COP'),
+          status: 'PENDING',
+        },
+      ],
+    );
+    expect(
+      rows.map(({ userId, sent, received, balance }) => [
+        userId.toString(),
+        sent.toString(),
+        received.toString(),
+        balance.toString(),
+      ]),
+    ).toEqual([
+      ['usr_ana', '0', '60', '-60'],
+      ['usr_zoe', '60', '0', '60'],
+    ]);
+    expect(rows.reduce((total, row) => total.plus(row.balance), Money.zero('COP')).toString()).toBe(
+      '0',
+    );
+  });
+
   it('shouldCreditThePayerAndChargeEachParticipant', () => {
     expect(calculate(THREE, [expense('usr_ana', '90000', THREE)])).toEqual([
       ['usr_ana', '90000', '30000', '60000'],

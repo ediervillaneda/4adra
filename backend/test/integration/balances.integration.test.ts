@@ -47,8 +47,22 @@ describe('Balances (Worker + D1 + Better Auth)', () => {
     expect(body.data.members).toHaveLength(2);
     expect(body.data.members).toEqual(
       expect.arrayContaining([
-        { userId: ana.userId, paid: '90000', consumed: '45000', balance: '45000' },
-        { userId: juan.userId, paid: '0', consumed: '45000', balance: '-45000' },
+        {
+          userId: ana.userId,
+          paid: '90000',
+          consumed: '45000',
+          sent: '0',
+          received: '0',
+          balance: '45000',
+        },
+        {
+          userId: juan.userId,
+          paid: '0',
+          consumed: '45000',
+          sent: '0',
+          received: '0',
+          balance: '-45000',
+        },
       ]),
     );
   });

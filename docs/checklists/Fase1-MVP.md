@@ -81,7 +81,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Listar y restaurar gastos eliminados desde la pestaña Gastos, con control de versión y reintento idempotente.
 - [x] Ver balances del grupo.
 - [x] Ver sugerencias de liquidación en la pestaña Balances (pieza 4, historia #1).
-- [ ] Confirmar una liquidación.
+- [x] Registrar un pago, verlo pendiente y confirmarlo para actualizar balances y sugerencias (pieza 4, historia #2).
+- [ ] Verificar manualmente el flujo de pago con dos cuentas a 400 px.
 - [ ] Estados sellados `Loading/Content/Empty/Error` en cada pantalla (`docs/CodingStandards.md`).
 - [ ] Ningún cálculo financiero implementado en el cliente (solo presentación de lo que devuelve el backend).
 

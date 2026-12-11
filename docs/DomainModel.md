@@ -52,11 +52,11 @@ Distribución: `ExpenseId`, `UserId`, `SplitType`, `Amount`, `Percentage`, `Shar
 
 ### Settlement
 
-Transferencia que reduce deuda sin modificar gastos: `Id`, `GroupId`, `FromUser`, `ToUser`, `Amount`, `Currency`, `Status`, `CreatedAt`, `ConfirmedAt`.
+Pago que reduce la deuda al confirmarse. Propiedades: `Id`, `GroupId`, `FromUser`, `ToUser`, `Amount` (Money en moneda base), `Note`, `Status`, `Version`, `CreatedAt`, `ConfirmedAt`.
 
 ### Balance
 
-Posición regenerable por usuario y grupo: `GroupId`, `UserId`, `Paid`, `Consumed`, `Balance`, `UpdatedAt`. No es fuente de verdad permanente.
+Posición regenerable por usuario y grupo: `GroupId`, `UserId`, `Paid`, `Consumed`, `Sent`, `Received` y `Balance`. No es fuente de verdad permanente.
 
 ### Otros
 
@@ -92,7 +92,7 @@ Posición regenerable por usuario y grupo: `GroupId`, `UserId`, `Paid`, `Consume
 - Todo gasto pertenece a un grupo y tiene un solo pagador.
 - Todo participante del reparto pertenece al grupo.
 - Los splits suman el total del gasto.
-- Una liquidación no excede deuda válida ni se hace a sí mismo.
+- Una liquidación exige dos personas distintas y un monto que no supere ni la deuda del origen ni el saldo a favor del destino.
 - Las tasas usadas no cambian.
 - Un balance debe poder regenerarse únicamente desde gastos, splits y liquidaciones.
 

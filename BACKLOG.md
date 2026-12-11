@@ -20,7 +20,7 @@ Decisiones caras:
 
 ## Backlog
 1. [x] Como miembro, quiero ver quién debe pagarle a quién y cuánto, para saldar con pocas transferencias.
-2. [ ] Como miembro que debe, quiero registrar un pago, que quede pendiente en el historial y que lo confirmen, para que baje mi deuda. Requiere: #1
+2. [x] Como miembro que debe, quiero registrar un pago, que quede pendiente en el historial y que lo confirmen, para que baje mi deuda. Requiere: #1
 3. [ ] Como parte de un pago pendiente, quiero cancelarlo o rechazarlo, para descartar uno equivocado. Requiere: #2
 4. [ ] Como miembro, quiero que nadie salga del grupo ni sea removido mientras su balance no esté en cero, para que no se pierdan deudas. Requiere: #2
 5. [ ] Como Owner, quiero que un grupo solo se pueda archivar cuando todos sus balances estén en cero, para que no queden deudas congeladas en un grupo de solo lectura. Requiere: #2
@@ -28,6 +28,5 @@ Decisiones caras:
 ## Notas
 - **Corregir un pago ya confirmado:** queda fuera de este backlog, sin decidir. Los documentos hablan de un "pago compensatorio", pero eso choca con la regla de pagar solo deudas existentes.
 - **Contratos:** las historias #4 y #5 cambian el comportamiento de salir, remover y archivar (error nuevo) y requieren autorización en `/story`.
-- **Documentos que cambian con estas decisiones:** `docs/api/Settlements.md` y la matriz de `docs/Security.md` permiten hoy que el pagador confirme y piden miembros válidos como origen y destino; se actualizan en la historia que lo implemente.
 - **Anteriores:** la pieza 3 se publicó en la versión 0.7.0 (historias #1 a #10). Sus historias #11 y #12 son aquí la #4 y la #5. La pieza 2 se publicó en la 0.4.0.
 - **Balance calculado (ADR-020):** se calcula en cada consulta, sin tabla `balances`; los pagos confirmados entran en ese mismo cálculo.

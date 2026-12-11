@@ -18,8 +18,11 @@ import {
   GroupMember,
   GroupSettlementSuggestions,
   GroupSummary,
+  Settlement,
 } from '../../../shared/api';
+import { SettlementsService } from '../../../core/settlements/settlements.service';
 import { formatMoney } from '../../../shared/money-format';
+import { settlementPeople } from '../../../shared/settlement-people';
 import { TEXTS } from '../../../shared/texts';
 
 type BalanceStatus = 'owed' | 'owes' | 'settled';
@@ -29,6 +32,7 @@ interface BalanceRow {
   name: string;
   paid: string;
   consumed: string;
+  payments: string | null;
   status: BalanceStatus;
   statusText: string;
 }
@@ -47,10 +51,15 @@ interface BalanceRow {
       } @else {
         <mat-list>
           @for (row of rows; track row.userId) {
-            <mat-list-item data-testid="balance-item">
+            <mat-list-item data-testid="balance-item" [class.with-payments]="row.payments">
               <span matListItemTitle data-testid="balance-name">{{ row.name }}</span>
               <span matListItemLine data-testid="balance-paid">{{ row.paid }}</span>
-              <span matListItemLine data-testid="balance-consumed">{{ row.consumed }}</span>
+              <span matListItemLine class="consumption">
+                <span data-testid="balance-consumed">{{ row.consumed }}</span>
+                @if (row.payments) {
+                  <span class="payments" data-testid="balance-payments">{{ row.payments }}</span>
+                }
+              </span>
               <span matListItemMeta>
                 <span data-testid="balance-status" class="status" [class]="row.status">{{
                   row.statusText
@@ -87,6 +96,19 @@ interface BalanceRow {
     }
   `,
   styles: `
+    mat-list-item.with-payments {
+      height: auto;
+      min-height: 100px;
+      padding-block: 0.5rem;
+    }
+    .with-payments .consumption {
+      overflow: visible;
+    }
+    .payments {
+      display: block;
+      white-space: normal;
+      overflow-wrap: anywhere;
+    }
     .suggestions {
       padding-inline: 1rem;
       overflow-wrap: anywhere;
@@ -112,36 +134,26 @@ interface BalanceRow {
 export class BalanceListComponent implements OnInit {
   readonly group = input.required<GroupSummary>();
   private readonly balancesService = inject(BalancesService);
+  private readonly settlementsService = inject(SettlementsService);
   private readonly groupsService = inject(GroupsService);
   private readonly pendingTasks = inject(PendingTasks);
   protected readonly texts = TEXTS;
-  private readonly balanceView = signal<{ balances: GroupBalances; members: GroupMember[] } | null>(
-    null,
-  );
+  private readonly balanceView = signal<{
+    balances: GroupBalances;
+    members: GroupMember[];
+    payments: Settlement[];
+  } | null>(null);
   private readonly suggestionView = signal<GroupSettlementSuggestions | null>(null);
   protected readonly failed = signal(false);
   protected readonly suggestionsFailed = signal(false);
 
   private readonly names = computed(() => {
     const view = this.balanceView();
-    const names = new Map(view?.members.map(({ userId, displayName }) => [userId, displayName]));
-    const former = new Set(
-      view?.balances.members.filter(({ balance }) => !isZero(balance)).map(({ userId }) => userId),
+    return new Map(
+      (view ? settlementPeople(view.members, view.balances.members, view.payments) : []).map(
+        ({ userId, displayName }) => [userId, displayName],
+      ),
     );
-    for (const { fromUser, toUser } of this.suggestionView()?.suggestions ?? []) {
-      former.add(fromUser);
-      former.add(toUser);
-    }
-    const formerIds = [...former].filter((id) => !names.has(id)).sort();
-    formerIds.forEach((id, index) => {
-      names.set(
-        id,
-        formerIds.length === 1
-          ? TEXTS.expenses.formerMember
-          : TEXTS.expenses.numberedFormerMember(index + 1),
-      );
-    });
-    return names;
   });
 
   protected readonly rows = computed(() => {
@@ -168,11 +180,12 @@ export class BalanceListComponent implements OnInit {
     const groupId = this.group().id;
     void this.pendingTasks.run(async () => {
       try {
-        const [members, balances] = await Promise.all([
+        const [members, balances, payments] = await Promise.all([
           this.groupsService.listMembers(groupId),
           this.balancesService.getBalances(groupId),
+          this.settlementsService.list(groupId),
         ]);
-        this.balanceView.set({ balances, members });
+        this.balanceView.set({ balances, members, payments });
       } catch (error) {
         if (!(error instanceof HttpErrorResponse || error instanceof GroupNotFoundError)) {
           throw error;
@@ -194,15 +207,19 @@ export class BalanceListComponent implements OnInit {
 }
 
 /**
- * En el orden de la lista de miembros; los exmiembros, al final y solo si tienen saldo. Vacío si no
- * hay gastos que repartir.
+ * En el orden de la lista de miembros; los exmiembros, al final si tienen saldo o pagos. Vacío si no
+ * hay gastos ni pagos que mostrar.
  */
 function toRows(
   { currency, members: balances }: GroupBalances,
   members: GroupMember[],
   names: ReadonlyMap<string, string>,
 ): BalanceRow[] {
-  if (balances.every(({ paid, consumed }) => isZero(paid) && isZero(consumed))) {
+  if (
+    balances.every(
+      (member) => isZero(member.paid) && isZero(member.consumed) && !hasPayments(member),
+    )
+  ) {
     return [];
   }
   const order = members.map(({ userId }) => userId);
@@ -211,7 +228,9 @@ function toRows(
     return index === -1 ? order.length : index;
   };
   return balances
-    .filter(({ userId, balance }) => order.includes(userId) || !isZero(balance))
+    .filter(
+      (member) => order.includes(member.userId) || !isZero(member.balance) || hasPayments(member),
+    )
     .sort(
       (left, right) =>
         positionOf(left) - positionOf(right) ||
@@ -221,7 +240,7 @@ function toRows(
 }
 
 function toRow(
-  { userId, paid, consumed, balance }: BalanceMember,
+  { userId, paid, consumed, sent, received, balance }: BalanceMember,
   currency: string,
   names: ReadonlyMap<string, string>,
 ): BalanceRow {
@@ -237,7 +256,14 @@ function toRow(
       : 'owed';
   const amount = formatMoney(balance.replace('-', ''), currency);
   const statusText = status === 'settled' ? texts.settled : texts[status](amount);
-  return { userId, name, paid: paidText, consumed: consumedText, status, statusText };
+  const payments = hasPayments({ sent, received })
+    ? texts.payments(formatMoney(sent, currency), formatMoney(received, currency))
+    : null;
+  return { userId, name, paid: paidText, consumed: consumedText, payments, status, statusText };
+}
+
+function hasPayments({ sent, received }: Pick<BalanceMember, 'sent' | 'received'>): boolean {
+  return !isZero(sent) || !isZero(received);
 }
 
 function isZero(amount: string): boolean {

@@ -1,12 +1,19 @@
+import { Expense } from '../../domain/expense/Expense';
+import { Settlement } from '../../domain/settlement/Settlement';
+import { SettlementRepository } from '../../domain/settlement/SettlementRepository';
 import { CalculationProfileRef } from '../../domain/calculation/CalculationProfile';
 import { AuthenticatedActor } from '../../domain/auth/AuthenticatedActor';
 import { BalanceStrategy, MemberBalance } from '../../domain/balance/BalanceStrategy';
 import { ExpenseRepository } from '../../domain/expense/ExpenseRepository';
 import { GroupNotFoundException } from '../../domain/group/errors';
 import { GroupId } from '../../domain/group/GroupId';
-import { GroupRepository } from '../../domain/group/GroupRepository';
+import { GroupMember, GroupRepository, MemberGroup } from '../../domain/group/GroupRepository';
 
 interface GroupBalanceSnapshot {
+  memberGroup: MemberGroup;
+  members: GroupMember[];
+  expenses: Expense[];
+  settlements: Settlement[];
   currency: string;
   calculationProfile: CalculationProfileRef;
   calculatedAt: string;
@@ -19,11 +26,18 @@ export interface GroupBalancesView {
   calculatedAt: string;
   /** El balance se calcula en cada consulta (ADR-020), así que nunca está desactualizado. */
   isDirty: false;
-  members: { userId: string; paid: string; consumed: string; balance: string }[];
+  members: {
+    userId: string;
+    paid: string;
+    consumed: string;
+    sent: string;
+    received: string;
+    balance: string;
+  }[];
 }
 
 /**
- * Balance del grupo calculado desde sus gastos activos, para cualquier miembro activo (también
+ * Balance del grupo calculado desde sus gastos activos y pagos confirmados, para cualquier miembro activo (también
  * ReadOnly y en un grupo archivado).
  */
 export class GetGroupBalancesUseCase {
@@ -32,6 +46,7 @@ export class GetGroupBalancesUseCase {
     private readonly expenseRepository: ExpenseRepository,
     private readonly balanceStrategy: BalanceStrategy,
     private readonly now: () => Date,
+    private readonly settlementRepository: Pick<SettlementRepository, 'list'>,
   ) {}
 
   async execute(command: {
@@ -44,10 +59,12 @@ export class GetGroupBalancesUseCase {
       currency,
       calculatedAt,
       isDirty: false,
-      members: balances.map(({ userId, paid, consumed, balance }) => ({
+      members: balances.map(({ userId, paid, consumed, sent, received, balance }) => ({
         userId: userId.toString(),
         paid: paid.toString(),
         consumed: consumed.toString(),
+        sent: sent.toString(),
+        received: received.toString(),
         balance: balance.toString(),
       })),
     };
@@ -63,14 +80,23 @@ export class GetGroupBalancesUseCase {
       throw new GroupNotFoundException();
     }
     const currency = memberGroup.group.defaultCurrency;
-    const members = await this.groupRepository.listActiveMembers(groupId);
+    const [members, expenses, settlements] = await Promise.all([
+      this.groupRepository.listActiveMembers(groupId),
+      this.expenseRepository.listActive(groupId),
+      this.settlementRepository.list(groupId),
+    ]);
     const balances = this.balanceStrategy.calculate(
       currency,
       members.map(({ userId }) => userId),
-      await this.expenseRepository.listActive(groupId),
+      expenses,
+      settlements,
     );
     return {
       currency,
+      memberGroup,
+      members,
+      expenses,
+      settlements,
       calculationProfile: memberGroup.group.calculationProfile,
       calculatedAt: this.now().toISOString(),
       balances,

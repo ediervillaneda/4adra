@@ -64,6 +64,10 @@ El grupo y la membresía Owner de quien lo crea se insertan en el mismo `db.batc
 | `expenses` | FK `group_id`, `paid_by`, `created_by` → `users`; FK `(calculation_profile_id, calculation_profile_version)` → `calculation_profiles`; `UNIQUE (created_by, idempotency_key)`; índice `(group_id, status, expense_date)` | Exactamente un pagador; montos `TEXT` exactos con los decimales de la moneda; tasa (`1` por ahora), monto convertido y versión del perfil congelados al crear. `request_fingerprint` (contenido normalizado) distingue un reintento de un conflicto. Estados `ACTIVE`/`DELETED`. `category_id` llega con las categorías (Fase 3) |
 | `expense_splits` | PK `(expense_id, user_id)`; FK a `expenses` y `users` | La parte de cada participante (`TEXT`, puede ser `0`) y, en un reparto `PERCENTAGE`, su `percentage` (`TEXT`, migración `0007`) o, en un reparto `SHARES`, su número de partes (`shares INTEGER`, migración `0008`). Ambas columnas son anulables. Se escriben en el mismo `db.batch` que el gasto cuando se crea o se reemplaza su versión |
 | `expense_revisions` | PK `id`; FK `expense_id` a `expenses` y `actor_id` a `users`; únicas `(expense_id, replaced_version)` y `(actor_id, idempotency_key)` | Historial inmutable (migración `0009`). Guarda la fecha de edición, la versión reemplazada, la clave y la huella del pedido, y el estado anterior del gasto y de sus repartos en JSON. El mismo `db.batch` inserta la revisión, actualiza el gasto si coincide la versión y reemplaza sus repartos. Los triggers rechazan cambios y borrados de revisiones |
+| `settlements` | PK `id`; FK a grupo y a los usuarios de origen y destino; `CHECK (from_user <> to_user)` | Monto `TEXT` en moneda base, nota opcional, estado `PENDING` o `CONFIRMED`, versión, fecha de creación y fecha de confirmación (migración `0010`) |
+| `settlement_mutations` | PK `id`; FK a actor y liquidación; única `(actor_id, idempotency_key)` | Huella de cada mutación exitosa. La FK a la liquidación es diferida porque el batch reserva la clave antes de escribir el pago (migración `0010`) |
+
+La migración `0010` también agrega `previous_values` y `new_values` a `audit_logs` para conservar los valores anterior y posterior de cada mutación de liquidaciones como JSON. Las entradas anteriores conservan esos campos nulos.
 
 ## Tablas previstas (se crean en la fase que las implemente)
 
@@ -71,7 +75,6 @@ El grupo y la membresía Owner de quien lo crea se insertan en el mismo `db.batc
 |---|---|---|
 | `categories` | — | Catálogo global gestionado por la plataforma |
 | `exchange_rates` | Índice `(from_currency, to_currency, captured_at)` | Una tasa usada no cambia (triggers) |
-| `settlements` | `CHECK (from_user <> to_user)` | Estados `PENDING`/`CONFIRMED`/`REJECTED`/`CANCELLED` |
 | `balances` | PK `(group_id, user_id)` | Proyección regenerable; nunca se edita manualmente. No existe todavía: el balance se calcula al consultar (ADR-020) |
 | `notifications` | Índice `(user_id, created_at)` | Usuario, título, mensaje, lectura y fecha |
 | `app_settings` | — | JSON de monedas, regionalización, límites (ADR-011) y versiones mínimas |
@@ -84,15 +87,17 @@ El grupo y la membresía Owner de quien lo crea se insertan en el mismo `db.batc
 - `idx_group_members_user_status (user_id, status)` (`0003`)
 - `idx_invitations_group_status (group_id, status)`, `idx_invitations_email_status (email, status)` (`0004`)
 - `idx_invite_links_current_per_group (group_id) WHERE replaced_at IS NULL`, único (`0005`)
+- `idx_settlements_history (group_id, created_at DESC, id)` y `idx_settlements_status (group_id, status, id)` (`0010`)
 
 **Previstos:**
 
 | Tabla | Índices |
 |---|---|
 | `expenses` | `(group_id, expense_date)`, `(group_id, category_id)`, `(group_id, paid_by)`, `(group_id, status)` |
-| `settlements` | `(group_id, status)`, `(from_user, status)`, `(to_user, status)` |
 
 ## Atomicidad
+
+Para registrar o confirmar un pago, el batch compara la lista de IDs y versiones de gastos activos y la lista de IDs de pagos confirmados con las usadas al validar los saldos. Comprueba el estado del grupo, el rol del actor y la membresía del deudor. En la confirmación también exige el estado pendiente y la versión esperada. Si se cumplen las condiciones, reserva la clave idempotente, escribe el pago y agrega una entrada en `audit_logs`. Si la reserva falla, el batch no cambia ninguna fila.
 
 D1 no ofrece transacciones interactivas: no se puede leer y luego escribir dentro de una misma transacción. Las operaciones de varias filas se envían como un único `db.batch([...])`, que es atómico; un ejemplo es un gasto junto con sus splits.
 

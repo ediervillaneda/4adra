@@ -43,14 +43,20 @@ La pertenencia activa y rol se verifican en servidor dentro de una transacción 
 | Invitar/remover miembros | Sí | Sí | No | No |
 | Editar nombre y descripción del grupo | Sí | Sí | No | No |
 | Cambiar roles o archivar | Sí | No | No | No |
-| Confirmar liquidación | Sí | Sí | Sí, si es pagador o destinatario | No |
+| Consultar historial de liquidaciones | Sí | Sí | Sí | Sí |
+| Registrar pago pendiente | Si paga o si el deudor es exmiembro | Si paga, o si recibe y el deudor es exmiembro | Si paga, o si recibe y el deudor es exmiembro | No |
+| Confirmar pago pendiente | Sí, excepto si paga | Sí, excepto si paga | Solo si recibe | No |
 | Activar perfil de cálculo | Sí | Sí | No | No |
 
 Nunca permitir que un grupo quede sin Owner. D1 y R2 no son accesibles desde clientes: solo el Worker tiene sus bindings, así que no existen reglas de acceso directo que mantener (ADR-015). Los recursos financieros se escriben únicamente mediante rutas autenticadas del Worker.
 
+Los grupos archivados permiten consultar el historial de pagos. Las reglas de registro y confirmación se aplican en grupos activos.
+
 ## Validación y concurrencia
 
 Validar esquema JSON, tipos, límites, campos permitidos, monedas ISO-4217, importes decimales positivos, participantes, estados, porcentajes, tasas y versiones. Usar `Idempotency-Key` en mutaciones, salvo al eliminar o restaurar gastos, que requieren únicamente `If-Match`. La edición de gastos requiere ambos encabezados. Para controlar la concurrencia, usar `If-Match` donde corresponda, restricciones `UNIQUE`/`CHECK` y escrituras `db.batch` atómicas en D1. Limitar tamaños de texto, archivos y participantes.
+
+Registrar y confirmar pagos requieren `Idempotency-Key` (UUID, única por actor entre las mutaciones de liquidaciones). La confirmación también exige `If-Match`. D1 comprueba que sigan vigentes la versión del pago, los gastos activos con sus versiones y los pagos confirmados usados para validar el saldo. El batch aplica el cambio y registra la auditoría juntos.
 
 Límites por defecto (ADR-011, ajustables vía `appSettings` sin cambio de código): adjuntos en `image/jpeg`, `image/png`, `image/webp` o `application/pdf`, máximo 10 MB por archivo y 5 adjuntos activos por gasto. Rate limiting por defecto: 60 solicitudes/minuto por usuario autenticado en mutaciones, 300/minuto en lecturas, y 20/minuto por IP en rutas no autenticadas; exceder el límite responde `429 RATE_LIMITED`.
 
