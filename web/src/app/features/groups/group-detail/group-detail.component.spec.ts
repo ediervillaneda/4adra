@@ -1,6 +1,7 @@
+import { BalancesService } from '../../../core/balances/balances.service';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
-import { provideHttpClient } from '@angular/common/http';
+import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, Router, convertToParamMap, provideRouter } from '@angular/router';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
@@ -66,6 +67,7 @@ let http: HttpTestingController;
 
 /** Lo que devuelve el diálogo "Cambiar rol" al cerrarse (undefined: cerrado sin cambios). */
 let dialogResult: unknown;
+let totalFails = false;
 let openedDialogs: unknown[];
 let closeDialog: ReturnType<typeof vi.fn>;
 let confirmDialogData: Partial<ConfirmDialogData>;
@@ -99,6 +101,15 @@ function render(userId: string | null = 'usr_otro'): ComponentFixture<GroupDetai
       {
         provide: CurrentProfileStore,
         useValue: { profile, load: () => loadProfile(profile) },
+      },
+      {
+        provide: BalancesService,
+        useValue: {
+          getBalances: () =>
+            totalFails
+              ? Promise.reject(new HttpErrorResponse({ status: 500 }))
+              : Promise.resolve({ currency: 'COP', totalExpenses: '480000' }),
+        },
       },
       // La lista de gastos (pestaña Gastos) tiene sus propias pruebas; aquí, un grupo sin gastos.
       { provide: ExpensesService, useValue: { listExpenses: () => Promise.resolve([]) } },
@@ -161,6 +172,27 @@ describe('GroupDetailComponent', () => {
 
   afterEach(() => {
     http.verify();
+  });
+
+  it('shouldShowTheTotalSpentInTheHeader', async () => {
+    const element = await respondWithCasa(render());
+
+    expect(
+      element
+        .querySelector('[data-testid="total-expenses"]')
+        ?.textContent?.replace(/\s+/g, ' ')
+        .trim(),
+    ).toBe('Gasto total: COP$ 480.000');
+  });
+
+  it('shouldShowTheGroupWithoutTheTotalWhenItCannotBeLoaded', async () => {
+    totalFails = true;
+
+    const element = await respondWithCasa(render());
+
+    totalFails = false;
+    expect(element.querySelector('[data-testid="total-expenses"]')).toBeNull();
+    expect(element.querySelector('h1')?.textContent).toContain('Casa');
   });
 
   it('shouldShowTheExpensesTabFirstAndSayThereAreNoExpensesYet', async () => {

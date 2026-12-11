@@ -1,7 +1,14 @@
 <div class="shell" [class.wide]="isWide()">
   @if (showNavigation() && isWide()) {
     <nav class="rail" data-testid="nav-rail" [attr.aria-label]="texts.appName">
-      <app-brand-logo [size]="40" />
+      <a
+        class="home-link"
+        routerLink="/"
+        data-testid="home-link"
+        [attr.aria-label]="texts.nav.goHome"
+      >
+        <app-brand-logo [size]="40" />
+      </a>
       @for (destination of destinations; track destination.path) {
         <a
           class="rail-item"
@@ -19,8 +26,16 @@
   <div class="main">
     @if (showNavigation() && !isWide()) {
       <mat-toolbar class="top-bar">
-        <app-brand-logo [size]="32" />
-        <span class="title">{{ texts.appName }}</span>
+        <a
+          class="home-link"
+          routerLink="/"
+          data-testid="home-link"
+          [attr.aria-label]="texts.nav.goHome"
+        >
+          <app-brand-logo [size]="32" />
+          <span class="title">{{ texts.appName }}</span>
+        </a>
+        <span class="spacer"></span>
         @if (avatar()?.image; as image) {
           <img class="avatar" [src]="image" [alt]="texts.profile.photoAlt(avatar()!.name)" />
         }

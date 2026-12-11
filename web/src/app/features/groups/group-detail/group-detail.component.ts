@@ -8,6 +8,9 @@ import { ExpenseListComponent } from '../../expenses/expense-list/expense-list.c
 import { SettlementListComponent } from '../../settlements/settlement-list.component';
 import { BalanceListComponent } from '../../balances/balance-list/balance-list.component';
 import { MatDialog } from '@angular/material/dialog';
+import { HttpErrorResponse } from '@angular/common/http';
+import { BalancesService } from '../../../core/balances/balances.service';
+import { formatMoneyWithCode } from '../../../shared/money-format';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { GroupMember, GroupSummary } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
@@ -57,13 +60,15 @@ type DetailState =
       @case ('content') {
         @if (content(); as content) {
           <header class="group-header">
-            <h1>{{ content.group.name }}</h1>
+            <div class="title-row">
+              <h1>{{ content.group.name }}</h1>
+              @if (totalExpenses(); as total) {
+                <p class="total" data-testid="total-expenses">{{ total }}</p>
+              }
+            </div>
             @if (content.group.description) {
               <p class="description">{{ content.group.description }}</p>
             }
-            <p class="currency">
-              {{ texts.groups.defaultCurrency }}: {{ content.group.defaultCurrency }}
-            </p>
             @if (content.group.status === 'ARCHIVED') {
               <p class="archived-banner" role="status" data-testid="archived-banner">
                 <mat-icon>inventory_2</mat-icon>
@@ -206,8 +211,23 @@ type DetailState =
       margin: 0 0 4px;
       overflow-wrap: anywhere;
     }
-    .description,
-    .currency {
+    /* Nombre a la izquierda y total a la derecha, en la misma línea; un nombre largo parte él. */
+    .title-row {
+      display: flex;
+      align-items: baseline;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .title-row h1 {
+      min-width: 0;
+    }
+    .total {
+      flex-shrink: 0;
+      margin: 0;
+      font: var(--mat-sys-title-medium);
+      white-space: nowrap;
+    }
+    .description {
       margin: 4px 0;
       color: var(--app-brand-soft-on-brand);
     }
@@ -245,12 +265,31 @@ export class GroupDetailComponent {
   private readonly pendingTasks = inject(PendingTasks);
   protected readonly currentProfile = inject(CurrentProfileStore);
   private readonly router = inject(Router);
+  private readonly balancesService = inject(BalancesService);
+  /** null mientras carga o si no se pudo pedir: el encabezado se muestra sin el total. */
+  protected readonly totalExpenses = signal<string | null>(null);
 
   constructor() {
     // PendingTasks: la app (y las pruebas, con whenStable) no se dan por estables hasta que cargue.
     void this.pendingTasks.run(() => this.load());
     // El perfil propio dice cuál es tu fila (sin "Remover"); suele estar cargado por la barra superior.
     void this.pendingTasks.run(() => this.currentProfile.load());
+    void this.pendingTasks.run(() => this.loadTotal());
+  }
+
+  /** El total lo calcula el backend; aquí solo se le da formato. */
+  private async loadTotal(): Promise<void> {
+    try {
+      const { totalExpenses, currency } = await this.balancesService.getBalances(this.groupId);
+      this.totalExpenses.set(
+        TEXTS.balances.totalExpenses(formatMoneyWithCode(totalExpenses, currency)),
+      );
+    } catch (error) {
+      // Grupo ajeno o fallo de red: `load()` ya lo explica en la pantalla.
+      if (!(error instanceof HttpErrorResponse || error instanceof GroupNotFoundError)) {
+        throw error;
+      }
+    }
   }
 
   /** Un grupo archivado es de solo lectura: no se ofrece ninguna acción (el backend responde 409). */

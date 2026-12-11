@@ -16,7 +16,7 @@ Los balances son una proyección regenerable, no una fuente editable de verdad. 
 GET /api/v1/groups/{groupId}/balances
 ```
 
-Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. `members` trae a todos los miembros activos y a quien ya no lo es pero aparece en un gasto activo o un pago confirmado (la PWA muestra a exmiembros con saldo o pagos), por `userId` ascendente. Respuesta `200`:
+Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. `members` trae a todos los miembros activos y a quien ya no lo es pero aparece en un gasto activo o un pago confirmado (la PWA muestra a exmiembros con saldo o pagos), por `userId` ascendente. `totalExpenses` es la suma de los gastos activos del grupo; los eliminados y los pagos no cuentan. Respuesta `200`:
 
 ```json
 {
@@ -25,6 +25,7 @@ Todo miembro activo puede consultar, también ReadOnly y en un grupo archivado. 
     "currency": "USD",
     "calculatedAt": "2027-06-14T15:12:00Z",
     "isDirty": false,
+    "totalExpenses": "500.00",
     "members": [
       {
         "userId": "usr_ana",

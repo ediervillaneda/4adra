@@ -16,6 +16,24 @@ export function formatMoney(amount: string, currency: string): string {
   }).format(amount as unknown as number);
 }
 
+/** Con el código de la moneda, para totales: "COP$ 415.000", "USD$ 33,34", "EUR€ 33,34". */
+export function formatMoneyWithCode(amount: string, currency: string): string {
+  const symbol = new Intl.NumberFormat(LOCALE, {
+    style: 'currency',
+    currency,
+    currencyDisplay: 'narrowSymbol',
+  })
+    .formatToParts(0)
+    .find((part) => part.type === 'currency')?.value;
+  const decimals = DECIMALS_BY_CURRENCY[currency] ?? 2;
+  const number = new Intl.NumberFormat(LOCALE, {
+    minimumFractionDigits: decimals,
+    maximumFractionDigits: decimals,
+  }).format(amount as unknown as number);
+  // El quetzal (Q) va sin símbolo: "GTQQ" se lee mal.
+  return `${currency}${symbol === '$' || symbol === '€' ? symbol : ''} ${number}`;
+}
+
 /** El día del gasto (guardado a las 00:00 Z) en UTC, para que no cambie con la zona horaria: "17 nov 2026". */
 export function formatExpenseDate(isoDate: string): string {
   return formatCalendarDate(isoDate, 'UTC');

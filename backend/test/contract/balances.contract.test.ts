@@ -113,6 +113,7 @@ describe('Contrato de balances contra docs/api/openapi.yaml', () => {
     expectValid(schemaValidator('Balances'), body.data);
     expect(body.data).toMatchObject({
       isDirty: false,
+      totalExpenses: '100.00',
       members: [
         {
           userId: 'usr_ana',

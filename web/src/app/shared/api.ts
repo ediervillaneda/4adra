@@ -194,6 +194,7 @@ export interface GroupBalances {
   currency: string;
   calculatedAt: string;
   isDirty: boolean;
+  totalExpenses: string;
   members: BalanceMember[];
 }
 
