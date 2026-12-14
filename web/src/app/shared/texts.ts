@@ -105,8 +105,13 @@ export const TEXTS = {
     inviteTitle: 'Invitar a alguien',
     inviteEmail: 'Correo',
     inviteRole: 'Rol',
-    inviteSend: 'Enviar invitación',
-    inviteSent: 'Invitación enviada',
+    inviteSend: 'Crear invitación',
+    inviteSent: 'Invitación creada',
+    inviteCopy: 'Copiar invitación',
+    inviteCopied: 'Invitación copiada',
+    inviteCopyFailed: 'No se pudo copiar. Copia el mensaje a mano.',
+    inviteMessage: (email: string, url: string): string =>
+      `Te invité a un grupo en 4adra. Entra en ${url} con el correo ${email} y acepta la invitación en Inicio.`,
     inviteErrors: {
       EMAIL_NOT_ALLOWED: 'Ese correo no está en la lista de acceso de 4adra.',
       MEMBER_ALREADY_ACTIVE: 'Esa persona ya es miembro del grupo.',
