@@ -51,6 +51,7 @@ export const TEXTS = {
   groups: {
     createTitle: 'Nuevo grupo',
     editTitle: 'Editar grupo',
+    optionsTitle: 'Opciones del grupo',
     edit: 'Editar',
     saveChanges: 'Guardar',
     editDenied: 'No tienes permiso para editar este grupo.',
@@ -103,15 +104,26 @@ export const TEXTS = {
       GROUP_ARCHIVED: GROUP_ARCHIVED_MESSAGE,
     } as Record<string, string>,
     inviteTitle: 'Invitar a alguien',
-    inviteEmail: 'Correo',
+    inviteWho: 'Nombre o correo',
     inviteRole: 'Rol',
-    inviteSend: 'Crear invitación',
-    inviteSent: 'Invitación creada',
+    inviteSend: 'Invitar',
+    inviteSendTo: (name: string): string => `Invitar a ${name}`,
+    inviteSendMany: (count: number): string => `Invitar a ${String(count)} personas`,
+    inviteSent: (names: string[]): string =>
+      names.length === 1
+        ? `Invitación creada. ${names[0] ?? ''} la verá en Inicio.`
+        : `${String(names.length)} invitaciones creadas. Las verán en Inicio.`,
+    inviteRemove: (name: string): string => `Quitar a ${name}`,
+    inviteNobody: 'Elige un contacto o escribe un correo válido.',
+    inviteSkip: 'Omitir',
+    inviteDone: 'Listo',
     inviteCopy: 'Copiar invitación',
     inviteCopied: 'Invitación copiada',
     inviteCopyFailed: 'No se pudo copiar. Copia el mensaje a mano.',
     inviteMessage: (email: string, url: string): string =>
       `Te invité a un grupo en 4adra. Entra en ${url} con el correo ${email} y acepta la invitación en Inicio.`,
+    inviteMessageMany: (url: string): string =>
+      `Te invité a un grupo en 4adra. Entra en ${url} con tu correo y acepta la invitación en Inicio.`,
     inviteErrors: {
       EMAIL_NOT_ALLOWED: 'Ese correo no está en la lista de acceso de 4adra.',
       MEMBER_ALREADY_ACTIVE: 'Esa persona ya es miembro del grupo.',
@@ -200,6 +212,7 @@ export const TEXTS = {
   },
   expenses: {
     tabTitle: 'Gastos',
+    addTransaction: 'Añadir transacción',
     empty: 'Todavía no hay gastos',
     filters: 'Filtros',
     filterSearch: 'Buscar gastos',
@@ -239,7 +252,9 @@ export const TEXTS = {
     create: 'Nuevo gasto',
     createTitle: 'Nuevo gasto',
     edit: 'Editar',
-    editTitle: 'Editar gasto',
+    editTitle: 'Detalles del gasto',
+    payerQuestion: 'Quién ha pagado',
+    payerSuffix: 'pagó',
     editPermissionDenied: 'No tienes permiso para editar gastos en este grupo.',
     delete: 'Eliminar',
     deleteTitle: '¿Eliminar este gasto?',

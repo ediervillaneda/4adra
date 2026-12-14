@@ -1,6 +1,7 @@
 import { Group } from '../../src/domain/group/Group';
 import { GroupId } from '../../src/domain/group/GroupId';
 import {
+  Contact,
   GroupArchiveResult,
   GroupMember,
   GroupMembership,
@@ -258,6 +259,26 @@ export class InMemoryGroupRepository implements GroupRepository {
       }
     }
     return members;
+  }
+
+  async listContacts(userId: UserId, excludedGroupId: GroupId): Promise<Contact[]> {
+    const active = this.memberships.filter((entry) => entry.status === 'ACTIVE');
+    const groupsOf = (id: string): string[] =>
+      active.filter((entry) => entry.userId === id).map((entry) => entry.groupId);
+    const mine = new Set(groupsOf(userId.toString()));
+    const ids = new Set(active.filter((e) => mine.has(e.groupId)).map((e) => e.userId));
+    const contacts: Contact[] = [];
+    for (const id of ids) {
+      const user = await this.users.findById(UserId.fromString(id));
+      if (
+        id !== userId.toString() &&
+        !groupsOf(id).includes(excludedGroupId.toString()) &&
+        user?.status === 'ACTIVE'
+      ) {
+        contacts.push({ displayName: user.displayName, email: user.email });
+      }
+    }
+    return contacts;
   }
 
   async hasActiveMemberWithEmail(groupId: GroupId, email: Email): Promise<boolean> {

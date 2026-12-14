@@ -35,6 +35,14 @@ Todo miembro activo puede consultar el listado. Respuesta `200`:
 
 No incluir correo u otros datos privados salvo que una política explícita de privacidad lo autorice.
 
+## Contactos para invitar
+
+```http
+GET /api/v1/groups/{groupId}/members/contacts
+```
+
+Única excepción a la regla anterior (ADR-021). Devuelve `displayName` y `email` de las personas que comparten algún grupo con el actor y aún no son miembros de este. Solo Owner y Administrator (`403 PERMISSION_DENIED`; quien no es miembro, `404 GROUP_NOT_FOUND`). Excluye usuarios deshabilitados y correos fuera de la lista de acceso. Ordenados por nombre.
+
 ## Invitar un miembro
 
 ```http

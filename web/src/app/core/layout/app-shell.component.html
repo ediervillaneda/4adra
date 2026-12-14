@@ -48,15 +48,6 @@
       </div>
     }
 
-    @if (notifier.message(); as message) {
-      <div class="banner" role="alert" data-testid="api-error">
-        <span>{{ message }}</span>
-        <button mat-button type="button" (click)="notifier.dismiss()">
-          {{ texts.errors.dismiss }}
-        </button>
-      </div>
-    }
-
     <main class="content">
       @if (isCheckingSession()) {
         <div class="splash" role="status" data-testid="splash">

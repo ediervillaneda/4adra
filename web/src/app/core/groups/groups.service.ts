@@ -8,6 +8,7 @@ import {
   GroupSummary,
   Invitation,
   InvitationRequest,
+  InviteContact,
   MemberRole,
   GroupChangesRequest,
   NewGroupRequest,
@@ -148,6 +149,15 @@ export class GroupsService {
     } catch (error) {
       throw toGroupNotFound(error);
     }
+  }
+
+  async listInviteContacts(groupId: string): Promise<InviteContact[]> {
+    const response = await firstValueFrom(
+      this.http.get<ApiSuccessEnvelope<InviteContact[]>>(
+        `/api/v1/groups/${groupId}/members/contacts`,
+      ),
+    );
+    return response.data;
   }
 
   async inviteMember(groupId: string, request: InvitationRequest): Promise<Invitation> {

@@ -23,6 +23,12 @@ export interface GroupMember {
   joinedAt: Date;
 }
 
+/** Alguien con quien el usuario comparte algún grupo. */
+export interface Contact {
+  displayName: string;
+  email: Email;
+}
+
 /** La membresía de un usuario en un grupo. */
 export interface GroupMembership {
   role: MemberRole;
@@ -96,6 +102,11 @@ export interface GroupRepository {
   findForMember(groupId: GroupId, userId: UserId): Promise<MemberGroup | null>;
   /** Miembros activos del grupo, sin orden garantizado. */
   listActiveMembers(groupId: GroupId): Promise<GroupMember[]>;
+  /**
+   * Usuarios habilitados que comparten con `userId` algún grupo (ambos con membresía activa) y no son
+   * miembros activos de `excludedGroupId`. Sin repetidos, sin el propio usuario y sin orden garantizado.
+   */
+  listContacts(userId: UserId, excludedGroupId: GroupId): Promise<Contact[]>;
   /** Si el correo es de un miembro activo del grupo. */
   hasActiveMemberWithEmail(groupId: GroupId, email: Email): Promise<boolean>;
   /**

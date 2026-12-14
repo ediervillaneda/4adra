@@ -18,6 +18,7 @@ import { ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { ApiErrorEnvelope, Expense } from '../../../shared/api';
 import { formatExpenseDate, formatMoney } from '../../../shared/money-format';
+import { ToastService } from '../../../shared/toast.service';
 import { TEXTS } from '../../../shared/texts';
 
 interface DeletedExpenseRow {
@@ -45,7 +46,6 @@ function expenseErrorCode(error: unknown): string {
   template: `
     <section class="deleted-expenses">
       <h2 #heading tabindex="-1">{{ texts.expenses.deletedTitle }}</h2>
-      <p role="status" [class.restore-status-empty]="!restoreStatus()">{{ restoreStatus() }}</p>
       @if (loadError(); as error) {
         <p role="alert">{{ error }}</p>
       } @else if (rows(); as rows) {
@@ -89,9 +89,6 @@ function expenseErrorCode(error: unknown): string {
       font: var(--mat-sys-title-large);
       margin-top: 16px;
     }
-    .restore-status-empty {
-      margin: 0;
-    }
     ul {
       list-style: none;
       padding: 0;
@@ -124,7 +121,7 @@ export class DeletedExpensesComponent implements OnInit {
   private readonly pendingTasks = inject(PendingTasks);
   private readonly injector = inject(Injector);
   private readonly heading = viewChild.required<ElementRef<HTMLHeadingElement>>('heading');
-  protected readonly restoreStatus = signal('');
+  private readonly toast = inject(ToastService);
   /** El grupo del que se listan los gastos eliminados (pestaña del detalle del grupo). */
   readonly groupId = input.required<string>();
   /** Se emite al restaurar un gasto: cambia el total del grupo que muestra el encabezado. */
@@ -171,13 +168,12 @@ export class DeletedExpensesComponent implements OnInit {
     if (!row || row.restoring) {
       return;
     }
-    this.restoreStatus.set('');
     this.updateRow(id, { restoring: true, error: null });
     this.pendingTasks.run(async () => {
       try {
         await this.expensesService.restoreExpense(this.groupId(), id, row.expense.resourceVersion);
         this.rows.update((rows) => rows?.filter(({ expense }) => expense.id !== id) ?? null);
-        this.restoreStatus.set(this.texts.expenses.restoreSuccess(row.expense.title));
+        this.toast.success(this.texts.expenses.restoreSuccess(row.expense.title));
         this.restored.emit();
         afterNextRender(() => this.heading().nativeElement.focus(), { injector: this.injector });
       } catch (error) {

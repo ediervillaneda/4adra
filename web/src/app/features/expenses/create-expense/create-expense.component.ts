@@ -3,11 +3,11 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
 import { ExpenseValidationError, ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
@@ -19,86 +19,113 @@ import {
   SplitType,
 } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
+import { confirmDeleteExpense } from '../confirm-delete-expense';
+import { SHEET_STYLES } from '../../../shared/sheet';
 import { formatMoney } from '../../../shared/money-format';
 import { percentRemainder, splitRemainder } from '../../../shared/split-remainder';
 
 interface ExpensePerson {
   userId: string;
   displayName: string;
+  photoUrl?: string | null;
 }
 
 /** Formulario compartido para registrar o editar un gasto. El backend calcula el reparto. */
 @Component({
   selector: 'app-create-expense',
-  imports: [
-    ReactiveFormsModule,
-    RouterLink,
-    MatButtonModule,
-    MatCheckboxModule,
-    MatFormFieldModule,
-    MatInputModule,
-  ],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h1>{{ expenseId ? texts.expenses.editTitle : texts.expenses.createTitle }}</h1>
+    <header class="sheet-header">
+      <h1>{{ expenseId ? texts.expenses.editTitle : texts.expenses.createTitle }}</h1>
+      @if (dialogRef) {
+        <button
+          mat-icon-button
+          type="button"
+          data-testid="close-expense"
+          [attr.aria-label]="texts.expenses.cancel"
+          (click)="dialogRef.close()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      } @else {
+        <a mat-icon-button [routerLink]="returnRoute" [attr.aria-label]="texts.expenses.cancel">
+          <mat-icon>close</mat-icon>
+        </a>
+      }
+    </header>
     @if (loaded(); as loaded) {
       <form [formGroup]="form" (ngSubmit)="submit(loaded.group, loaded.members)">
-        <mat-form-field appearance="outline">
-          <mat-label>{{ texts.expenses.title }}</mat-label>
-          <input matInput formControlName="title" maxlength="120" required />
-          @if (serverError('title'); as error) {
-            <mat-error>{{ error }}</mat-error>
-          }
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ texts.expenses.amount }}</mat-label>
-          <input matInput formControlName="amount" inputmode="decimal" required />
-          <span matTextSuffix>{{ loaded.group.defaultCurrency }}</span>
-          @if (serverError('amount'); as error) {
-            <mat-error>{{ error }}</mat-error>
-          }
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ texts.expenses.expenseDate }}</mat-label>
-          <input matInput type="date" formControlName="expenseDate" required />
-          @if (serverError('expenseDate'); as error) {
-            <mat-error>{{ error }}</mat-error>
-          }
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ texts.expenses.expenseTime }}</mat-label>
-          <input matInput type="time" formControlName="expenseTime" />
-          @if (serverError('expenseTime'); as error) {
-            <mat-error>{{ error }}</mat-error>
-          }
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ texts.expenses.payer }}</mat-label>
-          <select matNativeControl formControlName="paidBy" required>
-            @for (member of loaded.members; track member.userId) {
-              <option [value]="member.userId">{{ member.displayName }}</option>
-            }
-          </select>
-        </mat-form-field>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ texts.expenses.splitType }}</mat-label>
-          <select matNativeControl formControlName="splitType">
+        <label class="field">
+          <span class="label">{{ texts.expenses.payerQuestion }}</span>
+          <span class="person">
+            <span class="avatar" aria-hidden="true">
+              @if (payerOf(loaded.members); as payer) {
+                @if (payer.photoUrl) {
+                  <img [src]="payer.photoUrl" alt="" referrerpolicy="no-referrer" />
+                } @else {
+                  {{ payer.displayName.charAt(0) }}
+                }
+              }
+            </span>
+            <select formControlName="paidBy" required>
+              @for (member of loaded.members; track member.userId) {
+                <option [value]="member.userId">{{ member.displayName }}</option>
+              }
+            </select>
+            <span aria-hidden="true">{{ texts.expenses.payerSuffix }}</span>
+          </span>
+        </label>
+
+        <div class="amount-row">
+          <input
+            class="amount"
+            formControlName="amount"
+            inputmode="decimal"
+            placeholder="0"
+            required
+            [attr.aria-label]="texts.expenses.amount"
+          />
+          <span class="currency">{{ loaded.group.defaultCurrency }}</span>
+        </div>
+        @if (serverError('amount'); as error) {
+          <p class="error" data-error="amount" role="alert">{{ error }}</p>
+        }
+
+        <fieldset class="participants">
+          <legend>{{ texts.expenses.participants }}</legend>
+          <select
+            class="split"
+            formControlName="splitType"
+            [attr.aria-label]="texts.expenses.splitType"
+          >
             <option value="EQUAL">{{ texts.expenses.splitEqual }}</option>
             <option value="EXACT_AMOUNT">{{ texts.expenses.splitExact }}</option>
             <option value="PERCENTAGE">{{ texts.expenses.splitPercentage }}</option>
             <option value="SHARES">{{ texts.expenses.splitShares }}</option>
           </select>
-        </mat-form-field>
-        <fieldset class="participants">
-          <legend>{{ texts.expenses.participants }}</legend>
           @for (member of loaded.members; track member.userId) {
             <div class="participant">
+              <span class="avatar" aria-hidden="true">
+                @if (member.photoUrl) {
+                  <img [src]="member.photoUrl" alt="" referrerpolicy="no-referrer" />
+                } @else {
+                  {{ member.displayName.charAt(0) }}
+                }
+              </span>
               <mat-checkbox
                 data-testid="participant"
+                labelPosition="before"
                 [checked]="isParticipant(member.userId)"
                 (change)="toggleParticipant(member.userId, $event.checked)"
-                >{{ member.displayName }}</mat-checkbox
               >
+                <span class="who">
+                  <span>{{ member.displayName }}</span>
+                  @if (savedShare(member.userId, loaded.group); as share) {
+                    <span class="label" data-testid="saved-share">{{ share }}</span>
+                  }
+                </span>
+              </mat-checkbox>
               @if (needsValue() && isParticipant(member.userId)) {
                 <input
                   class="exact"
@@ -119,77 +146,60 @@ interface ExpensePerson {
             <p class="error" data-testid="participants-error" role="alert">{{ error }}</p>
           }
         </fieldset>
-        <mat-form-field appearance="outline">
-          <mat-label>{{ texts.expenses.description }}</mat-label>
-          <textarea matInput formControlName="description" maxlength="500" rows="2"></textarea>
-          @if (serverError('description'); as error) {
-            <mat-error>{{ error }}</mat-error>
-          }
-        </mat-form-field>
+
+        <label class="field">
+          <span class="label">{{ texts.expenses.title }}</span>
+          <input formControlName="title" maxlength="120" required />
+        </label>
+        @if (serverError('title'); as error) {
+          <p class="error" data-error="title" role="alert">{{ error }}</p>
+        }
+        <label class="field">
+          <span class="label">{{ texts.expenses.description }}</span>
+          <textarea formControlName="description" maxlength="500" rows="1"></textarea>
+        </label>
+        @if (serverError('description'); as error) {
+          <p class="error" role="alert">{{ error }}</p>
+        }
+        <div class="when">
+          <label class="field">
+            <span class="label">{{ texts.expenses.expenseDate }}</span>
+            <input type="date" formControlName="expenseDate" required />
+          </label>
+          <label class="field">
+            <span class="label">{{ texts.expenses.expenseTime }}</span>
+            <input type="time" formControlName="expenseTime" />
+          </label>
+        </div>
+        @if (serverError('expenseDate') ?? serverError('expenseTime'); as error) {
+          <p class="error" role="alert">{{ error }}</p>
+        }
         @if (saveError(); as error) {
           <p class="error" data-testid="form-error" role="alert">{{ error }}</p>
         }
-        <div class="actions">
-          <a mat-button [routerLink]="returnRoute">{{ texts.expenses.cancel }}</a>
-          <button mat-flat-button type="submit" [disabled]="saving() || stale()">
-            {{ texts.expenses.save }}
+        @if (dialogRef && expenseId) {
+          <button
+            mat-button
+            class="danger"
+            type="button"
+            data-testid="delete-expense"
+            (click)="openDelete()"
+          >
+            {{ texts.expenses.delete }}
           </button>
-        </div>
+        }
+        <button mat-flat-button class="save" type="submit" [disabled]="saving() || stale()">
+          {{ texts.expenses.save }}
+        </button>
       </form>
     } @else if (loadError(); as error) {
       <p role="alert">{{ error }}</p>
-      <a mat-button [routerLink]="returnRoute">{{ texts.expenses.cancel }}</a>
     } @else {
       <p>{{ texts.loading }}</p>
     }
   `,
-  styles: `
-    h1 {
-      font: var(--mat-sys-headline-medium);
-    }
-    .hint {
-      color: var(--mat-sys-on-surface-variant);
-    }
-    form {
-      display: flex;
-      flex-direction: column;
-      max-width: 560px;
-    }
-    .participants {
-      display: flex;
-      flex-direction: column;
-      border: 0;
-      margin: 0 0 16px;
-      padding: 0;
-    }
-    .participant {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 8px;
-      margin-bottom: 8px;
-    }
-    .exact {
-      width: 9rem;
-      padding: 8px;
-      text-align: right;
-      font: var(--mat-sys-body-large);
-      color: var(--mat-sys-on-surface);
-      background: transparent;
-      border: 1px solid var(--mat-sys-outline);
-      border-radius: 4px;
-    }
-    .error {
-      color: var(--mat-sys-error);
-      font: var(--mat-sys-body-small);
-      margin: 0;
-    }
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-    }
-  `,
+  styles: SHEET_STYLES,
+  host: { '[class.in-dialog]': 'dialogRef !== null' },
 })
 export class CreateExpenseComponent {
   private readonly groupsService = inject(GroupsService);
@@ -198,12 +208,26 @@ export class CreateExpenseComponent {
   private readonly router = inject(Router);
   private readonly pendingTasks = inject(PendingTasks);
   private readonly params = inject(ActivatedRoute).snapshot.paramMap;
-  private readonly groupId = this.params.get('groupId') ?? '';
-  protected readonly expenseId = this.params.get('expenseId');
+  /** Presente cuando el formulario se abre como popup desde la lista de gastos. */
+  protected readonly dialogRef = inject<MatDialogRef<CreateExpenseComponent, boolean>>(
+    MatDialogRef,
+    { optional: true },
+  );
+  private readonly dialogData = inject<{ groupId: string; expenseId?: string } | null>(
+    MAT_DIALOG_DATA,
+    {
+      optional: true,
+    },
+  );
+  private readonly groupId = this.dialogData?.groupId ?? this.params.get('groupId') ?? '';
+  protected readonly expenseId = this.dialogData?.expenseId ?? this.params.get('expenseId');
   protected readonly returnRoute = this.expenseId
     ? ['/grupos', this.groupId, 'gastos', this.expenseId]
     : ['/grupos', this.groupId];
   private editedExpense: Expense | null = null;
+  private readonly dialog = inject(MatDialog);
+  /** Los montos guardados dejan de valer en cuanto cambia algo del reparto. */
+  private readonly sharesStale = signal(true);
   protected readonly texts = TEXTS;
   protected readonly saving = signal(false);
   protected readonly saveError = signal<string | null>(null);
@@ -256,9 +280,11 @@ export class CreateExpenseComponent {
       exactAmounts.valueChanges,
       percentages.valueChanges,
       shareCounts.valueChanges,
+      this.form.controls.participants.valueChanges,
     )
       .pipe(takeUntilDestroyed())
       .subscribe(() => {
+        this.sharesStale.set(true);
         this.form.controls.participants.updateValueAndValidity({ emitEvent: false });
       });
     void this.pendingTasks.run(() => this.load());
@@ -284,6 +310,7 @@ export class CreateExpenseComponent {
       if (expense) {
         this.editedExpense = expense;
         this.prefill(expense);
+        this.sharesStale.set(false);
         const historical = new Set([
           expense.paidBy,
           ...expense.split.participants.map(({ userId }) => userId),
@@ -348,6 +375,32 @@ export class CreateExpenseComponent {
   protected serverError(field: keyof typeof this.form.controls): string | null {
     const server: unknown = this.form.controls[field].errors?.['server'];
     return typeof server === 'string' ? server : null;
+  }
+
+  protected payerOf(members: ExpensePerson[]): ExpensePerson | undefined {
+    return members.find(({ userId }) => userId === this.form.controls.paidBy.value);
+  }
+
+  /** Lo que el servidor calculó al guardar; la web no calcula repartos. */
+  protected savedShare(userId: string, group: GroupSummary): string | null {
+    const share = this.editedExpense?.split.participants.find((entry) => entry.userId === userId);
+    return share && !this.sharesStale() ? formatMoney(share.amount, group.defaultCurrency) : null;
+  }
+
+  protected openDelete(): void {
+    const expense = this.editedExpense;
+    if (!expense) {
+      return;
+    }
+    confirmDeleteExpense(this.dialog, this.expensesService, {
+      groupId: this.groupId,
+      expenseId: expense.id,
+      version: expense.resourceVersion,
+    }).subscribe((deleted) => {
+      if (deleted) {
+        this.dialogRef?.close(true);
+      }
+    });
   }
 
   protected isParticipant(userId: string): boolean {
@@ -505,7 +558,11 @@ export class CreateExpenseComponent {
       } else {
         await this.expensesService.createExpense(group.id, request, this.idempotencyKey);
       }
-      await this.router.navigate(this.returnRoute);
+      if (this.dialogRef) {
+        this.dialogRef.close(true);
+      } else {
+        await this.router.navigate(this.returnRoute);
+      }
     } catch (error) {
       if (error instanceof ExpenseValidationError) {
         this.showServerErrors(error.fieldErrors);

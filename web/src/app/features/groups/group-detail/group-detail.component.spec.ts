@@ -71,6 +71,7 @@ let dialogResult: unknown;
 let deletedExpenses: unknown[] = [];
 let balanceRequests = 0;
 let totalFails = false;
+let queuedResults: unknown[] = [];
 let openedDialogs: unknown[];
 let closeDialog: ReturnType<typeof vi.fn>;
 let confirmDialogData: Partial<ConfirmDialogData>;
@@ -130,7 +131,7 @@ function render(userId: string | null = 'usr_otro'): ComponentFixture<GroupDetai
         useValue: {
           open: (_component: unknown, config: { data: unknown }) => {
             openedDialogs.push(config.data);
-            return { afterClosed: () => of(dialogResult) };
+            return { afterClosed: () => of(queuedResults.shift() ?? dialogResult) };
           },
         },
       },
@@ -184,12 +185,20 @@ function tabLabels(element: HTMLElement): [string, boolean][] {
   ]);
 }
 
+/** Abre el popup del grupo y elige una acción; en `openedDialogs` queda solo la confirmación. */
+function chooseGroupOption(element: HTMLElement, option: 'leave' | 'archive'): void {
+  queuedResults.push(option);
+  element.querySelector<HTMLAnchorElement>('[data-testid="edit-group"]')!.click();
+  openedDialogs.shift();
+}
+
 describe('GroupDetailComponent', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
     loadProfile = () => Promise.resolve();
     deletedExpenses = [];
     balanceRequests = 0;
+    queuedResults = [];
   });
 
   afterEach(() => {
@@ -527,7 +536,11 @@ describe('GroupDetailComponent', () => {
     const fixture = render('usr_zoe');
     const element = await respondWithCasa(fixture, 'OWNER');
 
-    element.querySelector<HTMLButtonElement>(`[data-testid="${action}"]`)?.click();
+    if (action === 'leave-group') {
+      chooseGroupOption(element, 'leave');
+    } else {
+      element.querySelector<HTMLButtonElement>(`[data-testid="${action}"]`)?.click();
+    }
     const dialog = openedDialogs[0] as { confirm: () => Promise<void> };
 
     const confirmed = dialog.confirm();
@@ -585,31 +598,13 @@ describe('GroupDetailComponent', () => {
     expect(removable).toEqual(['Álvaro', 'Ana', 'beto']);
   });
 
-  it('groupDetailShouldOfferLeaveTheGroupToEveryRole', async () => {
-    const labels: Record<string, string | null> = {};
-    for (const role of ['OWNER', 'ADMINISTRATOR', 'MEMBER', 'READ_ONLY']) {
-      TestBed.resetTestingModule();
-      const element = await respondWithCasa(render('usr_zoe'), role);
-      labels[role] =
-        element.querySelector('[data-testid="leave-group"]')?.textContent?.trim() ?? null;
-      http.verify();
-    }
-
-    expect(labels).toEqual({
-      OWNER: 'Salir del grupo',
-      ADMINISTRATOR: 'Salir del grupo',
-      MEMBER: 'Salir del grupo',
-      READ_ONLY: 'Salir del grupo',
-    });
-  });
-
   it('groupDetailShouldLeaveAfterConfirmingAndGoBackHome', async () => {
     const fixture = render('usr_ana');
     const element = await respondWithCasa(fixture, 'MEMBER');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     dialogResult = true;
 
-    element.querySelector<HTMLButtonElement>('[data-testid="leave-group"]')?.click();
+    chooseGroupOption(element, 'leave');
     const dialog = openedDialogs[0] as { title: string; confirm: () => Promise<void> };
     expect(dialog.title).toBe('¿Salir de «Casa compartida»?');
 
@@ -627,7 +622,7 @@ describe('GroupDetailComponent', () => {
     const fixture = render('usr_zoe');
     const element = await respondWithCasa(fixture, 'OWNER');
 
-    element.querySelector<HTMLButtonElement>('[data-testid="leave-group"]')?.click();
+    chooseGroupOption(element, 'leave');
     const dialog = openedDialogs[0] as { confirm: () => Promise<void> };
 
     const confirmed = dialog.confirm();
@@ -644,7 +639,7 @@ describe('GroupDetailComponent', () => {
 
   it('shouldShowTheArchiveBalanceErrorAndKeepTheDialogOpen', async () => {
     const element = await respondWithCasa(render('usr_zoe'), 'OWNER');
-    element.querySelector<HTMLButtonElement>(`[data-testid="archive-group"]`)?.click();
+    chooseGroupOption(element, 'archive');
 
     Object.assign(confirmDialogData, openedDialogs[0] as ConfirmDialogData);
     const dialog = TestBed.createComponent(ConfirmDialogComponent);
@@ -680,7 +675,11 @@ describe('GroupDetailComponent', () => {
     ],
   ])('shouldShow%sBalanceErrorAndKeepTheDialogOpen', async (_action, button, url, message) => {
     const element = await respondWithCasa(render('usr_zoe'), 'OWNER');
-    element.querySelector<HTMLButtonElement>(`[data-testid="${button}"]`)?.click();
+    if (button === 'leave-group') {
+      chooseGroupOption(element, 'leave');
+    } else {
+      element.querySelector<HTMLButtonElement>(`[data-testid="${button}"]`)?.click();
+    }
 
     Object.assign(confirmDialogData, openedDialogs[0] as ConfirmDialogData);
     const dialog = TestBed.createComponent(ConfirmDialogComponent);
@@ -706,7 +705,7 @@ describe('GroupDetailComponent', () => {
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     dialogResult = true;
 
-    element.querySelector<HTMLButtonElement>('[data-testid="leave-group"]')?.click();
+    chooseGroupOption(element, 'leave');
     const dialog = openedDialogs[0] as { confirm: () => Promise<void> };
 
     const confirmed = dialog.confirm();
@@ -736,13 +735,13 @@ describe('GroupDetailComponent', () => {
     );
     dialogResult = true;
 
-    element.querySelector<HTMLButtonElement>('[data-testid="leave-group"]')?.click();
+    chooseGroupOption(element, 'leave');
     await fixture.whenStable();
 
     expect(arrivedHome).toBe(true);
   });
 
-  it('groupDetailShouldShowEditOnlyForOwnerAndAdministrator', async () => {
+  it('groupDetailShouldOfferTheGroupPopupToEveryRole', async () => {
     const links: Record<string, string | null> = {};
     for (const role of ['OWNER', 'ADMINISTRATOR', 'MEMBER', 'READ_ONLY']) {
       TestBed.resetTestingModule();
@@ -757,8 +756,8 @@ describe('GroupDetailComponent', () => {
     expect(links).toEqual({
       OWNER: '/grupos/grp_casa/editar',
       ADMINISTRATOR: '/grupos/grp_casa/editar',
-      MEMBER: null,
-      READ_ONLY: null,
+      MEMBER: '/grupos/grp_casa/editar',
+      READ_ONLY: '/grupos/grp_casa/editar',
     });
   });
 
@@ -786,32 +785,13 @@ describe('GroupDetailComponent', () => {
     }
   });
 
-  it('groupDetailShouldOfferArchiveOnlyToTheOwnerOfAnActiveGroup', async () => {
-    const labels: Record<string, string | null> = {};
-    for (const role of ['OWNER', 'ADMINISTRATOR', 'MEMBER', 'READ_ONLY']) {
-      TestBed.resetTestingModule();
-      const element = await respondWithCasa(render(), role);
-      labels[role] =
-        element.querySelector('[data-testid="archive-group"]')?.textContent?.trim() ?? null;
-      expect(element.querySelector('[data-testid="archived-banner"]')).toBeNull();
-      http.verify();
-    }
-
-    expect(labels).toEqual({
-      OWNER: 'Archivar grupo',
-      ADMINISTRATOR: null,
-      MEMBER: null,
-      READ_ONLY: null,
-    });
-  });
-
   it('groupDetailShouldArchiveAfterConfirmingAndGoBackHome', async () => {
     const fixture = render('usr_zoe');
     const element = await respondWithCasa(fixture, 'OWNER');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     dialogResult = true;
 
-    element.querySelector<HTMLButtonElement>('[data-testid="archive-group"]')?.click();
+    chooseGroupOption(element, 'archive');
     const dialog = openedDialogs[0] as {
       title: string;
       message: string;
@@ -827,5 +807,29 @@ describe('GroupDetailComponent', () => {
     await confirmed;
 
     expect(navigate).toHaveBeenCalledWith(['/']);
+  });
+
+  it('shouldEditTheGroupInAPopupAndReloadItOnClose', async () => {
+    const element = await respondWithCasa(render(), 'OWNER');
+    const open = vi
+      .spyOn(TestBed.inject(MatDialog), 'open')
+      .mockReturnValue({ afterClosed: () => of(undefined) } as ReturnType<MatDialog['open']>);
+
+    element.querySelector<HTMLAnchorElement>('[data-testid="edit-group"]')!.click();
+
+    expect(open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ data: { groupId: 'grp_casa' }, disableClose: true }),
+    );
+    http.expectOne('/api/v1/groups/grp_casa').flush(null, { status: 500, statusText: 'Error' });
+    http.match(() => true);
+  });
+
+  it('shouldInviteInAPopupWithoutLeavingTheGroup', async () => {
+    const element = await respondWithCasa(render(), 'OWNER');
+
+    element.querySelector<HTMLAnchorElement>('[data-testid="invite-link"]')!.click();
+
+    expect(openedDialogs).toEqual([{ groupId: 'grp_casa' }]);
   });
 });

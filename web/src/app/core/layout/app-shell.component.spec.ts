@@ -1,3 +1,4 @@
+import { ToastService } from '../../shared/toast.service';
 import { describe, it, expect, beforeEach } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
@@ -123,20 +124,20 @@ describe('AppShellComponent', () => {
     expect((await render(true)).querySelector('a[href="/privacidad"]')).not.toBeNull();
   });
 
-  it('shellShouldShowApiErrorBannerAndDismissIt', async () => {
-    const element = await render(false);
-    TestBed.inject(ApiErrorNotifier).show('Algo salió mal. Código de referencia: req_9.');
+  it('shellShouldShowApiErrorsAsAToast', async () => {
+    await render(false);
+    const error = vi
+      .spyOn(TestBed.inject(ToastService), 'error')
+      .mockImplementation(() => undefined);
     const fixture = TestBed.createComponent(AppShellComponent);
-    fixture.detectChanges();
-    const banner = (fixture.nativeElement as HTMLElement).querySelector(
-      '[data-testid="api-error"]',
-    );
 
-    expect(banner?.textContent).toContain('req_9');
-    banner?.querySelector('button')?.click();
+    TestBed.inject(ApiErrorNotifier).show('Algo salió mal. Código de referencia: req_9.');
     fixture.detectChanges();
+    TestBed.tick();
+    await fixture.whenStable();
+
+    expect(error).toHaveBeenCalledWith('Algo salió mal. Código de referencia: req_9.');
     expect(TestBed.inject(ApiErrorNotifier).message()).toBeNull();
-    expect(element).toBeTruthy();
   });
 
   it('shellShouldShowOfflineBannerWhenOffline', async () => {

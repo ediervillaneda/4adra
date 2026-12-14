@@ -2,37 +2,28 @@ import { ChangeDetectionStrategy, Component, PendingTasks, inject, signal } from
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatDialog } from '@angular/material/dialog';
+import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { DestroyRef } from '@angular/core';
-import {
-  ConfirmDialogComponent,
-  ConfirmDialogData,
-} from '../../../shared/confirm-dialog.component';
-import { MatListModule } from '@angular/material/list';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
-import { ApiErrorEnvelope, Expense, GroupMember } from '../../../shared/api';
+import { Expense, GroupMember } from '../../../shared/api';
 import { formatExpenseDateTime, formatMoney } from '../../../shared/money-format';
-import { BackLinkComponent } from '../../../shared/back-link.component';
 import { TEXTS } from '../../../shared/texts';
-
-const DELETE_ERROR_MESSAGES = new Map([
-  ['GROUP_ARCHIVED', TEXTS.expenses.saveErrors['GROUP_ARCHIVED']],
-  ['PERMISSION_DENIED', TEXTS.expenses.deletePermissionDenied],
-  ['GROUP_NOT_FOUND', TEXTS.groups.notFoundTitle],
-  ['EXPENSE_NOT_FOUND', TEXTS.expenses.notFoundTitle],
-  ['STALE_VERSION', TEXTS.expenses.staleVersion],
-]);
+import { confirmDeleteExpense } from '../confirm-delete-expense';
+import { SHEET_STYLES } from '../../../shared/sheet';
 
 interface ExpenseDetail {
   title: string;
   amount: string;
   meta: string;
+  payer: { name: string; photoUrl: string | null };
   description: string | null;
   shares: {
     userId: string;
     name: string;
+    photoUrl: string | null;
     amount: string;
     percentage: string | null;
     shares: string | null;
@@ -45,49 +36,105 @@ type DetailState =
   | { status: 'notFound' }
   | { status: 'error' };
 
+/** Cómo se cerró el popup de detalle si se eliminó el gasto. */
+export type ExpenseDetailResult = 'deleted';
+
 /** Detalle de un gasto (historia #4 de la pieza 3): quién pagó y cuánto le toca a cada uno. */
 @Component({
   selector: 'app-expense-detail',
-  imports: [RouterLink, MatButtonModule, MatListModule, BackLinkComponent],
+  imports: [RouterLink, MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let current = state();
-    <app-back-link [link]="['/grupos', groupId]" [label]="texts.expenses.backToGroup" />
+    <header class="sheet-header">
+      <h1>
+        @switch (current.status) {
+          @case ('content') {
+            {{ current.detail.title }}
+          }
+          @case ('notFound') {
+            {{ texts.expenses.notFoundTitle }}
+          }
+        }
+      </h1>
+      @if (dialogRef) {
+        <button
+          mat-icon-button
+          type="button"
+          data-testid="close-expense"
+          [attr.aria-label]="texts.expenses.backToGroup"
+          (click)="dialogRef.close()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      } @else {
+        <a
+          mat-icon-button
+          [routerLink]="['/grupos', groupId]"
+          [attr.aria-label]="texts.expenses.backToGroup"
+        >
+          <mat-icon>close</mat-icon>
+        </a>
+      }
+    </header>
     @switch (current.status) {
       @case ('loading') {
         <p>{{ texts.loading }}</p>
       }
       @case ('content') {
-        <h1>{{ current.detail.title }}</h1>
-        <p class="amount" data-testid="detail-amount">{{ current.detail.amount }}</p>
-        <p class="hint" data-testid="detail-meta">{{ current.detail.meta }}</p>
+        <div class="person">
+          <span class="avatar" aria-hidden="true">
+            @if (current.detail.payer.photoUrl; as photo) {
+              <img [src]="photo" alt="" referrerpolicy="no-referrer" />
+            } @else {
+              {{ current.detail.payer.name.charAt(0) }}
+            }
+          </span>
+          <span class="label" data-testid="detail-meta">{{ current.detail.meta }}</span>
+        </div>
+        <div class="amount-row">
+          <p class="total" data-testid="detail-amount">{{ current.detail.amount }}</p>
+        </div>
+        <h2 class="label">{{ texts.expenses.shares }}</h2>
+        <div class="participants">
+          @for (share of current.detail.shares; track share.userId) {
+            <div class="participant" data-testid="share">
+              <span class="avatar" aria-hidden="true">
+                @if (share.photoUrl) {
+                  <img [src]="share.photoUrl" alt="" referrerpolicy="no-referrer" />
+                } @else {
+                  {{ share.name.charAt(0) }}
+                }
+              </span>
+              <span class="who">
+                <span data-testid="share-name">{{ share.name }}</span>
+                @if (share.percentage; as percentage) {
+                  <span class="label" data-testid="share-percentage">{{ percentage }}</span>
+                }
+                @if (share.shares; as shares) {
+                  <span class="label" data-testid="share-count">{{ shares }}</span>
+                }
+              </span>
+              <span data-testid="share-amount">{{ share.amount }}</span>
+            </div>
+          }
+        </div>
         @if (current.detail.description; as description) {
           <p data-testid="detail-description">{{ description }}</p>
         }
-        <h2>{{ texts.expenses.shares }}</h2>
-        <mat-list>
-          @for (share of current.detail.shares; track share.userId) {
-            <mat-list-item data-testid="share">
-              <span matListItemTitle data-testid="share-name">{{ share.name }}</span>
-              @if (share.percentage; as percentage) {
-                <span matListItemLine data-testid="share-percentage">{{ percentage }}</span>
-              }
-              @if (share.shares; as shares) {
-                <span matListItemLine data-testid="share-count">{{ shares }}</span>
-              }
-              <span matListItemMeta>
-                <span class="share-amount" data-testid="share-amount">{{ share.amount }}</span>
-              </span>
-            </mat-list-item>
-          }
-        </mat-list>
         @if (current.canEdit) {
           <div class="actions">
-            <a mat-flat-button [routerLink]="['/grupos', groupId, 'gastos', expenseId, 'editar']">
-              {{ texts.expenses.edit }}
-            </a>
+            @if (!dialogRef) {
+              <a
+                mat-flat-button
+                class="save"
+                [routerLink]="['/grupos', groupId, 'gastos', expenseId, 'editar']"
+              >
+                {{ texts.expenses.edit }}
+              </a>
+            }
             <button
-              mat-stroked-button
+              mat-button
               class="danger"
               type="button"
               data-testid="delete-expense"
@@ -98,46 +145,39 @@ type DetailState =
           </div>
         }
       }
-      @case ('notFound') {
-        <h1>{{ texts.expenses.notFoundTitle }}</h1>
-      }
       @case ('error') {
         <p data-testid="detail-error" role="alert">{{ texts.errors.generic }}</p>
       }
     }
   `,
-  styles: `
-    h1 {
-      font: var(--mat-sys-headline-medium);
-    }
-    h2 {
-      font: var(--mat-sys-title-medium);
-    }
-    .amount {
-      font: var(--mat-sys-headline-small);
-      margin: 0;
-    }
-    .hint {
-      color: var(--mat-sys-on-surface-variant);
-    }
-    mat-list {
-      max-width: 560px;
-    }
-    .actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 12px;
-      margin-top: 24px;
-    }
-    .danger {
-      --mat-button-outlined-label-text-color: var(--mat-sys-error);
-      --mat-button-outlined-state-layer-color: var(--mat-sys-error);
-    }
-    .share-amount {
-      font: var(--mat-sys-title-medium);
-      color: var(--mat-sys-on-surface);
-    }
-  `,
+  styles: [
+    SHEET_STYLES,
+    `
+      .total {
+        margin: 16px 0;
+        font: var(--mat-sys-display-medium);
+      }
+      h2 {
+        margin: 0 0 8px;
+      }
+      .who {
+        display: flex;
+        flex-direction: column;
+        flex: 1;
+      }
+      .actions {
+        display: flex;
+        flex-direction: column;
+        gap: 8px;
+        margin-top: 24px;
+      }
+      .danger {
+        --mat-button-text-label-text-color: var(--mat-sys-error);
+        --mat-button-text-state-layer-color: var(--mat-sys-error);
+      }
+    `,
+  ],
+  host: { '[class.in-dialog]': 'dialogRef !== null' },
 })
 export class ExpenseDetailComponent {
   private readonly dialog = inject(MatDialog);
@@ -147,8 +187,16 @@ export class ExpenseDetailComponent {
   private readonly groupsService = inject(GroupsService);
   private readonly expensesService = inject(ExpensesService);
   private readonly params = inject(ActivatedRoute).snapshot.paramMap;
-  protected readonly groupId = this.params.get('groupId') ?? '';
-  protected readonly expenseId = this.params.get('expenseId') ?? '';
+  protected readonly dialogRef = inject<MatDialogRef<ExpenseDetailComponent, ExpenseDetailResult>>(
+    MatDialogRef,
+    { optional: true },
+  );
+  private readonly dialogData = inject<{ groupId: string; expenseId: string } | null>(
+    MAT_DIALOG_DATA,
+    { optional: true },
+  );
+  protected readonly groupId = this.dialogData?.groupId ?? this.params.get('groupId') ?? '';
+  protected readonly expenseId = this.dialogData?.expenseId ?? this.params.get('expenseId') ?? '';
   protected readonly texts = TEXTS;
   protected readonly state = signal<DetailState>({ status: 'loading' });
 
@@ -158,32 +206,19 @@ export class ExpenseDetailComponent {
   }
 
   protected openDelete(version: number): void {
-    this.dialog
-      .open<ConfirmDialogComponent, ConfirmDialogData, true>(ConfirmDialogComponent, {
-        data: {
-          title: TEXTS.expenses.deleteTitle,
-          message: TEXTS.expenses.deleteMessage,
-          confirmLabel: TEXTS.expenses.delete,
-          confirm: async () => {
-            try {
-              await this.expensesService.deleteExpense(this.groupId, this.expenseId, version);
-            } catch (error) {
-              if (!(error instanceof HttpErrorResponse)) {
-                throw error;
-              }
-              const body = error.error as Partial<ApiErrorEnvelope> | null;
-              throw new Error(
-                DELETE_ERROR_MESSAGES.get(body?.error?.code ?? '') ?? TEXTS.errors.generic,
-                { cause: error },
-              );
-            }
-          },
-        },
-      })
-      .afterClosed()
+    confirmDeleteExpense(this.dialog, this.expensesService, {
+      groupId: this.groupId,
+      expenseId: this.expenseId,
+      version,
+    })
       .pipe(takeUntilDestroyed(this.destroyRef))
       .subscribe((deleted) => {
-        if (deleted === true) {
+        if (deleted !== true) {
+          return;
+        }
+        if (this.dialogRef) {
+          this.dialogRef.close('deleted');
+        } else {
           void this.pendingTasks.run(() => this.router.navigate(['/grupos', this.groupId]));
         }
       });
@@ -221,6 +256,8 @@ export class ExpenseDetailComponent {
 function toDetail(expense: Expense, members: GroupMember[]): ExpenseDetail {
   const nameOf = (userId: string): string =>
     members.find((member) => member.userId === userId)?.displayName ?? TEXTS.expenses.formerMember;
+  const photoOf = (userId: string): string | null =>
+    members.find((member) => member.userId === userId)?.photoUrl ?? null;
   const order = members.map(({ userId }) => userId);
   const positionOf = (userId: string): number => {
     const index = order.indexOf(userId);
@@ -230,6 +267,7 @@ function toDetail(expense: Expense, members: GroupMember[]): ExpenseDetail {
     title: expense.title,
     amount: formatMoney(expense.originalAmount, expense.currency),
     meta: `${formatExpenseDateTime(expense.expenseDate, expense.expenseTime)} · ${TEXTS.expenses.paidBy(nameOf(expense.paidBy))}`,
+    payer: { name: nameOf(expense.paidBy), photoUrl: photoOf(expense.paidBy) },
     description: expense.description,
     // En el orden de la lista de miembros; los exmiembros, al final.
     shares: [...expense.split.participants]
@@ -237,6 +275,7 @@ function toDetail(expense: Expense, members: GroupMember[]): ExpenseDetail {
       .map(({ userId, amount, percentage, shares }) => ({
         userId,
         name: nameOf(userId),
+        photoUrl: photoOf(userId),
         amount: formatMoney(amount, expense.currency),
         percentage: percentage ? TEXTS.expenses.percent(percentage) : null,
         shares: shares === undefined ? null : TEXTS.expenses.shareCount(shares),
