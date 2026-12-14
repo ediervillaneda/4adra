@@ -13,6 +13,7 @@ import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatDialog } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import { BalancesService } from '../../core/balances/balances.service';
 import { GroupsService } from '../../core/groups/groups.service';
 import {
@@ -25,6 +26,7 @@ import { BalanceMember, GroupSummary, Settlement } from '../../shared/api';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../shared/confirm-dialog.component';
 import { formatPaymentDate, formatMoney } from '../../shared/money-format';
 import { SettlementPerson, settlementPeople } from '../../shared/settlement-people';
+import { SHEET_DIALOG } from '../../shared/sheet';
 import { TEXTS } from '../../shared/texts';
 import {
   RegisterPaymentDialogComponent,
@@ -33,20 +35,22 @@ import {
 
 @Component({
   selector: 'app-settlement-list',
-  imports: [MatButtonModule, MatCardModule],
+  imports: [MatButtonModule, MatCardModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="history" [attr.aria-label]="texts.tabTitle">
       <div class="actions">
         @if (canRegister()) {
           <button
-            mat-flat-button
+            mat-fab
+            extended
             type="button"
+            class="fab fab-center"
             data-testid="register-payment"
             [disabled]="loading() || failed()"
             (click)="register()"
           >
-            {{ texts.register }}
+            <mat-icon>add</mat-icon>{{ texts.register }}
           </button>
         }
       </div>
@@ -69,14 +73,17 @@ import {
                 <mat-card-content>
                   <strong>{{ transfer(payment) }}</strong>
                   <p>
-                    {{ texts.status[payment.status] }} ·
+                    {{ statusOf(payment) }} ·
                     {{ formatDate(payment.createdAt) }}
                   </p>
                   @if (payment.note) {
                     <p>{{ payment.note }}</p>
                   }
                 </mat-card-content>
-                @if (!failed() && (payment.canConfirm || payment.canCancel || payment.canReject)) {
+                @if (
+                  !failed() &&
+                  (payment.canConfirm || payment.canCancel || payment.canReject || payment.canVoid)
+                ) {
                   <mat-card-actions class="actions">
                     @if (payment.canConfirm) {
                       <button
@@ -108,6 +115,16 @@ import {
                         {{ texts.reject }}
                       </button>
                     }
+                    @if (payment.canVoid) {
+                      <button
+                        mat-stroked-button
+                        type="button"
+                        data-testid="void-payment"
+                        (click)="transition(payment, 'void')"
+                      >
+                        {{ texts.void }}
+                      </button>
+                    }
                   </mat-card-actions>
                 }
               </mat-card>
@@ -120,6 +137,8 @@ import {
   styles: `
     .history {
       padding: 1rem;
+      /* Deja ver la última tarjeta por encima del botón flotante. */
+      padding-bottom: 80px;
       overflow-wrap: anywhere;
     }
     .actions {
@@ -194,6 +213,11 @@ export class SettlementListComponent implements OnInit {
     });
   }
 
+  protected statusOf(payment: Settlement): string {
+    if (payment.reversesId) return this.texts.reversal;
+    return payment.reversedById ? this.texts.voided : this.texts.status[payment.status];
+  }
+
   protected transfer(payment: Settlement): string {
     const name = (id: string) => this.names().get(id) ?? TEXTS.expenses.formerMember;
     return this.texts.transfer(
@@ -217,7 +241,9 @@ export class SettlementListComponent implements OnInit {
             actorId: this.actorId(),
             people: this.people().filter(({ userId }) => participants.has(userId)),
           },
-          width: '28rem',
+          ...SHEET_DIALOG,
+          // Un toque fuera no debe borrar lo escrito: se cierra con la X.
+          disableClose: true,
         },
       )
       .afterClosed()
@@ -242,12 +268,18 @@ export class SettlementListComponent implements OnInit {
         confirm: async () => {
           try {
             this.showPayment(await this.service.transition(this.group().id, payment, action, key));
+            // La anulación crea otro pago y cambia el original: se vuelve a pedir el historial.
+            if (action === 'void') this.load();
           } catch (error) {
             this.payments.set([]);
             this.load();
             const code = settlementErrorCode(error);
             const message = settlementErrorMessage(error);
-            if (code === 'STALE_VERSION' || code === 'INVALID_SETTLEMENT_STATE') {
+            if (
+              code === 'STALE_VERSION' ||
+              code === 'INVALID_SETTLEMENT_STATE' ||
+              code === 'SETTLEMENT_NOT_VOIDABLE'
+            ) {
               this.transitionError.set(message);
               return;
             }

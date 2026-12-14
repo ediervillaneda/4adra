@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { provideRouter } from '@angular/router';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { MatSnackBar } from '@angular/material/snack-bar';
 import { ProfileComponent } from './profile.component';
@@ -19,6 +20,7 @@ async function render(fakes: Fakes): Promise<ComponentFixture<ProfileComponent>>
   TestBed.configureTestingModule({
     imports: [ProfileComponent],
     providers: [
+      provideRouter([]),
       {
         provide: ProfileService,
         useValue: { getProfile: fakes.getProfile, updateProfile: fakes.updateProfile },

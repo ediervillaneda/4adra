@@ -19,9 +19,6 @@ import {
 import { MatChipInputEvent, MatChipsModule } from '@angular/material/chips';
 import { COMMA, ENTER } from '@angular/cdk/keycodes';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
-import { MatSelectModule } from '@angular/material/select';
 import { BROWSER_NAVIGATOR } from '../../../core/browser-navigator';
 import { GroupsService, InvitationRejectedError } from '../../../core/groups/groups.service';
 import { INVITABLE_ROLES, InvitableRole, InviteContact } from '../../../shared/api';
@@ -49,9 +46,6 @@ function searchable(text: string): string {
     MatAutocompleteModule,
     MatButtonModule,
     MatChipsModule,
-    MatFormFieldModule,
-    MatInputModule,
-    MatSelectModule,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -69,34 +63,37 @@ function searchable(text: string): string {
       }
     </header>
     <form [formGroup]="form" (ngSubmit)="send()">
-      <mat-form-field appearance="outline">
-        <mat-label>{{ texts.groups.inviteWho }}</mat-label>
-        <mat-chip-grid #chips [attr.aria-label]="texts.groups.inviteWho">
-          @for (person of selected(); track person.email) {
-            <mat-chip-row data-testid="invitee" (removed)="remove(person.email)">
-              {{ person.displayName }}
-              <button
-                matChipRemove
-                type="button"
-                [attr.aria-label]="texts.groups.inviteRemove(person.displayName)"
-              >
-                <mat-icon>cancel</mat-icon>
-              </button>
-            </mat-chip-row>
-          }
-        </mat-chip-grid>
-        <input
-          #query
-          type="text"
-          inputmode="email"
-          name="email"
-          autocomplete="email"
-          formControlName="email"
-          [matChipInputFor]="chips"
-          [matChipInputSeparatorKeyCodes]="separators"
-          [matAutocomplete]="suggestions"
-          (matChipInputTokenEnd)="addTyped($event)"
-        />
+      <div class="field">
+        <label class="label" for="invite-who">{{ texts.groups.inviteWho }}</label>
+        <span class="chosen">
+          <mat-chip-grid #chips [attr.aria-label]="texts.groups.inviteWho">
+            @for (person of selected(); track person.email) {
+              <mat-chip-row data-testid="invitee" (removed)="remove(person.email)">
+                {{ person.displayName }}
+                <button
+                  matChipRemove
+                  type="button"
+                  [attr.aria-label]="texts.groups.inviteRemove(person.displayName)"
+                >
+                  <mat-icon>cancel</mat-icon>
+                </button>
+              </mat-chip-row>
+            }
+          </mat-chip-grid>
+          <input
+            #query
+            id="invite-who"
+            type="text"
+            inputmode="email"
+            name="email"
+            autocomplete="email"
+            formControlName="email"
+            [matChipInputFor]="chips"
+            [matChipInputSeparatorKeyCodes]="separators"
+            [matAutocomplete]="suggestions"
+            (matChipInputTokenEnd)="addTyped($event)"
+          />
+        </span>
         <mat-autocomplete #suggestions="matAutocomplete" (optionSelected)="choose($event, query)">
           @for (contact of matches(); track contact.email) {
             <mat-option [value]="contact">
@@ -107,15 +104,15 @@ function searchable(text: string): string {
             </mat-option>
           }
         </mat-autocomplete>
-      </mat-form-field>
-      <mat-form-field appearance="outline">
-        <mat-label>{{ texts.groups.inviteRole }}</mat-label>
-        <mat-select formControlName="role">
+      </div>
+      <label class="field">
+        <span class="label">{{ texts.groups.inviteRole }}</span>
+        <select formControlName="role">
           @for (role of roles; track role) {
-            <mat-option [value]="role">{{ texts.groups.roles[role] }}</mat-option>
+            <option [value]="role">{{ texts.groups.roles[role] }}</option>
           }
-        </mat-select>
-      </mat-form-field>
+        </select>
+      </label>
       @if (nobody()) {
         <p class="rejection" role="alert">{{ texts.groups.inviteNobody }}</p>
       }
@@ -125,28 +122,21 @@ function searchable(text: string): string {
           <p data-testid="invite-message">{{ message }}</p>
         }
       }
-      <div class="actions">
-        @if (dialogRef) {
-          <button mat-button type="button" data-testid="cancel-invite" (click)="dialogRef.close()">
-            {{ dismissLabel() }}
-          </button>
-        } @else {
-          <a mat-button [routerLink]="['/grupos', groupId]">{{ texts.groups.cancel }}</a>
-        }
-        @if (message(); as message) {
-          <button
-            mat-stroked-button
-            type="button"
-            data-testid="copy-invite"
-            (click)="copy(message)"
-          >
-            {{ texts.groups.inviteCopy }}
-          </button>
-        }
-        <button mat-flat-button type="submit" [disabled]="sending()">
-          {{ sendLabel() }}
+      <button mat-flat-button class="save" type="submit" [disabled]="sending()">
+        {{ sendLabel() }}
+      </button>
+      @if (message(); as message) {
+        <button mat-stroked-button type="button" data-testid="copy-invite" (click)="copy(message)">
+          {{ texts.groups.inviteCopy }}
         </button>
-      </div>
+      }
+      @if (dialogRef) {
+        <button mat-button type="button" data-testid="cancel-invite" (click)="dialogRef.close()">
+          {{ dismissLabel() }}
+        </button>
+      } @else {
+        <a mat-button [routerLink]="['/grupos', groupId]">{{ texts.groups.cancel }}</a>
+      }
     </form>
   `,
   styles: [
@@ -165,11 +155,15 @@ function searchable(text: string): string {
         font: var(--mat-sys-label-medium);
         color: var(--mat-sys-on-surface-variant);
       }
-      .actions {
+      .chosen {
         display: flex;
         flex-wrap: wrap;
-        justify-content: flex-end;
+        align-items: center;
         gap: 8px;
+      }
+      .chosen input {
+        flex: 1;
+        min-width: 10rem;
       }
     `,
   ],

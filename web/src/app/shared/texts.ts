@@ -51,6 +51,7 @@ export const TEXTS = {
   groups: {
     createTitle: 'Nuevo grupo',
     editTitle: 'Editar grupo',
+    saved: 'Grupo actualizado',
     optionsTitle: 'Opciones del grupo',
     edit: 'Editar',
     saveChanges: 'Guardar',
@@ -183,6 +184,12 @@ export const TEXTS = {
     rejectTitle: 'Rechazar pago',
     rejectMessage: (transfer: string) => `¿Quieres rechazar este pago? ${transfer}.`,
     dismiss: 'Volver',
+    void: 'Anular',
+    voidTitle: 'Anular pago',
+    voidMessage: (transfer: string) =>
+      `¿Quieres anular este pago? ${transfer}. La deuda vuelve y ambos movimientos quedan en el historial.`,
+    voided: 'Anulado',
+    reversal: 'Anulación',
     status: {
       PENDING: 'Pendiente',
       CONFIRMED: 'Confirmado',
@@ -205,6 +212,7 @@ export const TEXTS = {
       GROUP_ARCHIVED: GROUP_ARCHIVED_MESSAGE,
       STALE_VERSION: 'El pago o los balances cambiaron.',
       INVALID_SETTLEMENT_STATE: 'El pago ya no está pendiente.',
+      SETTLEMENT_NOT_VOIDABLE: 'Este pago ya no se puede anular.',
       SETTLEMENT_NOT_FOUND: 'No se encontró el pago.',
       VALIDATION_ERROR: 'Revisa los datos del pago e intenta de nuevo.',
       IDEMPOTENCY_CONFLICT: 'El intento ya se usó para otro pago.',
@@ -253,6 +261,7 @@ export const TEXTS = {
     createTitle: 'Nuevo gasto',
     edit: 'Editar',
     editTitle: 'Detalles del gasto',
+    saved: 'Gasto guardado',
     payerQuestion: 'Quién ha pagado',
     payerSuffix: 'pagó',
     editPermissionDenied: 'No tienes permiso para editar gastos en este grupo.',

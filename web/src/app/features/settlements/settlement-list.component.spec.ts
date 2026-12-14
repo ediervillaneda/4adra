@@ -32,6 +32,9 @@ const PAYMENT: Settlement = {
   canConfirm: false,
   canCancel: false,
   canReject: false,
+  canVoid: false,
+  reversesId: null,
+  reversedById: null,
 };
 
 function setUp(balanceIds = ['debtor', 'creditor']) {
@@ -135,9 +138,9 @@ it('shouldRegisterPaymentDisplayItPendingAndExplainRejection', async () => {
     { status: 409, statusText: 'Conflict' },
   );
   await refresh(fixture);
-  expect(document.querySelector('mat-dialog-content [role="alert"]')?.textContent).toContain(
-    'supera la deuda',
-  );
+  expect(
+    document.querySelector('app-register-payment-dialog [role="alert"]')?.textContent,
+  ).toContain('supera la deuda');
   setField('payment-amount', '50');
   TestBed.inject(ApplicationRef).tick();
   click(document, 'submit-payment');
@@ -362,3 +365,18 @@ it.each([
     }
   },
 );
+
+it('shouldMarkVoidedPaymentsAndTheirReversal', async () => {
+  const { fixture, http, element } = setUp();
+  http.expectOne(`${URL}/settlements`).flush(
+    envelope([
+      { ...PAYMENT, id: 'set_1', status: 'CONFIRMED', reversedById: 'set_2' },
+      { ...PAYMENT, id: 'set_2', status: 'CONFIRMED', reversesId: 'set_1' },
+    ]),
+  );
+  await refresh(fixture);
+
+  expect(element.textContent).toContain('Anulado');
+  expect(element.textContent).toContain('Anulación');
+  expect(element.querySelector('[data-testid="void-payment"]')).toBeNull();
+});

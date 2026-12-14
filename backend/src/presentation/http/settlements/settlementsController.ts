@@ -5,13 +5,14 @@ import { CreateSettlementUseCase } from '../../../application/settlement/CreateS
 import { ListSettlementsUseCase } from '../../../application/settlement/ListSettlementsUseCase';
 import { RejectSettlementUseCase } from '../../../application/settlement/RejectSettlementUseCase';
 import { SettlementWriteCommand } from '../../../application/settlement/SettlementWrites';
+import { VoidSettlementUseCase } from '../../../application/settlement/VoidSettlementUseCase';
 import { AppEnv } from '../AppEnv';
 import { readJsonBody } from '../readJsonBody';
 import { successEnvelope } from '../responseEnvelope';
 
 type SettlementPath = '/v1/groups/:groupId/settlements';
 type TransitionPath =
-  `/v1/groups/:groupId/settlements/:settlementId/${'confirm' | 'cancel' | 'reject'}`;
+  `/v1/groups/:groupId/settlements/:settlementId/${'confirm' | 'cancel' | 'reject' | 'void'}`;
 
 function writeCommand(c: Context<AppEnv, SettlementPath | TransitionPath>): SettlementWriteCommand {
   return {
@@ -45,7 +46,11 @@ export function createGetSettlementsHandler(
 }
 
 export function createPostSettlementTransitionHandler(
-  useCase: ConfirmSettlementUseCase | CancelSettlementUseCase | RejectSettlementUseCase,
+  useCase:
+    | ConfirmSettlementUseCase
+    | CancelSettlementUseCase
+    | RejectSettlementUseCase
+    | VoidSettlementUseCase,
 ): Handler<AppEnv, TransitionPath> {
   return async (c) => {
     const payment = await useCase.execute({

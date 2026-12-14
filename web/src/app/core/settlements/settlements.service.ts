@@ -9,7 +9,7 @@ import {
 } from '../../shared/api';
 import { TEXTS } from '../../shared/texts';
 
-export type SettlementAction = 'confirm' | 'cancel' | 'reject';
+export type SettlementAction = 'confirm' | 'cancel' | 'reject' | 'void';
 
 @Injectable({ providedIn: 'root' })
 export class SettlementsService {

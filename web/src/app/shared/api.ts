@@ -246,4 +246,7 @@ export interface Settlement extends Omit<NewSettlementRequest, 'note'> {
   canConfirm: boolean;
   canCancel: boolean;
   canReject: boolean;
+  canVoid: boolean;
+  reversesId: string | null;
+  reversedById: string | null;
 }

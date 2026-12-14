@@ -200,15 +200,22 @@ const MAX_PARTICIPANT_AVATARS = 4;
                     }
                   }
                 </span>
-                <span matListItemTitle data-testid="expense-title">{{ expense.title }}</span>
-                <span matListItemLine class="when">
-                  <span data-testid="expense-date">{{ dateOf(expense) }}</span>
+                <span matListItemTitle>
                   @if (categoryOf(expense); as category) {
-                    <span data-testid="expense-category">
-                      · {{ category.icon }} {{ category.name }}</span
+                    <span
+                      class="category"
+                      data-testid="expense-category"
+                      role="img"
+                      [attr.aria-label]="category.name"
+                      [attr.title]="category.name"
+                      >{{ category.icon }}</span
                     >
                   }
+                  <span data-testid="expense-title">{{ expense.title }}</span>
                 </span>
+                <span matListItemLine class="when" data-testid="expense-date">{{
+                  dateOf(expense)
+                }}</span>
                 <span matListItemLine data-testid="expense-payer">{{ payerOf(expense) }}</span>
                 <span matListItemMeta class="meta">
                   <span class="meta-inner">
@@ -331,6 +338,9 @@ const MAX_PARTICIPANT_AVATARS = 4;
       /* Se solapan un poco, como en una pila de avatares. */
       margin-left: -4px;
       box-shadow: 0 0 0 2px var(--mat-sys-surface);
+    }
+    .category {
+      margin-right: 6px;
     }
     .when {
       font: var(--mat-sys-body-small);

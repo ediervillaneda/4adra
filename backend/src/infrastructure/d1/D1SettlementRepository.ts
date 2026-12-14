@@ -27,6 +27,7 @@ interface SettlementRow {
   version: number;
   created_at: string;
   confirmed_at: string | null;
+  reverses_id: string | null;
 }
 
 export class D1SettlementRepository implements SettlementRepository {
@@ -48,6 +49,7 @@ export class D1SettlementRepository implements SettlementRepository {
       version: row.version,
       createdAt: row.created_at,
       confirmedAt: row.confirmed_at,
+      ...(row.reverses_id === null ? {} : { reversesId: row.reverses_id }),
     }));
   }
 
@@ -69,7 +71,9 @@ export class D1SettlementRepository implements SettlementRepository {
     const groupId = settlement.groupId.toString();
     const from = settlement.fromUser.toString();
     const to = settlement.toUser.toString();
-    const creating = settlement.status === 'PENDING';
+    const reversesId = settlement.reversesId ?? null;
+    // Se inserta un pago pendiente nuevo o una anulación; lo demás cambia uno pendiente.
+    const creating = settlement.status === 'PENDING' || reversesId !== null;
     const validatesAllowance = creating || settlement.status === 'CONFIRMED';
     // Las versiones de gastos incluyen edición, eliminación y restauración. Las liquidaciones
     // confirmadas son inmutables. Comparar ambas listas bajo el bloqueo de escritura evita aplicar
@@ -83,6 +87,8 @@ export class D1SettlementRepository implements SettlementRepository {
                      AND status = 'ACTIVE' AND role = ?)
          AND EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?
                      AND status = 'ACTIVE') = ?
+         AND (? IS NULL OR EXISTS (SELECT 1 FROM group_members WHERE group_id = ? AND user_id = ?
+                                   AND status = 'ACTIVE'))
          AND (? = 0 OR ${BALANCE_REVISION_MATCHES})
          AND (? = 0 OR EXISTS (SELECT 1 FROM settlements WHERE group_id = ? AND id = ?
                                AND status = 'PENDING' AND version = ?))
@@ -101,6 +107,9 @@ export class D1SettlementRepository implements SettlementRepository {
         groupId,
         from,
         Number(debtorIsActive),
+        reversesId,
+        groupId,
+        to,
         Number(validatesAllowance),
         ...bindBalanceRevision(groupId, mutation),
         Number(!creating),
@@ -117,8 +126,8 @@ export class D1SettlementRepository implements SettlementRepository {
           .bind(settlement.status, settlement.version, settlement.confirmedAt, settlement.id, id)
       : this.database
           .prepare(
-            `INSERT INTO settlements (id, group_id, from_user, to_user, amount, currency, note, status, version, created_at)
-           SELECT ?, ?, ?, ?, ?, ?, ?, 'PENDING', 1, ?
+            `INSERT INTO settlements (id, group_id, from_user, to_user, amount, currency, note, status, version, created_at, confirmed_at, reverses_id)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, 1, ?, ?, ?
            WHERE EXISTS (SELECT 1 FROM settlement_mutations WHERE id = ?)`,
           )
           .bind(
@@ -129,7 +138,10 @@ export class D1SettlementRepository implements SettlementRepository {
             settlement.amount.toString(),
             settlement.amount.currency,
             settlement.note,
+            settlement.status,
             settlement.createdAt,
+            settlement.confirmedAt,
+            reversesId,
             id,
           );
     const newValues = {
@@ -143,6 +155,7 @@ export class D1SettlementRepository implements SettlementRepository {
       resourceVersion: settlement.version,
       createdAt: settlement.createdAt,
       confirmedAt: settlement.confirmedAt,
+      ...(reversesId === null ? {} : { reversesId }),
     };
     const previousValues = !creating
       ? JSON.stringify({
@@ -161,7 +174,7 @@ export class D1SettlementRepository implements SettlementRepository {
         id,
         actorId.toString(),
         settlement.id,
-        SETTLEMENT_OPERATIONS[settlement.status],
+        reversesId === null ? SETTLEMENT_OPERATIONS[settlement.status] : 'SettlementVoided',
         requestId,
         mutation.occurredAt,
         previousValues,

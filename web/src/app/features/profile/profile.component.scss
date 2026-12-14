@@ -44,3 +44,13 @@ form {
     font: var(--mat-sys-title-medium);
   }
 }
+
+.privacy {
+  margin-top: 32px;
+  text-align: center;
+  font: var(--mat-sys-body-small);
+
+  a {
+    color: var(--mat-sys-on-surface-variant);
+  }
+}

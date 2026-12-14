@@ -13,6 +13,7 @@ import {
 } from '../../../core/groups/groups.service';
 import { canEditGroup } from '../../../core/groups/group-permissions';
 import { GroupSummary } from '../../../shared/api';
+import { ToastService } from '../../../shared/toast.service';
 import { TEXTS } from '../../../shared/texts';
 import { SHEET_STYLES } from '../../../shared/sheet';
 
@@ -154,6 +155,7 @@ export class EditGroupComponent {
   private readonly router = inject(Router);
   private readonly pendingTasks = inject(PendingTasks);
   /** Presente cuando se abre como popup desde el detalle del grupo. */
+  private readonly toast = inject(ToastService);
   protected readonly dialogRef = inject<MatDialogRef<EditGroupComponent, GroupOption>>(
     MatDialogRef,
     {
@@ -233,6 +235,7 @@ export class EditGroupComponent {
           name: name.trim(),
           description: description.trim() === '' ? null : description.trim(),
         });
+        this.toast.success(TEXTS.groups.saved);
         if (this.dialogRef) {
           this.dialogRef.close();
         } else {

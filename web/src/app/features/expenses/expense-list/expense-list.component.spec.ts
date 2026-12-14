@@ -400,6 +400,7 @@ describe('categoría en la lista', () => {
       '[data-testid="expense-category"]',
     );
 
-    expect([...shown].map(text)).toEqual(['· 🚕 Taxis y Uber']);
+    expect([...shown].map(text)).toEqual(['🚕']);
+    expect(shown[0]!.getAttribute('aria-label')).toBe('Taxis y Uber');
   });
 });

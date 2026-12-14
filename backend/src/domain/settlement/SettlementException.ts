@@ -7,6 +7,7 @@ const MESSAGES = {
     'El pago supera la deuda de quien paga o el saldo a favor de quien recibe.',
   SETTLEMENT_NOT_FOUND: 'Pago no encontrado.',
   INVALID_SETTLEMENT_STATE: 'El pago ya no está pendiente.',
+  SETTLEMENT_NOT_VOIDABLE: 'Solo se anula, una vez, un pago confirmado entre miembros activos.',
   STALE_VERSION: 'El pago o los balances cambiaron. Vuelve a consultar el historial.',
 } as const;
 
