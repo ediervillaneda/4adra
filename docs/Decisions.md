@@ -396,6 +396,15 @@ Además, el "modo prueba" de Google no sirve como control de acceso:
 - Las listas de miembros siguen sin correo.
 - Se descartó sugerir solo el nombre y resolver el correo en el servidor: obligaba a cambiar la invitación.
 
+## ADR-022 — Catálogo de categorías fijo en el dominio
+
+**Fecha:** 2026-12-13  
+**Estado:** Accepted (issue #81)
+
+**Decisión:** las 17 categorías son una constante de `domain/category/Category.ts`, servida por `GET /categories`. No hay tabla `categories`: cada gasto guarda el `id` (`expenses.category_id`, opcional).
+
+**Consecuencias:** cambiar el catálogo exige desplegar. Un `id` publicado no se renombra ni se reutiliza. Si se piden categorías por grupo, hará falta una tabla y otro ADR.
+
 ## Cómo añadir una decisión
 
 Copiar el formato ADR, usar el siguiente identificador, enlazar documentos afectados y describir riesgos/alternativas consideradas. No usar este registro para tareas pequeñas de implementación ni para notas temporales.

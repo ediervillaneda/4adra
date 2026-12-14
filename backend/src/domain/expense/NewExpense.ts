@@ -1,3 +1,4 @@
+import { isCategoryId } from '../category/Category';
 import { ValidationException, ValidationIssue } from '../errors/ValidationException';
 import { CurrencyMismatchException } from '../money/errors';
 import { InvalidSplitException } from './errors';
@@ -13,6 +14,8 @@ import { SharesSplitStrategy } from './SharesSplitStrategy';
 export interface NewExpense {
   title: string;
   description: string | null;
+  /** Id del catálogo, o `null` si el gasto no tiene categoría. */
+  categoryId: string | null;
   paidBy: UserId;
   amount: Money;
   expenseDate: Date;
@@ -66,6 +69,10 @@ export function validateNewExpense(input: unknown, groupCurrency: string): NewEx
   if (expenseTime === undefined) {
     issues.push({ field: 'expenseTime', reason: 'must_be_hh_mm' });
   }
+  const categoryId = body.categoryId ?? null;
+  if (categoryId !== null && !isCategoryId(categoryId)) {
+    issues.push({ field: 'categoryId', reason: 'unknown_category' });
+  }
   if (issues.length > 0 || paidBy === null || expenseDate === null || expenseTime === undefined) {
     throw new ValidationException(issues);
   }
@@ -82,6 +89,7 @@ export function validateNewExpense(input: unknown, groupCurrency: string): NewEx
   return {
     title,
     description: description === '' ? null : description,
+    categoryId: categoryId as string | null,
     paidBy: UserId.fromString(paidBy),
     amount,
     expenseDate,

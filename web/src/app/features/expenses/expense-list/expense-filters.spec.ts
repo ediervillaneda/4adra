@@ -7,6 +7,7 @@ function expense(overrides: Partial<Expense>): Expense {
     groupId: 'grp_casa',
     title: 'Mercado',
     description: null,
+    categoryId: null,
     paidBy: 'usr_ana',
     originalAmount: '100',
     currency: 'COP',
@@ -107,5 +108,18 @@ describe('groupByMonth', () => {
 
   it('shouldReturnNoGroupsWithoutExpenses', () => {
     expect(groupByMonth([])).toEqual([]);
+  });
+});
+
+describe('filtro por categoría', () => {
+  it('shouldKeepOnlyTheExpensesOfTheChosenCategory', () => {
+    const expenses = [
+      { id: 'a', categoryId: 'taxi', title: '', description: null, expenseDate: '2026-11-17' },
+      { id: 'b', categoryId: null, title: '', description: null, expenseDate: '2026-11-17' },
+    ] as Expense[];
+
+    const kept = filterExpenses(expenses, { ...NO_FILTERS, categoryId: 'taxi' });
+
+    expect(kept.map(({ id }) => id)).toEqual(['a']);
   });
 });

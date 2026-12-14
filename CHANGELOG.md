@@ -14,6 +14,11 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.11.0] - 2026-12-13
+
+### Añadido
+- Categoría opcional en cada gasto, de un catálogo fijo de 17 (`GET /categories`, ADR-022; migración `0013`). Se ve en la lista y el detalle y sirve de filtro.
+
 ## [0.10.0] - 2026-12-13
 
 ### Añadido

@@ -62,7 +62,7 @@ Presenta una evolución por etapas. El roadmap orienta la priorización, pero no
 
 - Adjuntos de recibos, comentarios e historial visible.
 - Notificaciones de invitaciones, gastos, cambios y liquidaciones.
-- Filtros, búsqueda, categorías configurables y dashboard de grupo.
+- Filtros, búsqueda, categorías configurables y dashboard de grupo. (Adelantado: filtros y búsqueda; categorías como catálogo fijo, ADR-022. Falta que sean configurables.)
 - Balance global por persona: cuánto debo y me deben en todos mis grupos, separado por moneda y sin conversión implícita.
 - Reparto predeterminado por grupo (por ejemplo, 60/40), que precarga el formulario y se puede cambiar en cada gasto; modificarlo no altera gastos existentes.
 - Gastos recurrentes a partir de una regla confirmada por un miembro: como máximo un gasto por regla y fecha (también ante reintentos), auditado; cambiar o detener la regla no altera los gastos ya creados.

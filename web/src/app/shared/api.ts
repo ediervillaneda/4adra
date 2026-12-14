@@ -151,6 +151,7 @@ export interface Expense {
   groupId: string;
   title: string;
   description: string | null;
+  categoryId: string | null;
   paidBy: string;
   originalAmount: string;
   currency: string;
@@ -171,10 +172,19 @@ export interface Expense {
   updatedAt: string;
 }
 
+/** Una categoría del catálogo de GET /api/v1/categories. */
+export interface Category {
+  id: string;
+  name: string;
+  icon: string;
+}
+
 /** Cuerpo completo para crear o editar un gasto. */
 export interface NewExpenseRequest {
   title: string;
   description: string | null;
+  /** Id del catálogo; se omite en un gasto sin categoría. */
+  categoryId?: string;
   paidBy: string;
   amount: string;
   currency: string;
