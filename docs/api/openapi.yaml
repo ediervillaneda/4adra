@@ -192,6 +192,16 @@ components:
           type: string
           format: date-time
 
+    InviteContact:
+      type: object
+      required: [displayName, email]
+      properties:
+        displayName:
+          type: string
+        email:
+          type: string
+          format: email
+
     Invitation:
       type: object
       properties:
@@ -981,6 +991,26 @@ paths:
                     type: array
                     items:
                       $ref: '#/components/schemas/Membership'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /groups/{groupId}/members/contacts:
+    parameters:
+      - $ref: '#/components/parameters/GroupId'
+    get:
+      summary: Contactos de otros grupos para invitar (Owner/Administrator, ADR-021)
+      responses:
+        '200':
+          description: Contactos
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/InviteContact'
         default:
           $ref: '#/components/responses/Error'
 

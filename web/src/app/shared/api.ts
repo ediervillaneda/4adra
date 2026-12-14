@@ -74,6 +74,12 @@ export interface GroupMember {
   joinedAt: string;
 }
 
+/** Persona de otro grupo que se puede invitar (components/schemas/InviteContact en openapi.yaml). */
+export interface InviteContact {
+  displayName: string;
+  email: string;
+}
+
 /** Cuerpo de PATCH /api/v1/groups/{groupId}: los dos campos son obligatorios. */
 export interface GroupChangesRequest {
   name: string;

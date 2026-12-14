@@ -1,3 +1,4 @@
+import { ToastService } from '../../../shared/toast.service';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -12,11 +13,13 @@ const LINK = {
 };
 
 let http: HttpTestingController;
+const toast = { success: vi.fn(), error: vi.fn() };
 
 function render(browser: BrowserNavigator): ComponentFixture<ShareInviteLinkDialogComponent> {
   TestBed.configureTestingModule({
     imports: [ShareInviteLinkDialogComponent],
     providers: [
+      { provide: ToastService, useValue: toast },
       provideHttpClient(),
       provideHttpClientTesting(),
       { provide: MAT_DIALOG_DATA, useValue: { groupId: 'grp_casa', groupName: 'Casa' } },
@@ -48,6 +51,7 @@ const URL = `${window.location.origin}/unirse/codigo-1`;
 describe('ShareInviteLinkDialogComponent', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
+    toast.success.mockReset();
   });
 
   afterEach(() => {
@@ -71,7 +75,7 @@ describe('ShareInviteLinkDialogComponent', () => {
     fixture.detectChanges();
 
     expect(writeText).toHaveBeenCalledWith(URL);
-    expect(element.textContent).toContain('Enlace copiado');
+    expect(toast.success).toHaveBeenCalledWith('Enlace copiado');
   });
 
   it('shareDialogShouldShowErrorWhenLinkCannotBeCreated', async () => {
@@ -104,7 +108,7 @@ describe('ShareInviteLinkDialogComponent', () => {
     expect(element.querySelector('[role="alert"]')?.textContent).toContain(
       'No se pudo copiar. Copia el enlace a mano.',
     );
-    expect(element.textContent).not.toContain('Enlace copiado');
+    expect(toast.success).not.toHaveBeenCalled();
   });
 
   it('shareDialogShouldIgnoreClosingTheShareSheet', async () => {

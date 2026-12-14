@@ -1,4 +1,6 @@
-import { describe, it, expect, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { ExpenseListComponent } from './expense-list.component';
@@ -64,14 +66,14 @@ async function render(
   expenses: Expense[],
   group: GroupSummary = CASA,
   members: GroupMember[] = MEMBERS,
+  listExpenses = () => Promise.resolve(expenses),
+  dialog = { open: vi.fn() },
 ): Promise<ComponentFixture<ExpenseListComponent>> {
   TestBed.configureTestingModule({
     imports: [ExpenseListComponent],
-    providers: [
-      provideRouter([]),
-      { provide: ExpensesService, useValue: { listExpenses: () => Promise.resolve(expenses) } },
-    ],
+    providers: [provideRouter([]), { provide: ExpensesService, useValue: { listExpenses } }],
   });
+  TestBed.overrideProvider(MatDialog, { useValue: dialog });
   const fixture = TestBed.createComponent(ExpenseListComponent);
   fixture.componentRef.setInput('group', group);
   fixture.componentRef.setInput('members', members);
@@ -175,7 +177,7 @@ describe('ExpenseListComponent', () => {
   });
 
   it('shouldOfferNewExpenseOnlyToRolesThatWriteInAnActiveGroup', async () => {
-    const hrefs: Record<string, string | null> = {};
+    const offered: Record<string, boolean> = {};
     const cases: [string, GroupSummary][] = [
       ['OWNER', { ...CASA, role: 'OWNER' }],
       ['ADMINISTRATOR', { ...CASA, role: 'ADMINISTRATOR' }],
@@ -186,19 +188,42 @@ describe('ExpenseListComponent', () => {
     for (const [name, group] of cases) {
       TestBed.resetTestingModule();
       const fixture = await render([], group);
-      hrefs[name] =
-        (fixture.nativeElement as HTMLElement)
-          .querySelector('[data-testid="new-expense"]')
-          ?.getAttribute('href') ?? null;
+      offered[name] =
+        (fixture.nativeElement as HTMLElement).querySelector('[data-testid="new-expense"]') !==
+        null;
     }
 
-    expect(hrefs).toEqual({
-      OWNER: '/grupos/grp_casa/gastos/nuevo',
-      ADMINISTRATOR: '/grupos/grp_casa/gastos/nuevo',
-      MEMBER: '/grupos/grp_casa/gastos/nuevo',
-      READ_ONLY: null,
-      ARCHIVED_OWNER: null,
+    expect(offered).toEqual({
+      OWNER: true,
+      ADMINISTRATOR: true,
+      MEMBER: true,
+      READ_ONLY: false,
+      ARCHIVED_OWNER: false,
     });
+  });
+
+  it('shouldReloadAndNotifyOnlyWhenThePopupSavedAnExpense', async () => {
+    for (const [saved, loads] of [
+      [true, 2],
+      [undefined, 1],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const listExpenses = vi.fn(() => Promise.resolve([]));
+      const open = vi.fn(() => ({ afterClosed: () => of(saved) }));
+      const fixture = await render([], CASA, MEMBERS, listExpenses, { open });
+      const changed = vi.fn();
+      fixture.componentInstance.changed.subscribe(changed);
+
+      click(fixture, 'new-expense');
+      await fixture.whenStable();
+
+      expect(open).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ data: { groupId: 'grp_casa' } }),
+      );
+      expect(listExpenses).toHaveBeenCalledTimes(loads);
+      expect(changed).toHaveBeenCalledTimes(saved ? 1 : 0);
+    }
   });
 
   it('shouldNotOfferDeletedExpensesFromTheListBecauseItIsATabNow', async () => {
@@ -332,5 +357,30 @@ describe('ExpenseListComponent', () => {
     );
     expect(text(second?.querySelector('[data-testid="payer-avatar"]'))).toBe('J');
     expect(first?.querySelectorAll('[data-testid="participant-avatar"]')).toHaveLength(2);
+  });
+
+  it('shouldOpenTheEditableFormOrTheReadOnlyDetailDependingOnTheRole', async () => {
+    for (const [role, component] of [
+      ['MEMBER', 'CreateExpenseComponent'],
+      ['READ_ONLY', 'ExpenseDetailComponent'],
+    ] as const) {
+      TestBed.resetTestingModule();
+      const open = vi.fn(() => ({ afterClosed: () => of(undefined) }));
+      const fixture = await render(
+        [expense({ id: 'exp_1' })],
+        { ...CASA, role },
+        MEMBERS,
+        () => Promise.resolve([expense({ id: 'exp_1' })]),
+        { open },
+      );
+
+      click(fixture, 'expense-item');
+
+      const [opened, config] = open.mock.calls[0] as unknown as [{ name: string }, unknown];
+      expect(opened.name).toContain(component);
+      expect(config).toEqual(
+        expect.objectContaining({ data: { groupId: 'grp_casa', expenseId: 'exp_1' } }),
+      );
+    }
   });
 });

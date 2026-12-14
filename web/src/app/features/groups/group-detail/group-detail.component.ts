@@ -9,6 +9,9 @@ import { DeletedExpensesComponent } from '../../expenses/deleted-expenses/delete
 import { SettlementListComponent } from '../../settlements/settlement-list.component';
 import { BalanceListComponent } from '../../balances/balance-list/balance-list.component';
 import { MatDialog } from '@angular/material/dialog';
+import { InviteMemberComponent } from '../invite-member/invite-member.component';
+import { EditGroupComponent, GroupOption } from '../edit-group/edit-group.component';
+import { SHEET_DIALOG } from '../../../shared/sheet';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BalancesService } from '../../../core/balances/balances.service';
 import { formatMoneyWithCode } from '../../../shared/money-format';
@@ -65,15 +68,16 @@ type DetailState =
             <div class="title-row">
               <div class="title">
                 <h1>{{ content.group.name }}</h1>
-                @if (!content.group.description && canEdit(content.group)) {
+                @if (!content.group.description && isActive(content.group)) {
                   <a
                     class="edit-group"
                     data-testid="edit-group"
-                    [routerLink]="['/grupos', content.group.id, 'editar']"
-                    [attr.aria-label]="texts.groups.editTitle"
-                    [attr.title]="texts.groups.editTitle"
+                    [attr.href]="'/grupos/' + content.group.id + '/editar'"
+                    (click)="openEdit($event, content.group)"
+                    [attr.aria-label]="optionsLabel(content.group)"
+                    [attr.title]="optionsLabel(content.group)"
                   >
-                    <mat-icon>edit</mat-icon>
+                    <mat-icon>{{ canEdit(content.group) ? 'edit' : 'settings' }}</mat-icon>
                   </a>
                 }
               </div>
@@ -84,15 +88,16 @@ type DetailState =
             @if (content.group.description) {
               <p class="description">
                 {{ content.group.description }}
-                @if (canEdit(content.group)) {
+                @if (isActive(content.group)) {
                   <a
                     class="edit-group"
                     data-testid="edit-group"
-                    [routerLink]="['/grupos', content.group.id, 'editar']"
-                    [attr.aria-label]="texts.groups.editTitle"
-                    [attr.title]="texts.groups.editTitle"
+                    [attr.href]="'/grupos/' + content.group.id + '/editar'"
+                    (click)="openEdit($event, content.group)"
+                    [attr.aria-label]="optionsLabel(content.group)"
+                    [attr.title]="optionsLabel(content.group)"
                   >
-                    <mat-icon>edit</mat-icon>
+                    <mat-icon>{{ canEdit(content.group) ? 'edit' : 'settings' }}</mat-icon>
                   </a>
                 }
               </p>
@@ -108,7 +113,11 @@ type DetailState =
             <mat-tab [label]="texts.expenses.tabTitle">
               <!-- Contenido diferido: al volver a la pestaña (p. ej. tras restaurar un gasto) se recarga. -->
               <ng-template matTabContent>
-                <app-expense-list [group]="content.group" [members]="content.members" />
+                <app-expense-list
+                  [group]="content.group"
+                  [members]="content.members"
+                  (changed)="refreshTotal()"
+                />
               </ng-template>
             </mat-tab>
             <mat-tab [label]="texts.balances.tabTitle">
@@ -130,7 +139,8 @@ type DetailState =
                 <a
                   mat-stroked-button
                   data-testid="invite-link"
-                  [routerLink]="['/grupos', content.group.id, 'invitar']"
+                  [attr.href]="'/grupos/' + content.group.id + '/invitar'"
+                  (click)="openInvite($event)"
                   >{{ texts.groups.invite }}</a
                 >
                 <button
@@ -184,28 +194,6 @@ type DetailState =
                   </mat-list-item>
                 }
               </mat-list>
-              @if (isActive(content.group)) {
-                <div class="group-actions">
-                  <button
-                    mat-stroked-button
-                    type="button"
-                    data-testid="leave-group"
-                    (click)="openLeaveGroup(content.group)"
-                  >
-                    {{ texts.groups.leaveGroup }}
-                  </button>
-                  @if (canArchive(content.group)) {
-                    <button
-                      mat-stroked-button
-                      type="button"
-                      data-testid="archive-group"
-                      (click)="openArchiveGroup(content.group)"
-                    >
-                      {{ texts.groups.archiveGroup }}
-                    </button>
-                  }
-                </div>
-              }
             </mat-tab>
             @if (canWriteExpenses(content.group)) {
               <!-- Solo el icono: quien puede escribir gastos puede ver y restaurar los eliminados. -->
@@ -306,11 +294,6 @@ type DetailState =
       background: var(--mat-sys-surface-container-high);
       color: var(--mat-sys-on-surface);
     }
-    .group-actions {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 8px;
-    }
   `,
 })
 export class GroupDetailComponent {
@@ -357,9 +340,53 @@ export class GroupDetailComponent {
   /** Solo Owner y Administrator ven "Invitar"; el backend vuelve a validar el permiso. */
   protected readonly canWriteExpenses = canWriteExpenses;
 
-  /** Restaurar un gasto cambia el total del encabezado. */
+  /** Registrar o restaurar un gasto cambia el total del encabezado. */
   protected refreshTotal(): void {
     void this.pendingTasks.run(() => this.loadTotal());
+  }
+
+  /** Un clic normal abre el popup; con Ctrl, Cmd o Mayús sigue el enlace. */
+  protected openEdit(event: MouseEvent, group: GroupSummary): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    this.dialog
+      .open<EditGroupComponent, { groupId: string }, GroupOption>(EditGroupComponent, {
+        ...SHEET_DIALOG,
+        // Un toque fuera no debe borrar lo escrito: se cierra con la X.
+        disableClose: true,
+        data: { groupId: this.groupId },
+      })
+      .afterClosed()
+      .subscribe((option) => {
+        if (option === 'leave') {
+          this.openLeaveGroup(group);
+        } else if (option === 'archive') {
+          this.openArchiveGroup(group);
+        } else {
+          // Se recarga siempre: además de guardar, pudo cambiar tu rol o el estado del grupo.
+          void this.pendingTasks.run(() => this.load());
+        }
+      });
+  }
+
+  /** Un clic normal abre el popup; con Ctrl, Cmd o Mayús sigue el enlace. */
+  protected openInvite(event: MouseEvent): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    this.dialog.open(InviteMemberComponent, {
+      ...SHEET_DIALOG,
+      // Un toque fuera no debe borrar lo escrito: se cierra con Cancelar o la X.
+      disableClose: true,
+      data: { groupId: this.groupId },
+    });
+  }
+
+  protected optionsLabel(group: GroupSummary): string {
+    return this.canEdit(group) ? TEXTS.groups.editTitle : TEXTS.groups.optionsTitle;
   }
 
   protected canInvite(group: GroupSummary): boolean {
@@ -372,11 +399,6 @@ export class GroupDetailComponent {
 
   /** Solo el Owner cambia roles (matriz en docs/Security.md); el backend vuelve a validarlo. */
   protected canChangeRoles(group: GroupSummary): boolean {
-    return this.isActive(group) && group.role === 'OWNER';
-  }
-
-  /** Solo el Owner archiva un grupo activo; el backend vuelve a validarlo. */
-  protected canArchive(group: GroupSummary): boolean {
     return this.isActive(group) && group.role === 'OWNER';
   }
 

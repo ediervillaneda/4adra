@@ -71,6 +71,12 @@ body {
   height: 100%;
 }
 
+// Popups de gasto y grupo: hoja redondeada con desplazamiento propio.
+.sheet-dialog .mat-mdc-dialog-surface {
+  border-radius: 24px;
+  overflow-y: auto;
+}
+
 // Botón principal flotante.
 .mat-mdc-fab.mat-mdc-extended-fab.fab {
   --mat-fab-container-color: var(--app-action);
@@ -175,4 +181,19 @@ html {
 
 select option {
   background-color: var(--mat-sys-surface-container);
+}
+
+// Centrado abajo (pantalla de gastos).
+.mat-mdc-fab.mat-mdc-extended-fab.fab.fab-center {
+  left: 50%;
+  right: auto;
+  transform: translateX(-50%);
+  // Por encima del enlace "Privacidad" (pie de página) y, en pantallas angostas, de la barra inferior.
+  bottom: calc(132px + env(safe-area-inset-bottom));
+
+  @media (min-width: 840px) {
+    // La barra lateral mide 88px: el centro del contenido está 44px a la derecha del de la ventana.
+    left: calc(50% + 44px);
+    bottom: 72px;
+  }
 }

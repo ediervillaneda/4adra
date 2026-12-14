@@ -1,3 +1,4 @@
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -231,5 +232,25 @@ describe('EditGroupComponent', () => {
     expect((fixture.nativeElement as HTMLElement).textContent).toContain(
       'Este campo no se puede cambiar.',
     );
+  });
+
+  it.each([
+    ['OWNER', ['save-group', 'leave-group', 'archive-group']],
+    ['ADMINISTRATOR', ['save-group', 'leave-group']],
+    ['MEMBER', ['leave-group']],
+    ['READ_ONLY', ['leave-group']],
+  ])('editGroupPopupShouldOfferOnlyWhatTheRoleCanDo (%s)', async (role, expected) => {
+    const close = vi.fn();
+    TestBed.overrideProvider(MatDialogRef, { useValue: { close } });
+    TestBed.overrideProvider(MAT_DIALOG_DATA, { useValue: { groupId: 'grp_casa' } });
+    const fixture = await renderAs(role);
+    const element = fixture.nativeElement as HTMLElement;
+
+    const shown = ['save-group', 'leave-group', 'archive-group'].filter((id) =>
+      element.querySelector(`[data-testid="${id}"]`),
+    );
+    expect(shown).toEqual(expected);
+    element.querySelector<HTMLButtonElement>('[data-testid="leave-group"]')!.click();
+    expect(close).toHaveBeenCalledWith('leave');
   });
 });

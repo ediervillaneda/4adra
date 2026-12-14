@@ -7,7 +7,6 @@ import { MatButtonToggleModule } from '@angular/material/button-toggle';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
 import { MatSelectModule } from '@angular/material/select';
-import { MatSnackBar } from '@angular/material/snack-bar';
 import { ProfileService, ProfileValidationError } from '../../core/profile/profile.service';
 import { AuthService } from '../../core/auth/auth.service';
 import { CurrentProfileStore } from '../../core/profile/current-profile.store';
@@ -18,6 +17,7 @@ import {
   SUPPORTED_LANGUAGES,
   UserProfile,
 } from '../../shared/api';
+import { ToastService } from '../../shared/toast.service';
 import { TEXTS } from '../../shared/texts';
 
 type ProfileField = keyof ProfileChanges;
@@ -44,7 +44,7 @@ const ALL_TIME_ZONES: readonly string[] = Intl.supportedValuesOf('timeZone');
 export class ProfileComponent {
   private readonly profiles = inject(ProfileService);
   private readonly auth = inject(AuthService);
-  private readonly snackBar = inject(MatSnackBar);
+  private readonly toast = inject(ToastService);
   private readonly currentProfile = inject(CurrentProfileStore);
 
   protected readonly theme = inject(ThemePreference);
@@ -111,7 +111,7 @@ export class ProfileComponent {
       const updated = await this.profiles.updateProfile(changes);
       this.applyProfile(updated);
       this.currentProfile.set(updated);
-      this.snackBar.open(TEXTS.profile.saved, undefined, { duration: 3000 });
+      this.toast.success(TEXTS.profile.saved);
     } catch (error) {
       if (error instanceof ProfileValidationError) {
         for (const [field, message] of Object.entries(error.fieldErrors)) {

@@ -14,6 +14,18 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.10.0] - 2026-12-13
+
+### Añadido
+- Invitar por nombre: sugiere a las personas de tus otros grupos (`GET /groups/{groupId}/members/contacts`, ADR-021), permite elegir varias y se ofrece como paso opcional al crear un grupo.
+- El teclado y el navegador pueden sugerir correos en el campo de invitación.
+
+### Cambiado
+- Registrar, ver y editar gastos, editar el grupo e invitar se abren como popup, con el nuevo estilo de hoja.
+- "Nuevo gasto" pasa a ser el botón centrado "Añadir transacción".
+- "Salir del grupo" y "Archivar grupo" pasan de la pestaña Miembros al popup del grupo.
+- Los avisos de resultado salen arriba a la derecha.
+
 ## [0.9.4] - 2026-12-13
 
 ### Cambiado

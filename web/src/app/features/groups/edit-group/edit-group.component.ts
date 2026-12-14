@@ -2,8 +2,8 @@ import { ChangeDetectionStrategy, Component, PendingTasks, inject, signal } from
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { MatIconModule } from '@angular/material/icon';
 import {
   GroupArchivedError,
   GroupEditDeniedError,
@@ -14,66 +14,95 @@ import {
 import { canEditGroup } from '../../../core/groups/group-permissions';
 import { GroupSummary } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
+import { SHEET_STYLES } from '../../../shared/sheet';
 
 type EditState =
   | { status: 'loading' }
   | { status: 'form'; group: GroupSummary }
   | { status: 'denied' }
+  /** En el popup, quien no edita solo tiene las acciones (salir). */
+  | { status: 'options'; group: GroupSummary }
   | { status: 'archived' }
   | { status: 'notFound' }
   | { status: 'error' };
+
+/** Acción elegida en el popup; el detalle del grupo pide la confirmación y la ejecuta. */
+export type GroupOption = 'leave' | 'archive';
 
 type EditableField = 'name' | 'description';
 
 /** Owner y Administrator editan el nombre y la descripción del grupo (historia #9 de la pieza 2). */
 @Component({
   selector: 'app-edit-group',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatFormFieldModule, MatInputModule],
+  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
+    <header class="sheet-header">
+      <h1>
+        {{ title() }}
+      </h1>
+      @if (dialogRef) {
+        <button
+          mat-icon-button
+          type="button"
+          data-testid="close-group"
+          [attr.aria-label]="texts.groups.cancel"
+          (click)="dialogRef.close()"
+        >
+          <mat-icon>close</mat-icon>
+        </button>
+      } @else {
+        <a
+          mat-icon-button
+          [routerLink]="['/grupos', groupId]"
+          [attr.aria-label]="texts.groups.cancel"
+        >
+          <mat-icon>close</mat-icon>
+        </a>
+      }
+    </header>
     @switch (state().status) {
       @case ('loading') {
         <p>{{ texts.loading }}</p>
       }
       @case ('form') {
-        <h1>{{ texts.groups.editTitle }}</h1>
         <form [formGroup]="form" (ngSubmit)="save()">
-          <mat-form-field appearance="outline">
-            <mat-label>{{ texts.groups.name }}</mat-label>
-            <input matInput formControlName="name" maxlength="120" required />
-            @if (errorFor('name'); as error) {
-              <mat-error>{{ error }}</mat-error>
-            }
-          </mat-form-field>
-          <mat-form-field appearance="outline">
-            <mat-label>{{ texts.groups.description }}</mat-label>
-            <textarea matInput formControlName="description" maxlength="500" rows="3"></textarea>
-            @if (errorFor('description'); as error) {
-              <mat-error>{{ error }}</mat-error>
-            }
-          </mat-form-field>
-          <p class="currency" data-testid="group-currency">
+          <label class="field">
+            <span class="label">{{ texts.groups.name }}</span>
+            <input formControlName="name" maxlength="120" required />
+          </label>
+          @if (errorFor('name'); as error) {
+            <p class="error" role="alert">{{ error }}</p>
+          }
+          <label class="field">
+            <span class="label">{{ texts.groups.description }}</span>
+            <textarea formControlName="description" maxlength="500" rows="3"></textarea>
+          </label>
+          @if (errorFor('description'); as error) {
+            <p class="error" role="alert">{{ error }}</p>
+          }
+          <p class="hint" data-testid="group-currency">
             {{ texts.groups.defaultCurrency }}: {{ currency() }}.
             {{ texts.groups.currencyIsFixed }}
           </p>
-          <div class="actions">
-            <a mat-button [routerLink]="['/grupos', groupId]">{{ texts.groups.cancel }}</a>
-            <button mat-flat-button type="submit" data-testid="save-group" [disabled]="saving()">
-              {{ texts.groups.saveChanges }}
-            </button>
-          </div>
+          <button
+            mat-flat-button
+            class="save"
+            type="submit"
+            data-testid="save-group"
+            [disabled]="saving()"
+          >
+            {{ texts.groups.saveChanges }}
+          </button>
         </form>
       }
       @case ('denied') {
         <p>{{ texts.groups.editDenied }}</p>
-        <a mat-button [routerLink]="['/grupos', groupId]">{{ texts.groups.cancel }}</a>
       }
       @case ('archived') {
         <p>{{ texts.groups.editArchived }}</p>
-        <a mat-button [routerLink]="['/grupos', groupId]">{{ texts.groups.cancel }}</a>
       }
       @case ('notFound') {
-        <h1>{{ texts.groups.notFoundTitle }}</h1>
         <a mat-flat-button routerLink="/">{{ texts.groups.backHome }}</a>
       }
       @case ('error') {
@@ -81,31 +110,60 @@ type EditableField = 'name' | 'description';
         <p>{{ texts.errors.generic }}</p>
       }
     }
+    @if (actionsGroup(); as group) {
+      <div class="group-actions">
+        <button
+          mat-button
+          class="danger"
+          type="button"
+          data-testid="leave-group"
+          (click)="dialogRef?.close('leave')"
+        >
+          {{ texts.groups.leaveGroup }}
+        </button>
+        @if (group.role === 'OWNER') {
+          <button
+            mat-button
+            class="danger"
+            type="button"
+            data-testid="archive-group"
+            (click)="dialogRef?.close('archive')"
+          >
+            {{ texts.groups.archiveGroup }}
+          </button>
+        }
+      </div>
+    }
   `,
-  styles: `
-    h1 {
-      font: var(--mat-sys-headline-medium);
-    }
-    form {
-      display: flex;
-      flex-direction: column;
-      max-width: 560px;
-    }
-    .currency {
-      color: var(--mat-sys-on-surface-variant);
-    }
-    .actions {
-      display: flex;
-      justify-content: flex-end;
-      gap: 8px;
-    }
-  `,
+  styles: [
+    SHEET_STYLES,
+    `
+      .group-actions {
+        display: flex;
+        justify-content: center;
+        flex-wrap: wrap;
+        gap: 8px;
+        margin-top: 16px;
+      }
+    `,
+  ],
+  host: { '[class.in-dialog]': 'dialogRef !== null' },
 })
 export class EditGroupComponent {
   private readonly groups = inject(GroupsService);
   private readonly router = inject(Router);
   private readonly pendingTasks = inject(PendingTasks);
-  protected readonly groupId = inject(ActivatedRoute).snapshot.paramMap.get('groupId') ?? '';
+  /** Presente cuando se abre como popup desde el detalle del grupo. */
+  protected readonly dialogRef = inject<MatDialogRef<EditGroupComponent, GroupOption>>(
+    MatDialogRef,
+    {
+      optional: true,
+    },
+  );
+  protected readonly groupId =
+    inject<{ groupId: string } | null>(MAT_DIALOG_DATA, { optional: true })?.groupId ??
+    inject(ActivatedRoute).snapshot.paramMap.get('groupId') ??
+    '';
   protected readonly texts = TEXTS;
   protected readonly state = signal<EditState>({ status: 'loading' });
   protected readonly saving = signal(false);
@@ -120,6 +178,24 @@ export class EditGroupComponent {
   constructor() {
     // PendingTasks: la app (y las pruebas, con whenStable) no se dan por estables hasta que cargue.
     void this.pendingTasks.run(() => this.load());
+  }
+
+  protected title(): string {
+    switch (this.state().status) {
+      case 'notFound':
+        return TEXTS.groups.notFoundTitle;
+      case 'options':
+        return TEXTS.groups.optionsTitle;
+      default:
+        return TEXTS.groups.editTitle;
+    }
+  }
+
+  /** Salir y archivar solo se ofrecen en el popup, donde el detalle del grupo los ejecuta. */
+  protected actionsGroup(): GroupSummary | null {
+    const state = this.state();
+    const active = state.status === 'form' || state.status === 'options';
+    return this.dialogRef && active ? state.group : null;
   }
 
   protected currency(): string {
@@ -157,7 +233,11 @@ export class EditGroupComponent {
           name: name.trim(),
           description: description.trim() === '' ? null : description.trim(),
         });
-        await this.router.navigate(['/grupos', this.groupId]);
+        if (this.dialogRef) {
+          this.dialogRef.close();
+        } else {
+          await this.router.navigate(['/grupos', this.groupId]);
+        }
       } catch (error) {
         // Mientras editabas, te degradaron (403) o te removieron (404): el formulario ya no aplica.
         if (error instanceof GroupEditDeniedError) {
@@ -190,7 +270,7 @@ export class EditGroupComponent {
         return;
       }
       if (!canEditGroup(group.role)) {
-        this.state.set({ status: 'denied' });
+        this.state.set(this.dialogRef ? { status: 'options', group } : { status: 'denied' });
         return;
       }
       this.form.setValue({ name: group.name, description: group.description ?? '' });

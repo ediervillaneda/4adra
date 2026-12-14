@@ -1,3 +1,5 @@
+import { MatDialog } from '@angular/material/dialog';
+import { of } from 'rxjs';
 import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { signal } from '@angular/core';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
@@ -29,6 +31,7 @@ async function render(
       },
     ],
   });
+  TestBed.overrideProvider(MatDialog, { useValue: { open } });
   const fixture = TestBed.createComponent(CreateGroupComponent);
   fixture.detectChanges();
   await fixture.whenStable();
@@ -55,6 +58,8 @@ async function submit(fixture: ComponentFixture<CreateGroupComponent>): Promise<
   fixture.detectChanges();
 }
 
+const open = vi.fn(() => ({ afterClosed: () => of(undefined) }));
+
 describe('CreateGroupComponent', () => {
   let fakes: Fakes;
 
@@ -69,7 +74,7 @@ describe('CreateGroupComponent', () => {
     expect(field(fixture, 'defaultCurrency').textContent).toContain('EUR');
   });
 
-  it('createGroupShouldPostAndNavigateHome', async () => {
+  it('createGroupShouldPostOfferToInviteAndOpenTheGroup', async () => {
     fakes.createGroup.mockResolvedValue({ id: 'grp_1' });
     const fixture = await render(fakes, 'EUR');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl').mockResolvedValue(true);
@@ -83,7 +88,11 @@ describe('CreateGroupComponent', () => {
       description: 'Vacaciones 2027',
       defaultCurrency: 'EUR',
     });
-    expect(navigate).toHaveBeenCalledWith('/');
+    expect(open).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ data: { groupId: 'grp_1', skippable: true } }),
+    );
+    expect(navigate).toHaveBeenCalledWith('/grupos/grp_1');
   });
 
   it('createGroupShouldShowFieldErrorsFrom400', async () => {

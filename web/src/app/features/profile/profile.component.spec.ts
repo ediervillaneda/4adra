@@ -89,7 +89,9 @@ describe('ProfileComponent', () => {
 
     expect(fakes.updateProfile).toHaveBeenCalledWith({ displayName: 'Ana P.' });
     expect(fakes.openSnackBar).toHaveBeenCalledWith('Perfil guardado', undefined, {
-      duration: 3000,
+      horizontalPosition: 'end',
+      verticalPosition: 'top',
+      duration: 4000,
     });
     expect(fakes.setProfile).toHaveBeenCalledWith({ ...ANA_PROFILE, displayName: 'Ana P.' });
   });

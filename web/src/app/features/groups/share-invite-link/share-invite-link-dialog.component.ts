@@ -4,6 +4,7 @@ import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule } from '@angular/material/dialog';
 import { BROWSER_NAVIGATOR } from '../../../core/browser-navigator';
 import { InviteLinksService } from '../../../core/invite-links/invite-links.service';
+import { ToastService } from '../../../shared/toast.service';
 import { TEXTS } from '../../../shared/texts';
 
 export interface ShareInviteLinkDialogData {
@@ -28,9 +29,6 @@ export interface ShareInviteLinkDialogData {
       }
       @if (url(); as url) {
         <p class="url" data-testid="link-url">{{ url }}</p>
-        @if (copied()) {
-          <p role="status">{{ texts.copied }}</p>
-        }
       } @else {
         <p>{{ texts.replaceWarning }}</p>
       }
@@ -75,11 +73,11 @@ export class ShareInviteLinkDialogComponent {
   private readonly browser = inject(BROWSER_NAVIGATOR);
   private readonly origin = inject(DOCUMENT).location.origin;
   private readonly pendingTasks = inject(PendingTasks);
+  private readonly toast = inject(ToastService);
   protected readonly texts = TEXTS.inviteLinks;
   protected readonly canShare = this.browser.share !== undefined;
   protected readonly url = signal<string | null>(null);
   protected readonly creating = signal(false);
-  protected readonly copied = signal(false);
   protected readonly errorMessage = signal<string | null>(null);
 
   protected create(): void {
@@ -103,9 +101,8 @@ export class ShareInviteLinkDialogComponent {
     void this.pendingTasks.run(async () => {
       try {
         await this.browser.clipboard.writeText(url);
-        this.copied.set(true);
+        this.toast.success(this.texts.copied);
       } catch {
-        this.copied.set(false);
         this.errorMessage.set(this.texts.copyFailed);
       }
     });

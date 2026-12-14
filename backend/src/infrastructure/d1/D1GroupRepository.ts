@@ -13,6 +13,7 @@ import {
   MemberGroup,
   MemberRemovalResult,
   RoleChangeResult,
+  Contact,
 } from '../../domain/group/GroupRepository';
 import { MemberRole } from '../../domain/group/MemberRole';
 import { GroupDetails } from '../../domain/group/GroupDetails';
@@ -274,6 +275,25 @@ export class D1GroupRepository implements GroupRepository {
       .bind(groupId.toString())
       .all<GroupMemberRow>();
     return results.map(toGroupMember);
+  }
+
+  async listContacts(userId: UserId, excludedGroupId: GroupId): Promise<Contact[]> {
+    const { results } = await this.database
+      .prepare(
+        `SELECT DISTINCT u.display_name, u.email FROM group_members mine
+         JOIN group_members other ON other.group_id = mine.group_id AND other.status = 'ACTIVE'
+         JOIN users u ON u.id = other.user_id AND u.status = 'ACTIVE'
+         WHERE mine.user_id = ?1 AND mine.status = 'ACTIVE' AND other.user_id <> ?1
+           AND NOT EXISTS (SELECT 1 FROM group_members current
+             WHERE current.group_id = ?2 AND current.user_id = other.user_id
+               AND current.status = 'ACTIVE')`,
+      )
+      .bind(userId.toString(), excludedGroupId.toString())
+      .all<{ display_name: string; email: string }>();
+    return results.map((row) => ({
+      displayName: row.display_name,
+      email: Email.fromString(row.email),
+    }));
   }
 
   async hasActiveMemberWithEmail(groupId: GroupId, email: Email): Promise<boolean> {
