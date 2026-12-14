@@ -1,4 +1,5 @@
 import { GroupMember, MemberGroup } from '../../domain/group/GroupRepository';
+import { isVoidable } from '../../domain/settlement/reverseSettlement';
 import { Settlement } from '../../domain/settlement/Settlement';
 import { UserId } from '../../domain/user/UserId';
 
@@ -43,6 +44,11 @@ export interface SettlementView {
   canConfirm: boolean;
   canCancel: boolean;
   canReject: boolean;
+  canVoid: boolean;
+  /** En una anulación, el pago que deshace. */
+  reversesId: string | null;
+  /** En un pago anulado, su anulación. */
+  reversedById: string | null;
 }
 
 export function toSettlementView(
@@ -50,6 +56,7 @@ export function toSettlementView(
   actor: UserId,
   group: MemberGroup,
   members: readonly GroupMember[],
+  payments: readonly Settlement[],
 ): SettlementView {
   const pending = settlement.status === 'PENDING';
   const canConfirm = pending && canConfirmSettlement(settlement, actor, group);
@@ -68,5 +75,13 @@ export function toSettlementView(
     canConfirm,
     canCancel: pending && canCancelSettlement(settlement, actor, group, members),
     canReject: canConfirm,
+    canVoid:
+      isVoidable(settlement, payments) &&
+      canConfirmSettlement(settlement, actor, group) &&
+      [settlement.fromUser, settlement.toUser].every((person) =>
+        members.some(({ userId }) => userId.equals(person)),
+      ),
+    reversesId: settlement.reversesId ?? null,
+    reversedById: payments.find(({ reversesId }) => reversesId === settlement.id)?.id ?? null,
   };
 }

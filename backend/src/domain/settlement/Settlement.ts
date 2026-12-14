@@ -16,4 +16,6 @@ export interface Settlement extends SettlementTransfer {
   version: number;
   createdAt: string;
   confirmedAt: string | null;
+  /** Solo en una anulación: el pago confirmado que deshace. */
+  reversesId?: string;
 }

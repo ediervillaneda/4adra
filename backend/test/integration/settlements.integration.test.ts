@@ -906,3 +906,36 @@ it('shouldRejectCreatingAnExpenseWhenTheAuthorLeavesOrLosesWriteAccess', async (
     'PERMISSION_DENIED',
   );
 });
+
+it('shouldVoidAConfirmedPaymentOnceAndRestoreTheDebt', async () => {
+  const s = await scenario();
+  const paid = await body<Payment>(await s.create());
+  expect((await s.confirm(paid.id)).status).toBe(200);
+  const voidIt = (actor: Person, key = crypto.randomUUID()): Promise<Response> =>
+    s.request(actor, `settlements/${paid.id}/void`, {
+      method: 'POST',
+      headers: { 'if-match': '2', 'idempotency-key': key },
+    });
+  const debtOf = async (): Promise<string | undefined> => {
+    const { members } = await body<{ members: { userId: string; balance: string }[] }>(
+      await s.request(s.owner, 'balances'),
+    );
+    return members.find(({ userId }) => userId === s.debtor.userId)?.balance;
+  };
+  expect(await debtOf()).toBe('-40');
+
+  expect((await voidIt(s.debtor)).status).toBe(403);
+  const key = crypto.randomUUID();
+  const [first, retry] = [await voidIt(s.creditor, key), await voidIt(s.creditor, key)];
+  const again = await voidIt(s.owner);
+
+  expect([first.status, retry.status]).toEqual([200, 200]);
+  expect([again.status, await errorCode(again)]).toEqual([409, 'SETTLEMENT_NOT_VOIDABLE']);
+  expect(await debtOf()).toBe('-100');
+  const history = await body<{ id: string; canVoid: boolean; reversedById: string | null }[]>(
+    await s.history(s.owner),
+  );
+  expect(history).toHaveLength(2);
+  expect(history.every(({ canVoid }) => !canVoid)).toBe(true);
+  expect(history.find(({ id }) => id === paid.id)?.reversedById).not.toBeNull();
+});

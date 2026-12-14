@@ -1,4 +1,5 @@
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { ToastService } from '../../../shared/toast.service';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
@@ -82,6 +83,7 @@ describe('EditGroupComponent', () => {
 
   it('editGroupShouldSaveAndGoBackToTheDetail', async () => {
     const fixture = await renderAs('OWNER');
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'success');
     const navigate = vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
     type(fixture, 'name', '  Casa de la playa ');
     type(fixture, 'description', '   ');
@@ -94,6 +96,7 @@ describe('EditGroupComponent', () => {
     await fixture.whenStable();
 
     expect(navigate).toHaveBeenCalledWith(['/grupos', 'grp_casa']);
+    expect(toast).toHaveBeenCalledWith('Grupo actualizado');
   });
 
   it('editGroupShouldShowTheSameFieldMessageAsCreatingWhenTheBackendRejectsIt', async () => {

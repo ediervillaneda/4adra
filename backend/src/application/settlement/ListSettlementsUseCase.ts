@@ -25,6 +25,8 @@ export class ListSettlementsUseCase {
       this.settlements.list(id),
       this.groups.listActiveMembers(id),
     ]);
-    return payments.map((payment) => toSettlementView(payment, actor.userId, group, members));
+    return payments.map((payment) =>
+      toSettlementView(payment, actor.userId, group, members, payments),
+    );
   }
 }

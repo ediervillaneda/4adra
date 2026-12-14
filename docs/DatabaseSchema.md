@@ -71,6 +71,8 @@ La migración `0011` reconstruye `settlements` y `settlement_mutations`, conserv
 
 La migración `0010` también agrega `previous_values` y `new_values` a `audit_logs` para conservar los valores anterior y posterior de cada mutación de liquidaciones como JSON. Las entradas anteriores conservan esos campos nulos.
 
+La migración `0014` agrega `settlements.reverses_id` (nullable y único): en una anulación, el pago que deshace (ADR-023).
+
 ## Tablas previstas (se crean en la fase que las implemente)
 
 | Tabla | Claves e integridad | Notas |

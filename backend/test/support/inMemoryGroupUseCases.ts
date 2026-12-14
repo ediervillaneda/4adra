@@ -4,6 +4,7 @@ import { ConfirmSettlementUseCase } from '../../src/application/settlement/Confi
 import { CreateSettlementUseCase } from '../../src/application/settlement/CreateSettlementUseCase';
 import { ListSettlementsUseCase } from '../../src/application/settlement/ListSettlementsUseCase';
 import { RejectSettlementUseCase } from '../../src/application/settlement/RejectSettlementUseCase';
+import { VoidSettlementUseCase } from '../../src/application/settlement/VoidSettlementUseCase';
 import { SettlementWrites } from '../../src/application/settlement/SettlementWrites';
 import { InMemorySettlementRepository } from './InMemorySettlementRepository';
 import { GetExpenseUseCase } from '../../src/application/expense/GetExpenseUseCase';
@@ -70,6 +71,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   confirmSettlementUseCase: ConfirmSettlementUseCase;
   cancelSettlementUseCase: CancelSettlementUseCase;
   rejectSettlementUseCase: RejectSettlementUseCase;
+  voidSettlementUseCase: VoidSettlementUseCase;
   getSettlementSuggestionsUseCase: GetSettlementSuggestionsUseCase;
   getExpenseUseCase: GetExpenseUseCase;
 } {
@@ -160,6 +162,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
     confirmSettlementUseCase: new ConfirmSettlementUseCase(settlementWrites, now),
     cancelSettlementUseCase: new CancelSettlementUseCase(settlementWrites),
     rejectSettlementUseCase: new RejectSettlementUseCase(settlementWrites),
+    voidSettlementUseCase: new VoidSettlementUseCase(settlementWrites, generateId, now),
     getSettlementSuggestionsUseCase: new GetSettlementSuggestionsUseCase(
       getGroupBalancesUseCase,
       new MinimumTransactionsStrategy(),

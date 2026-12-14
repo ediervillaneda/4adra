@@ -137,11 +137,13 @@ type DetailState =
             <mat-tab [label]="texts.groups.membersTitle">
               @if (canInvite(content.group)) {
                 <a
-                  mat-stroked-button
+                  mat-fab
+                  extended
+                  class="fab fab-center"
                   data-testid="invite-link"
                   [attr.href]="'/grupos/' + content.group.id + '/invitar'"
                   (click)="openInvite($event)"
-                  >{{ texts.groups.invite }}</a
+                  ><mat-icon>add</mat-icon>{{ texts.groups.invite }}</a
                 >
                 <button
                   mat-stroked-button
@@ -152,7 +154,7 @@ type DetailState =
                   {{ texts.groups.shareInviteLink }}
                 </button>
               }
-              <mat-list>
+              <mat-list class="members">
                 @for (member of content.members; track member.userId) {
                   <mat-list-item data-testid="member-item">
                     @if (member.photoUrl) {
@@ -233,12 +235,13 @@ type DetailState =
       margin: 0 0 4px;
       overflow-wrap: anywhere;
     }
-    /* Nombre a la izquierda y total a la derecha, en la misma línea; un nombre largo parte él. */
+    /* Nombre y total en la misma línea si caben; si no, el total baja y el nombre usa el ancho. */
     .title-row {
       display: flex;
+      flex-wrap: wrap;
       align-items: baseline;
       justify-content: space-between;
-      gap: 12px;
+      gap: 4px 12px;
     }
     .title-row h1 {
       min-width: 0;
@@ -281,6 +284,10 @@ type DetailState =
     .edit-group:focus-visible {
       opacity: 1;
       background-color: rgb(255 255 255 / 16%);
+    }
+    /* Deja ver la última fila por encima del botón flotante. */
+    .members {
+      padding-bottom: 80px;
     }
     .section-title {
       font: var(--mat-sys-title-medium);

@@ -590,7 +590,7 @@ components:
     Settlement:
       type: object
       additionalProperties: false
-      required: [id, groupId, fromUser, toUser, amount, currency, note, status, resourceVersion, createdAt, confirmedAt, canConfirm, canCancel, canReject]
+      required: [id, groupId, fromUser, toUser, amount, currency, note, status, resourceVersion, createdAt, confirmedAt, canConfirm, canCancel, canReject, canVoid, reversesId, reversedById]
       properties:
         id:
           type: string
@@ -629,6 +629,16 @@ components:
         canReject:
           type: boolean
           description: Si el actor puede rechazar este pago pendiente en el grupo activo.
+        canVoid:
+          type: boolean
+        reversesId:
+          type: string
+          nullable: true
+          description: En una anulación, el pago que deshace.
+        reversedById:
+          type: string
+          nullable: true
+          description: En un pago anulado, su anulación.
 
     SettlementResponse:
       type: object
@@ -2002,6 +2012,35 @@ paths:
                 $ref: '#/components/schemas/SettlementResponse'
         '409':
           description: STALE_VERSION, INVALID_SETTLEMENT_STATE, GROUP_ARCHIVED o IDEMPOTENCY_CONFLICT
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Error'
+        default:
+          $ref: '#/components/responses/Error'
+
+  /groups/{groupId}/settlements/{settlementId}/void:
+    post:
+      summary: Anula un pago confirmado
+      description: Crea el pago inverso, ya confirmado, por el mismo monto (ADR-023). Pueden anular quienes pueden confirmar, con ambas personas activas y una sola vez.
+      parameters:
+        - $ref: '#/components/parameters/GroupId'
+        - name: settlementId
+          in: path
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/IfMatch'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '200':
+          description: La anulación creada o el resultado de un reintento idempotente
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SettlementResponse'
+        '409':
+          description: SETTLEMENT_NOT_VOIDABLE, STALE_VERSION, GROUP_ARCHIVED o IDEMPOTENCY_CONFLICT
           content:
             application/json:
               schema:

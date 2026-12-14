@@ -127,7 +127,7 @@ Hecho el 2026-11-11.
    - Política de privacidad: `https://4adra.edier.me/privacidad`.
    - Dominio autorizado: `edier.me`.
    - **Sin logo, a propósito.** Subirlo obliga a enviar la app a verificación de Google, que tarda días. Si se quiere, se sube `icon-512.png` reducido a 120×120 y se pide la verificación.
-4. **Público → Publicar app:** en producción. Ya no hacen falta usuarios de prueba en Google. La lista de acceso del Worker (ADR-018) sigue decidiendo quién puede crear cuenta.
+4. **Público → Publicar app:** en producción. Ya no hacen falta usuarios de prueba en Google. La lista de acceso del Worker (ADR-018) sigue decidiendo quién puede crear cuenta. **No aplicar por ahora:** cancelado el 2026-12-13; la app sigue en modo prueba.
 
 ## Migraciones y perfiles de cálculo
 

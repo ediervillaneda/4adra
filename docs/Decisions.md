@@ -405,6 +405,24 @@ Además, el "modo prueba" de Google no sirve como control de acceso:
 
 **Consecuencias:** cambiar el catálogo exige desplegar. Un `id` publicado no se renombra ni se reutiliza. Si se piden categorías por grupo, hará falta una tabla y otro ADR.
 
+## ADR-023 — Anular un pago confirmado con un pago inverso
+
+**Fecha:** 2026-12-13  
+**Estado:** Accepted
+
+**Decisión:** un pago confirmado no se edita ni se borra. Se anula con un pago nuevo, confirmado, en sentido contrario, por el mismo monto y enlazado por `settlements.reverses_id` (único). Pueden anular quienes pueden confirmar, con ambas personas activas en un grupo activo. Es la única excepción a "solo se pagan deudas existentes".
+
+**Consecuencias:** el historial conserva los dos movimientos y los balances se calculan igual. Una anulación no se anula: se registra el pago otra vez.
+
+## ADR-024 — La web puede orientar el reparto mientras se escribe
+
+**Fecha:** 2026-12-13  
+**Estado:** Accepted
+
+**Decisión:** el formulario de gasto puede mostrar "Faltan …" o "Sobran …" (`shared/split-remainder.ts`). Es una ayuda de escritura: la web no decide repartos ni guarda montos calculados; el backend calcula y valida al guardar.
+
+**Consecuencias:** precisa la regla "el cliente no calcula". Un error ahí solo mostraría un aviso equivocado.
+
 ## Cómo añadir una decisión
 
 Copiar el formato ADR, usar el siguiente identificador, enlazar documentos afectados y describir riesgos/alternativas consideradas. No usar este registro para tareas pequeñas de implementación ni para notas temporales.
