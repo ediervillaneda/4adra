@@ -148,4 +148,49 @@ describe('ClassicBalanceStrategy', () => {
       ['usr_zoe', '0', '50', '-50'],
     ]);
   });
+
+  it('shouldKeepPaidEqualToConsumedAndBeReproducible', () => {
+    const expenses = [
+      expense('usr_ana', '100', THREE),
+      expense('usr_eva', '7', ['usr_eva']),
+      expense('usr_juan', '1001', ['usr_ana', 'usr_eva']),
+    ];
+
+    const rows = calculate(THREE, expenses);
+
+    const sum = (column: 1 | 2 | 3): bigint =>
+      rows.reduce((total, row) => total + BigInt(row[column]), 0n);
+    expect(sum(1)).toBe(sum(2));
+    expect(sum(3)).toBe(0n);
+    expect(calculate([...THREE].reverse(), [...expenses].reverse())).toEqual(rows);
+  });
+
+  it('shouldLeaveASoleParticipantSettled', () => {
+    expect(calculate(['usr_ana'], [expense('usr_ana', '100', ['usr_ana'])])).toEqual([
+      ['usr_ana', '100', '100', '0'],
+    ]);
+  });
+
+  it.each([
+    ['CANCELLED', '50', '-50'],
+    ['REJECTED', '50', '-50'],
+    ['PENDING', '50', '-50'],
+    ['CONFIRMED', '20', '-20'],
+  ] as const)('shouldApplyAPartialPaymentOnlyWhenConfirmed: %s', (status, credit, debt) => {
+    const rows = new ClassicBalanceStrategy().calculate(
+      'COP',
+      [id('usr_ana'), id('usr_eva')],
+      [expense('usr_ana', '100', ['usr_ana', 'usr_eva'])],
+      [
+        {
+          fromUser: id('usr_eva'),
+          toUser: id('usr_ana'),
+          amount: Money.parse('30', 'COP'),
+          status,
+        },
+      ],
+    );
+
+    expect(rows.map(({ balance }) => balance.toString())).toEqual([credit, debt]);
+  });
 });

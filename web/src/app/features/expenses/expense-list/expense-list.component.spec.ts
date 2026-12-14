@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { HttpErrorResponse } from '@angular/common/http';
 import { CategoriesService } from '../../../core/categories/categories.service';
 import { FAKE_CATEGORIES } from '../../../core/categories/categories.fixtures';
 import { MatDialog } from '@angular/material/dialog';
@@ -402,5 +403,24 @@ describe('categoría en la lista', () => {
 
     expect([...shown].map(text)).toEqual(['🚕']);
     expect(shown[0]!.getAttribute('aria-label')).toBe('Taxis y Uber');
+  });
+});
+
+describe('error al cargar los gastos', () => {
+  it('shouldExplainItAndLoadAgainOnRetry', async () => {
+    const listExpenses = vi
+      .fn<() => Promise<Expense[]>>()
+      .mockRejectedValueOnce(new HttpErrorResponse({ status: 500 }))
+      .mockResolvedValue([expense({})]);
+    const fixture = await render([], CASA, MEMBERS, listExpenses);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector('[role="alert"]')).not.toBeNull();
+
+    element.querySelector<HTMLButtonElement>('[data-testid="retry"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[role="alert"]')).toBeNull();
+    expect(element.querySelectorAll('[data-testid="expense-item"]')).toHaveLength(1);
   });
 });

@@ -1,3 +1,5 @@
+import { HttpErrorResponse } from '@angular/common/http';
+import { LoadStateComponent } from '../../shared/load-state.component';
 import {
   ChangeDetectionStrategy,
   Component,
@@ -24,7 +26,14 @@ import { TEXTS } from '../../shared/texts';
 
 @Component({
   selector: 'app-home',
-  imports: [RouterLink, MatButtonModule, MatCardModule, MatIconModule, MatListModule],
+  imports: [
+    RouterLink,
+    MatButtonModule,
+    MatCardModule,
+    MatIconModule,
+    MatListModule,
+    LoadStateComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <h1>{{ greeting() }}</h1>
@@ -70,6 +79,9 @@ import { TEXTS } from '../../shared/texts';
           </mat-card>
         }
       </section>
+    }
+    @if (groups() === null || groupsFailed()) {
+      <app-load-state [failed]="groupsFailed()" (retry)="loadGroups()" />
     }
     @if (groups() !== null) {
       @if (activeGroups().length > 0) {
@@ -189,6 +201,7 @@ export class HomeComponent {
   protected readonly texts = TEXTS;
   /** null mientras carga: así no parpadea el estado vacío. */
   protected readonly groups = signal<GroupSummary[] | null>(null);
+  protected readonly groupsFailed = signal(false);
   protected readonly activeGroups = computed(() =>
     (this.groups() ?? []).filter((group) => group.status === 'ACTIVE'),
   );
@@ -264,8 +277,16 @@ export class HomeComponent {
     }
   }
 
-  private async loadGroups(): Promise<void> {
-    this.groups.set(await this.groupsService.listGroups());
+  protected async loadGroups(): Promise<void> {
+    this.groupsFailed.set(false);
+    try {
+      this.groups.set(await this.groupsService.listGroups());
+    } catch (error) {
+      if (!(error instanceof HttpErrorResponse)) {
+        throw error;
+      }
+      this.groupsFailed.set(true);
+    }
   }
 }
 

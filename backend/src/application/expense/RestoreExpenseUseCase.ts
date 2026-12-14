@@ -13,6 +13,7 @@ export interface RestoreExpenseCommand {
   groupId: string;
   expenseId: string;
   ifMatch: string | undefined;
+  requestId: string;
 }
 
 export class RestoreExpenseUseCase {
@@ -47,6 +48,7 @@ export class RestoreExpenseUseCase {
         actorId,
         version,
         at: this.now(),
+        requestId: command.requestId,
       })
     ) {
       return true;

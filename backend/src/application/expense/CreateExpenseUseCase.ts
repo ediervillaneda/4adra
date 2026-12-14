@@ -26,6 +26,7 @@ export interface CreateExpenseCommand {
   idempotencyKey: string | undefined;
   /** Carga no confiable (cuerpo JSON). */
   input: unknown;
+  requestId: string;
 }
 
 /** Owner, Administrator o Member registran un gasto repartido en partes iguales, por montos exactos, por porcentajes o por partes (docs/api/Expenses.md). */
@@ -70,6 +71,7 @@ export class CreateExpenseUseCase {
       expense,
       idempotencyKey,
       fingerprintOf(data),
+      command.requestId,
     );
     if (result.status === 'GROUP_NOT_FOUND') {
       throw new GroupNotFoundException();

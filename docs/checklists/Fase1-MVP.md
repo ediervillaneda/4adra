@@ -96,7 +96,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 
 ### Pruebas
 
-- [ ] Casos de `docs/TestingGuide.md` § "Pruebas de dominio obligatorias" cubiertos para las 4 estrategias de reparto del MVP.
+- [x] Casos de `docs/TestingGuide.md` § "Pruebas de dominio obligatorias" cubiertos para las 4 estrategias de reparto del MVP.
 - [x] Pruebas de integración en el runtime de Workers con D1 local (repositorios, autorización por rol, rutas autenticadas, idempotencia y concurrencia).
 - [x] Pruebas de contrato contra `docs/api/openapi.yaml`.
 - [ ] E2E críticos 1–4 de `docs/TestingGuide.md` § "E2E críticos" ejecutados en staging. — No existe staging (`docs/Deployment.md`).
@@ -105,18 +105,18 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 
 En producción, con dos cuentas y a 400 px:
 
-- [ ] Crear grupo, invitar por enlace y unirse.
-- [ ] Registrar un gasto con cada tipo de reparto.
-- [ ] Editar, eliminar y restaurar un gasto, revisando los balances.
-- [ ] Registrar y confirmar un pago; cancelar uno y rechazar otro.
-- [ ] Intentar salir y archivar con deuda: ambos se rechazan.
+- [x] Crear grupo, invitar por enlace y unirse.
+- [x] Registrar un gasto con cada tipo de reparto.
+- [x] Editar, eliminar y restaurar un gasto, revisando los balances.
+- [x] Registrar y confirmar un pago; cancelar uno y rechazar otro.
+- [x] Intentar salir y archivar con deuda: ambos se rechazan.
 - [ ] Saldar todo, dejar un pago pendiente y archivar: el pago queda «Cancelado».
 
 ## Criterios de salida
 
 - [x] Todos los cálculos de dominio del MVP alcanzan 100 % de cobertura. — El umbral de 100 % se exige en `vitest.config.ts`.
-- [ ] El flujo grupo → gasto → balance → liquidación funciona en local (`wrangler dev` + D1) y en la prueba de humo de producción.
-- [ ] Ningún gasto ni liquidación puede crearse, editarse o confirmarse sin pasar por autorización y auditoría.
+- [x] El flujo grupo → gasto → balance → liquidación funciona en local (`wrangler dev` + D1) y en la prueba de humo de producción. — Recorrido en producción hecho con la 0.12.0.
+- [x] Ningún gasto ni liquidación puede crearse, editarse o confirmarse sin pasar por autorización y auditoría. — Revisado en 0.13.0: `writeAuthorization.integration.test.ts`.
 
 ## Documentos relacionados
 

@@ -24,6 +24,7 @@ async function setUp(): Promise<{
   ).execute({
     actor: ana,
     groupId: 'grp_casa',
+    requestId: 'req_1',
     idempotencyKey: '5b76ec1c-1d89-455f-8dfc-f93d5c4b91f2',
     input: {
       title: 'Mercado',
@@ -42,7 +43,13 @@ async function setUp(): Promise<{
   };
 }
 
-const COMMAND = { actor: juan, groupId: 'grp_casa', expenseId: 'exp_1', ifMatch: '1' };
+const COMMAND = {
+  actor: juan,
+  groupId: 'grp_casa',
+  requestId: 'req_1',
+  expenseId: 'exp_1',
+  ifMatch: '1',
+};
 
 describe('DeleteExpenseUseCase', () => {
   it('shouldDeleteTheExpenseAndRecognizeAnAuthorizedRetry', async () => {

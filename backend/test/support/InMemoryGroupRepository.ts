@@ -11,6 +11,8 @@ import {
   MemberGroup,
   MemberRemovalResult,
   RoleChangeResult,
+  GroupCreationRequest,
+  GroupCreationResult,
 } from '../../src/domain/group/GroupRepository';
 import { MemberRole, ROLES_THAT_EDIT_GROUP } from '../../src/domain/group/MemberRole';
 import { GroupDetails } from '../../src/domain/group/GroupDetails';
@@ -217,14 +219,24 @@ export class InMemoryGroupRepository implements GroupRepository {
       : { status: 'LEFT', member: { ...member, status: 'REMOVED' } };
   }
 
-  createWithOwner(group: Group): Promise<void> {
+  private readonly creations = new Map<string, { groupId: GroupId; fingerprint: string }>();
+
+  createWithOwner(group: Group, request?: GroupCreationRequest): Promise<GroupCreationResult> {
+    const key = request && `${group.createdBy.toString()}|${request.key}`;
+    const previous = key === undefined ? undefined : this.creations.get(key);
+    if (previous) {
+      return Promise.resolve({ status: 'EXISTING', ...previous });
+    }
+    if (request && key !== undefined) {
+      this.creations.set(key, { groupId: group.id, fingerprint: request.fingerprint });
+    }
     this.seedMembership(group, {
       groupId: group.id.toString(),
       userId: group.createdBy.toString(),
       role: 'OWNER',
       status: 'ACTIVE',
     });
-    return Promise.resolve();
+    return Promise.resolve({ status: 'CREATED' });
   }
 
   listForMember(userId: UserId): Promise<MemberGroup[]> {

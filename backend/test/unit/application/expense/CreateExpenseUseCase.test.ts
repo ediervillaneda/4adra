@@ -48,6 +48,7 @@ describe('CreateExpenseUseCase', () => {
     const view = await createExpense.execute({
       actor: juan,
       groupId: 'grp_casa',
+      requestId: 'req_1',
       idempotencyKey: KEY,
       input: mercado(),
     });
@@ -89,6 +90,7 @@ describe('CreateExpenseUseCase', () => {
     const view = await createExpense.execute({
       actor: juan,
       groupId: 'grp_casa',
+      requestId: 'req_1',
       idempotencyKey: KEY,
       input: mercado({
         paidBy: 'usr_ana',
@@ -113,6 +115,7 @@ describe('CreateExpenseUseCase', () => {
       createExpense.execute({
         actor: juan,
         groupId: 'grp_casa',
+        requestId: 'req_1',
         idempotencyKey: KEY,
         input: mercado({ paidBy: 'usr_zoe' }),
       }),
@@ -121,6 +124,7 @@ describe('CreateExpenseUseCase', () => {
       createExpense.execute({
         actor: juan,
         groupId: 'grp_casa',
+        requestId: 'req_1',
         idempotencyKey: KEY,
         input: mercado({
           split: { type: 'EQUAL', participants: [{ userId: 'usr_juan' }, { userId: 'usr_zoe' }] },
@@ -132,7 +136,13 @@ describe('CreateExpenseUseCase', () => {
 
   it('shouldReturnTheSameExpenseForARepeatedKeyAndRejectTheKeyWithAnotherBody', async () => {
     const { createExpense, expenses } = setUp();
-    const command = { actor: juan, groupId: 'grp_casa', idempotencyKey: KEY, input: mercado() };
+    const command = {
+      actor: juan,
+      groupId: 'grp_casa',
+      requestId: 'req_1',
+      idempotencyKey: KEY,
+      input: mercado(),
+    };
 
     const first = await createExpense.execute(command);
     const retry = await createExpense.execute(command);
@@ -152,6 +162,7 @@ describe('CreateExpenseUseCase', () => {
         createExpense.execute({
           actor: juan,
           groupId: 'grp_casa',
+          requestId: 'req_1',
           idempotencyKey,
           input: mercado(),
         }),
@@ -174,6 +185,7 @@ describe('CreateExpenseUseCase', () => {
         createExpense.execute({
           actor: juan,
           groupId: 'grp_casa',
+          requestId: 'req_1',
           idempotencyKey: KEY,
           input: mercado(),
         }),
@@ -188,6 +200,7 @@ describe('CreateExpenseUseCase', () => {
       readOnly.createExpense.execute({
         actor: juan,
         groupId: 'grp_casa',
+        requestId: 'req_1',
         idempotencyKey: KEY,
         input: mercado(),
       }),
@@ -199,6 +212,7 @@ describe('CreateExpenseUseCase', () => {
       archived.createExpense.execute({
         actor: juan,
         groupId: 'grp_casa',
+        requestId: 'req_1',
         idempotencyKey: KEY,
         input: mercado(),
       }),
@@ -209,6 +223,7 @@ describe('CreateExpenseUseCase', () => {
       outsider.createExpense.execute({
         actor: juan,
         groupId: 'grp_playa',
+        requestId: 'req_1',
         idempotencyKey: KEY,
         input: mercado(),
       }),

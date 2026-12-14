@@ -22,7 +22,12 @@ import {
   settlementErrorMessage,
   SettlementsService,
 } from '../../core/settlements/settlements.service';
-import { BalanceMember, GroupSummary, Settlement } from '../../shared/api';
+import {
+  BalanceMember,
+  GroupSettlementSuggestions,
+  GroupSummary,
+  Settlement,
+} from '../../shared/api';
 import { ConfirmDialogComponent, ConfirmDialogData } from '../../shared/confirm-dialog.component';
 import { formatPaymentDate, formatMoney } from '../../shared/money-format';
 import { SettlementPerson, settlementPeople } from '../../shared/settlement-people';
@@ -175,6 +180,8 @@ export class SettlementListComponent implements OnInit {
   protected readonly failed = signal(false);
   protected readonly transitionError = signal<string | null>(null);
   protected readonly formatDate = formatPaymentDate;
+  /** Para llenar el monto al registrar un pago; se ven en Balances. */
+  private readonly suggestions = signal<GroupSettlementSuggestions | null>(null);
   private readonly balances = signal<BalanceMember[]>([]);
   private readonly members = signal<SettlementPerson[]>([]);
   protected readonly canRegister = computed(
@@ -191,7 +198,19 @@ export class SettlementListComponent implements OnInit {
     this.load();
   }
 
+  private loadSuggestions(): void {
+    this.suggestions.set(null);
+    void this.pendingTasks.run(async () => {
+      try {
+        this.suggestions.set(await this.balancesService.getSettlementSuggestions(this.group().id));
+      } catch {
+        // Sin sugerencias el monto se escribe a mano.
+      }
+    });
+  }
+
   protected load(): void {
+    this.loadSuggestions();
     this.loading.set(true);
     this.failed.set(false);
     void this.pendingTasks.run(async () => {
@@ -240,6 +259,8 @@ export class SettlementListComponent implements OnInit {
             group: this.group(),
             actorId: this.actorId(),
             people: this.people().filter(({ userId }) => participants.has(userId)),
+            suggestions: this.suggestions()?.suggestions ?? [],
+            activeIds: new Set(this.members().map(({ userId }) => userId)),
           },
           ...SHEET_DIALOG,
           // Un toque fuera no debe borrar lo escrito: se cierra con la X.
@@ -268,8 +289,9 @@ export class SettlementListComponent implements OnInit {
         confirm: async () => {
           try {
             this.showPayment(await this.service.transition(this.group().id, payment, action, key));
-            // La anulación crea otro pago y cambia el original: se vuelve a pedir el historial.
+            // Cambió lo que se debe. La anulación, además, crea otro pago y cambia el original.
             if (action === 'void') this.load();
+            else this.loadSuggestions();
           } catch (error) {
             this.payments.set([]);
             this.load();

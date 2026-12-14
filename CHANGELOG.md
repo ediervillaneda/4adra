@@ -14,6 +14,17 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.13.0] - 2026-12-13
+
+### Añadido
+- Al registrar un pago, al elegir quién paga y quién recibe se llena el monto que falta para quedar al día; se puede cambiar.
+
+### Corregido
+- La auditoría de gastos se guarda en la misma operación que el cambio, con el id del gasto y sus valores de antes y después; un reintento ya no la duplica.
+- Inicio, Gastos y Balances muestran "Cargando…" y, si fallan, el error con "Reintentar".
+- "Registrar pago" solo ofrece en "Quién paga" los nombres que puedes registrar.
+- Reintentar "crear grupo" con la misma `Idempotency-Key` ya no crea otro grupo (migración `0015`).
+
 ## [0.12.0] - 2026-12-13
 
 ### Añadido

@@ -53,9 +53,9 @@ async function render(
   fixture.componentRef.setInput('group', CASA);
   fixture.detectChanges();
   const http = TestBed.inject(HttpTestingController);
-  expect(text(fixture.nativeElement.querySelector('[role="status"]'))).toBe(
-    TEXTS.balances.suggestionsLoading,
-  );
+  expect(
+    text(fixture.nativeElement.querySelector('app-settlement-suggestions [role="status"]')),
+  ).toBe(TEXTS.balances.suggestionsLoading);
   // Los miembros se piden junto con el balance, para no usar una lista vieja.
   http
     .expectOne('/api/v1/groups/grp_casa/members')
@@ -237,7 +237,7 @@ describe('BalanceListComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(text(fixture.nativeElement.querySelector('[data-testid="balances-error"]'))).toBe(
+    expect(text(fixture.nativeElement.querySelector('[data-testid="balances-error"]'))).toContain(
       TEXTS.errors.generic,
     );
     expect(fixture.nativeElement.querySelectorAll('[role="alert"]')).toHaveLength(1);
@@ -262,7 +262,7 @@ describe('BalanceListComponent', () => {
     await fixture.whenStable();
     fixture.detectChanges();
 
-    expect(text(fixture.nativeElement.querySelector('[data-testid="balances-error"]'))).toBe(
+    expect(text(fixture.nativeElement.querySelector('[data-testid="balances-error"]'))).toContain(
       TEXTS.errors.generic,
     );
     expect(fixture.nativeElement.querySelectorAll('[role="alert"]')).toHaveLength(1);
