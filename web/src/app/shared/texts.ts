@@ -173,6 +173,8 @@ export const TEXTS = {
     retry: 'Reintentar',
     empty: 'Todavía no hay pagos registrados.',
     register: 'Registrar pago',
+    suggestedAmount: (amount: string) => `Para quedar al día: ${amount}`,
+    useSuggestedAmount: 'Usar',
     confirm: 'Confirmar',
     confirmTitle: 'Confirmar pago',
     confirmMessage: (transfer: string) =>

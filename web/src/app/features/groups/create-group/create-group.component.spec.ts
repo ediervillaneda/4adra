@@ -83,11 +83,14 @@ describe('CreateGroupComponent', () => {
     type(fixture, 'description', 'Vacaciones 2027');
     await submit(fixture);
 
-    expect(fakes.createGroup).toHaveBeenCalledWith({
-      name: 'Viaje Guatemala',
-      description: 'Vacaciones 2027',
-      defaultCurrency: 'EUR',
-    });
+    expect(fakes.createGroup).toHaveBeenCalledWith(
+      {
+        name: 'Viaje Guatemala',
+        description: 'Vacaciones 2027',
+        defaultCurrency: 'EUR',
+      },
+      expect.any(String),
+    );
     expect(open).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({ data: { groupId: 'grp_1', skippable: true } }),

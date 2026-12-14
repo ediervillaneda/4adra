@@ -8,6 +8,8 @@ import {
   input,
   signal,
 } from '@angular/core';
+import { SettlementSuggestionsComponent } from '../../../shared/settlement-suggestions.component';
+import { LoadStateComponent } from '../../../shared/load-state.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { BalancesService } from '../../../core/balances/balances.service';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
@@ -41,10 +43,11 @@ interface BalanceRow {
 /** Pestaña "Balances" del detalle del grupo (historia #3 de la pieza 3). */
 @Component({
   selector: 'app-balance-list',
+  imports: [LoadStateComponent, SettlementSuggestionsComponent],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (failed()) {
-      <p class="empty" data-testid="balances-error" role="alert">{{ texts.errors.generic }}</p>
+      <app-load-state data-testid="balances-error" [failed]="true" (retry)="load()" />
     } @else if (rows(); as rows) {
       @if (rows.length === 0) {
         <p class="empty" data-testid="balances-empty">{{ texts.balances.empty }}</p>
@@ -75,32 +78,16 @@ interface BalanceRow {
           }
         </ul>
       }
+    } @else {
+      <app-load-state />
     }
     @if (!failed()) {
-      <section class="suggestions" aria-labelledby="settlement-suggestions-title">
-        <h3 id="settlement-suggestions-title">{{ texts.balances.suggestionsTitle }}</h3>
-        @if (suggestionsFailed()) {
-          <p class="empty" data-testid="suggestions-error" role="alert">
-            {{ texts.errors.generic }}
-          </p>
-        } @else if (suggestionLines(); as lines) {
-          @if (lines.length) {
-            <ul>
-              @for (line of lines; track $index) {
-                <li data-testid="suggestion-item">
-                  <span>{{ line.phrase }}</span>&ngsp;<span class="amount">{{ line.amount }}</span>
-                </li>
-              }
-            </ul>
-          } @else {
-            <p class="empty" data-testid="suggestions-empty">
-              {{ texts.balances.suggestionsEmpty }}
-            </p>
-          }
-        } @else {
-          <p class="empty" role="status">{{ texts.balances.suggestionsLoading }}</p>
-        }
-      </section>
+      <app-settlement-suggestions
+        class="suggestions-panel"
+        [suggestions]="balancesLoaded() ? suggestionView() : null"
+        [names]="names()"
+        [failed]="suggestionsFailed()"
+      />
     }
   `,
   styles: `
@@ -156,24 +143,9 @@ interface BalanceRow {
       color: var(--mat-sys-on-surface-variant);
       overflow-wrap: anywhere;
     }
-    .suggestions {
+    .suggestions-panel {
+      display: block;
       margin-top: 24px;
-      overflow-wrap: anywhere;
-    }
-    .suggestions ul {
-      list-style: none;
-      padding: 0;
-    }
-    .suggestions li {
-      display: flex;
-      flex-wrap: wrap;
-      justify-content: space-between;
-      gap: 4px 12px;
-      padding-block: 12px;
-      border-bottom: 1px solid var(--mat-sys-outline-variant);
-    }
-    .amount {
-      font: var(--mat-sys-title-medium);
     }
     .empty,
     .settled {
@@ -202,11 +174,11 @@ export class BalanceListComponent implements OnInit {
     members: GroupMember[];
     payments: Settlement[];
   } | null>(null);
-  private readonly suggestionView = signal<GroupSettlementSuggestions | null>(null);
+  protected readonly suggestionView = signal<GroupSettlementSuggestions | null>(null);
   protected readonly failed = signal(false);
   protected readonly suggestionsFailed = signal(false);
 
-  private readonly names = computed(() => {
+  protected readonly names = computed(() => {
     const view = this.balanceView();
     return new Map(
       (view ? settlementPeople(view.members, view.balances.members, view.payments) : []).map(
@@ -220,22 +192,15 @@ export class BalanceListComponent implements OnInit {
     return view ? toRows(view.balances, view.members, this.names()) : null;
   });
 
-  protected readonly suggestionLines = computed(() => {
-    const view = this.suggestionView();
-    if (!view || !this.balanceView()) {
-      return null;
-    }
-    const names = this.names();
-    return view.suggestions.map(({ fromUser, toUser, amount }) => ({
-      phrase: TEXTS.balances.suggestion(
-        names.get(fromUser) ?? TEXTS.expenses.formerMember,
-        names.get(toUser) ?? TEXTS.expenses.formerMember,
-      ),
-      amount: formatMoney(amount, view.currency),
-    }));
-  });
+  protected readonly balancesLoaded = computed(() => this.balanceView() !== null);
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  protected load(): void {
+    this.failed.set(false);
+    this.suggestionsFailed.set(false);
     const groupId = this.group().id;
     void this.pendingTasks.run(async () => {
       try {

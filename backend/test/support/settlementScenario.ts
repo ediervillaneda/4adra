@@ -86,11 +86,12 @@ export async function settlementScenario(): Promise<SettlementScenario> {
   const expense = await createExpense.execute({
     actor: owner,
     groupId,
+    requestId: 'req_1',
     idempotencyKey: crypto.randomUUID(),
     input: expenseInput,
   });
   const leave = new LeaveGroupUseCase(groups, balances, now);
-  const expenseCommand = { actor: owner, groupId, expenseId: expense.id };
+  const expenseCommand = { actor: owner, groupId, requestId: 'req_1', expenseId: expense.id };
   const paymentInput = { fromUser: 'usr_juan', toUser: 'usr_ana', amount: '60' };
   const command = { actor: juan, groupId, idempotencyKey: crypto.randomUUID(), requestId: 'req_1' };
   const confirmation = {
@@ -132,6 +133,7 @@ export async function settlementScenario(): Promise<SettlementScenario> {
       await createExpense.execute({
         actor: owner,
         groupId,
+        requestId: 'req_1',
         idempotencyKey: crypto.randomUUID(),
         input: {
           ...expenseInput,

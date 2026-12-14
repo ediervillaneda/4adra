@@ -14,6 +14,8 @@ import {
   MemberRemovalResult,
   RoleChangeResult,
   Contact,
+  GroupCreationRequest,
+  GroupCreationResult,
 } from '../../domain/group/GroupRepository';
 import { MemberRole } from '../../domain/group/MemberRole';
 import { GroupDetails } from '../../domain/group/GroupDetails';
@@ -99,32 +101,53 @@ function toGroupMember(row: GroupMemberRow): GroupMember {
 export class D1GroupRepository implements GroupRepository {
   constructor(private readonly database: D1Database) {}
 
-  async createWithOwner(group: Group): Promise<void> {
+  async createWithOwner(
+    group: Group,
+    request?: GroupCreationRequest,
+  ): Promise<GroupCreationResult> {
+    const id = group.id.toString();
+    const author = group.createdBy.toString();
     const createdAt = toIsoDate(group.createdAt);
-    await this.database.batch([
+    const [inserted] = await this.database.batch([
       this.database
         .prepare(
-          `INSERT INTO groups (id, name, description, default_currency, status, version, created_by, created_at, updated_at)
-           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+          `INSERT INTO groups (id, name, description, default_currency, status, version, created_by,
+             created_at, updated_at, idempotency_key, request_fingerprint)
+           VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+           ON CONFLICT (created_by, idempotency_key) DO NOTHING`,
         )
         .bind(
-          group.id.toString(),
+          id,
           group.name,
           group.description,
           group.defaultCurrency,
           group.status,
           group.version,
-          group.createdBy.toString(),
+          author,
           createdAt,
           toIsoDate(group.updatedAt),
+          request?.key ?? null,
+          request?.fingerprint ?? null,
         ),
       this.database
         .prepare(
           `INSERT INTO group_members (group_id, user_id, role, status, joined_at, updated_at)
-           VALUES (?, ?, 'OWNER', 'ACTIVE', ?, ?)`,
+           SELECT ?, ?, 'OWNER', 'ACTIVE', ?, ? WHERE EXISTS (SELECT 1 FROM groups WHERE id = ?)`,
         )
-        .bind(group.id.toString(), group.createdBy.toString(), createdAt, createdAt),
+        .bind(id, author, createdAt, createdAt, id),
     ]);
+    if (inserted?.meta.changes !== 0 || !request) {
+      return { status: 'CREATED' };
+    }
+    const previous = await this.database
+      .prepare(
+        `SELECT id, request_fingerprint AS fingerprint FROM groups
+         WHERE created_by = ? AND idempotency_key = ?`,
+      )
+      .bind(author, request.key)
+      .first<{ id: string; fingerprint: string }>();
+    const { id: previousId, fingerprint } = previous as { id: string; fingerprint: string };
+    return { status: 'EXISTING', groupId: GroupId.fromString(previousId), fingerprint };
   }
 
   async updateDetails(

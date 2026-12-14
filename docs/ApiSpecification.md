@@ -16,7 +16,7 @@ Define el contrato HTTP público para el cliente web (PWA). Un Cloudflare Worker
 - Fechas: ISO 8601 en respuestas; TEXT ISO-8601 UTC en D1.
 - Monedas: ISO-4217; importes como cadenas decimales (`"125.50"`), nunca punto flotante.
 - IDs opacos; el cliente no interpreta su estructura.
-- Las mutaciones exigen el encabezado `Idempotency-Key` UUID, salvo la eliminación y la restauración de gastos, que requieren únicamente `If-Match`. La edición de gastos requiere ambos encabezados. Repetir clave y carga devuelve el mismo resultado.
+- Gastos y pagos exigen el encabezado `Idempotency-Key` UUID, salvo la eliminación y la restauración de gastos, que requieren únicamente `If-Match`; la edición de gastos requiere ambos. Crear un grupo lo admite (la PWA lo envía; es opcional por compatibilidad). Repetir clave y carga devuelve el mismo resultado. Las demás mutaciones se pueden repetir sin clave: no duplican datos.
 
 ## Respuestas y errores
 

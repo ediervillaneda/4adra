@@ -9,6 +9,8 @@ import {
   output,
   signal,
 } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { LoadStateComponent } from '../../../shared/load-state.component';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
 import { Category, Expense, GroupMember, GroupSummary } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
@@ -31,7 +33,14 @@ const MAX_PARTICIPANT_AVATARS = 4;
 /** Pestaña "Gastos" del detalle del grupo (historia #1 de la pieza 3). */
 @Component({
   selector: 'app-expense-list',
-  imports: [MatListModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule],
+  imports: [
+    MatListModule,
+    MatButtonModule,
+    MatIconModule,
+    MatFormFieldModule,
+    MatInputModule,
+    LoadStateComponent,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (canWrite()) {
@@ -47,6 +56,9 @@ const MAX_PARTICIPANT_AVATARS = 4;
           <mat-icon>add</mat-icon>{{ texts.expenses.addTransaction }}
         </button>
       </div>
+    }
+    @if (expenses() === null || loadFailed()) {
+      <app-load-state [failed]="loadFailed()" (retry)="load()" />
     }
     @if (expenses(); as all) {
       @if (all.length === 0) {
@@ -384,6 +396,7 @@ export class ExpenseListComponent implements OnInit {
   private readonly pendingTasks = inject(PendingTasks);
   protected readonly texts = TEXTS;
   protected readonly expenses = signal<Expense[] | null>(null);
+  protected readonly loadFailed = signal(false);
   protected readonly filtersOpen = signal(false);
   protected readonly filters = signal<ExpenseFilters>(NO_FILTERS);
   protected readonly hasFilters = computed(() =>
@@ -402,9 +415,17 @@ export class ExpenseListComponent implements OnInit {
     this.load();
   }
 
-  private load(): void {
+  protected load(): void {
+    this.loadFailed.set(false);
     void this.pendingTasks.run(async () => {
-      this.expenses.set(await this.expensesService.listExpenses(this.group().id));
+      try {
+        this.expenses.set(await this.expensesService.listExpenses(this.group().id));
+      } catch (error) {
+        if (!(error instanceof HttpErrorResponse)) {
+          throw error;
+        }
+        this.loadFailed.set(true);
+      }
     });
   }
 

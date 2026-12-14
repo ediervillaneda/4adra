@@ -17,6 +17,7 @@ async function setUp(): Promise<GetExpenseUseCase> {
     actor: juan,
     groupId: 'grp_casa',
     idempotencyKey: '5b76ec1c-1d89-455f-8dfc-f93d5c4b91f2',
+    requestId: 'req_1',
     input: {
       title: 'Mercado',
       paidBy: 'usr_juan',

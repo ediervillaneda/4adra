@@ -1,4 +1,7 @@
 import { AuthenticatedActor } from '../../domain/auth/AuthenticatedActor';
+import { IdempotencyConflictException } from '../../domain/expense/errors';
+import { GroupNotFoundException } from '../../domain/group/errors';
+import { validateIdempotencyKey } from '../expense/expenseRequest';
 import { Group } from '../../domain/group/Group';
 import { GroupId } from '../../domain/group/GroupId';
 import { GroupRepository } from '../../domain/group/GroupRepository';
@@ -12,6 +15,8 @@ export interface CreateGroupCommand {
   actor: AuthenticatedActor;
   /** Carga no confiable (cuerpo JSON); se valida con validateNewGroup. */
   input: unknown;
+  /** Encabezado Idempotency-Key. Opcional: una PWA sin actualizar no lo envía. */
+  idempotencyKey?: string | undefined;
 }
 
 /** Crea un grupo y deja a quien lo crea como su Owner (docs/api/Groups.md). */
@@ -25,11 +30,28 @@ export class CreateGroupUseCase {
 
   async execute(command: CreateGroupCommand): Promise<GroupSummaryView> {
     const data = validateNewGroup(command.input);
+    const request =
+      command.idempotencyKey === undefined
+        ? undefined
+        : {
+            key: validateIdempotencyKey(command.idempotencyKey),
+            fingerprint: JSON.stringify([data.name, data.description, data.defaultCurrency]),
+          };
     const now = this.now();
     const creator = await ensureActiveUserProfile(this.userRepository, command.actor, now);
 
     const group = Group.create(GroupId.fromString(this.generateId()), data, creator.id, now);
-    await this.groupRepository.createWithOwner(group);
-    return toGroupSummaryView({ group, role: 'OWNER' });
+    const result = await this.groupRepository.createWithOwner(group, request);
+    if (result.status === 'CREATED') {
+      return toGroupSummaryView({ group, role: 'OWNER' });
+    }
+    if (result.fingerprint !== request?.fingerprint) {
+      throw new IdempotencyConflictException();
+    }
+    const previous = await this.groupRepository.findForMember(result.groupId, creator.id);
+    if (!previous) {
+      throw new GroupNotFoundException();
+    }
+    return toGroupSummaryView(previous);
   }
 }

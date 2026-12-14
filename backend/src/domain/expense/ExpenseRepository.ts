@@ -22,6 +22,7 @@ export interface ExpenseRevision {
   idempotencyKey: string;
   fingerprint: string;
   addedPeople: readonly UserId[];
+  requestId: string;
 }
 
 export interface ExpenseRevisionKey {
@@ -35,8 +36,13 @@ export interface ExpenseStatusChange {
   actorId: UserId;
   version: number;
   at: Date;
+  requestId: string;
 }
 
+/**
+ * Toda escritura guarda su entrada de auditoría en la misma operación atómica que el cambio: o
+ * quedan las dos o ninguna (docs/Security.md).
+ */
 export interface ExpenseRepository {
   /** Cambia un gasto activo solo si coinciden versión, grupo activo y rol autorizado. */
   softDelete(deletion: ExpenseStatusChange): Promise<boolean>;
@@ -54,6 +60,7 @@ export interface ExpenseRepository {
     expense: Expense,
     idempotencyKey: string,
     fingerprint: string,
+    requestId: string,
   ): Promise<ExpenseCreationResult>;
   /**
    * Gastos del grupo por estado, por `expenseDate` descendente, luego por `expenseTime`

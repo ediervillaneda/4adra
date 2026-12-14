@@ -76,7 +76,7 @@ interface ErrorBody {
 }
 
 describe('createApp', () => {
-  it('shouldAuditTheExpensePatchAndExposeItsNewVersion', async () => {
+  it('shouldLeaveTheExpenseAuditToTheRepositoryAndExposeTheNewVersion', async () => {
     const write = vi.fn<AuditLogWriter['write']>().mockResolvedValue(undefined);
     const app = buildApp({ auditLogWriter: { write } });
     const context = executionContextFake();
@@ -120,14 +120,8 @@ describe('createApp', () => {
       data: { resourceVersion: 2, title: 'Mercado corregido' },
     });
     await context.settle();
-    expect(write).toHaveBeenCalledWith(
-      expect.objectContaining({
-        operation: 'PATCH',
-        entityId: detail,
-        actorId: 'usr_ana',
-        requestId: 'req_1',
-      }),
-    );
+    // El repositorio audita los gastos en el mismo batch: el middleware solo anota el grupo.
+    expect(write.mock.calls.map(([entry]) => entry.entity)).toEqual(['/api/v1/groups']);
   });
 
   it('shouldReturn401WhenSessionCookieIsMissing', async () => {
