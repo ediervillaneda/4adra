@@ -45,7 +45,9 @@ No incluye wireframes ni un sistema de diseño completo (paleta de marca, tipogr
 | `/grupos/:groupId/gastos/:expenseId/editar` | "Editar gasto" abre el formulario de "Nuevo gasto" con todos los campos y los valores del reparto precargados. En el selector de pagador y en las casillas de participantes se muestra "un exmiembro" si solo hay uno. Si hay varios, se numeran en el mismo orden estable por identificador ("un exmiembro 1", "un exmiembro 2", etc.). "Guardar" vuelve al detalle y "Cancelar" permite volver sin guardar. Si el gasto cambió, se conserva el formulario y se muestra "Este gasto cambió. Vuelve a abrirlo para ver lo nuevo." | Hecho (pieza 3, historia #8) |
 | `/unirse/:code` | Enlace de invitación (requiere sesión; sin ella, pasa por `/entrar?volver=`): "Te invitan a «…»" con el botón "Unirme", que entra como Miembro y abre el grupo. Un enlace inexistente o reemplazado dice "Este enlace ya no sirve…" y uno vencido "Este enlace ya venció…", sin botón | Hecho (historia #5) |
 | `/grupos/:groupId/editar` | Editar el grupo: nombre y descripción precargados, y la moneda base solo como lectura ("La moneda base no se puede cambiar."). Al guardar vuelve al detalle; los errores del backend se muestran junto al campo, con los mismos mensajes que al crear. Owner y Administrador ven "Editar" en el detalle; un Miembro o Solo lectura que abre la ruta ve "No tienes permiso para editar este grupo." sin formulario | Hecho (historia #9) |
-| `/grupos/:groupId/invitar` | Invitar a alguien: correo y rol (Administrador, Miembro o Solo lectura, Miembro por omisión). El botón es "Crear invitación" (no se envía correo); muestra "Invitación creada" y "Copiar invitación", que copia un mensaje con la dirección de la app y el correo invitado, o el motivo del rechazo (correo fuera de la lista de acceso, o ya es miembro); otros errores van al aviso global | Hecho (historia #3) |
+| `/grupos/:groupId/invitar` | Invitar: campo "Nombre o correo" con sugerencias de personas de otros grupos (ADR-021), selección múltiple y un rol para todos (Miembro por omisión). El botón dice "Invitar a …"; cada rechazo deja a esa persona elegida. Tras invitar ofrece "Copiar invitación" (no se envía correo). Desde el grupo se abre como popup con "Cancelar"; al crear un grupo aparece como paso opcional con "Omitir" | Hecho (historia #3) |
+
+**Popups y avisos (0.10.0).** Desde el detalle del grupo se abren como popup, sin cambiar de pantalla: "Añadir transacción" (botón centrado abajo, en lugar de "Nuevo gasto"), tocar un gasto (el formulario editable "Detalles del gasto" con "Eliminar" y "Guardar"; en solo lectura, el detalle), el botón del grupo junto al nombre (lápiz para quien edita, engranaje para los demás; contiene "Salir del grupo" y, para el Owner, "Archivar grupo", que ya no están en la pestaña Miembros) e "Invitar". Las rutas siguen funcionando por enlace directo. El resultado de una acción (invitar, copiar, restaurar, guardar el perfil) y los errores generales de la API salen como aviso arriba a la derecha; los errores de campo y de formulario se quedan en su sitio.
 
 No existe una pantalla separada de "Completar perfil": el perfil nace con COP, es y America/Bogota, y se edita en `/perfil`. Tampoco existe "Registro": la primera entrada con Google crea la cuenta, siempre que el correo esté en la lista de acceso (ADR-018).
 
@@ -82,7 +84,7 @@ Splash (verifica sesión)
                  Crear/editar gasto  Confirmar liquidación         Invitar miembro
 ```
 
-FAB (botón flotante) contextual: "Crear gasto" dentro de la tab Gastos de un grupo; "Crear grupo" dentro de "Mis grupos".
+FAB (botón flotante) contextual: "Añadir transacción" dentro de la tab Gastos de un grupo; "Crear grupo" dentro de "Mis grupos".
 
 ### PC, ancho ≥ 840 px (barra lateral + contenido por grupo)
 

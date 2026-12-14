@@ -1,3 +1,4 @@
+import { ToastService } from '../../../shared/toast.service';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
@@ -62,7 +63,9 @@ describe('DeletedExpensesComponent', () => {
 
   it('shouldAnnounceRestorationAndFocusTheHeadingAfterRemovingTheRow', async () => {
     const { fixture, http, screen } = setup();
-    const status = screen.querySelector('[role="status"]');
+    const success = vi
+      .spyOn(TestBed.inject(ToastService), 'success')
+      .mockImplementation(() => undefined);
     http.expectOne(`${PATH}?status=DELETED`).flush({ data: [EXPENSE] });
     http.expectOne('/api/v1/groups/grp_casa/members').flush({ data: [] });
     await fixture.whenStable();
@@ -72,8 +75,7 @@ describe('DeletedExpensesComponent', () => {
     http.expectOne(`${PATH}/exp_1/restore`).flush({ data: { restored: true } });
     await fixture.whenStable();
     expect(screen.querySelector('li')).toBeNull();
-    expect(screen.querySelector('[role="status"]')).toBe(status);
-    expect(status?.textContent).toContain('Se restauró Mercado.');
+    expect(success).toHaveBeenCalledWith('Se restauró Mercado.');
     expect(document.activeElement).toBe(screen.querySelector('h2'));
   });
 

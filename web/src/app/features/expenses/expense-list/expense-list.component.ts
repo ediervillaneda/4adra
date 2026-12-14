@@ -6,11 +6,13 @@ import {
   computed,
   inject,
   input,
+  output,
   signal,
 } from '@angular/core';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
 import { Expense, GroupMember, GroupSummary } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
+import { SHEET_DIALOG } from '../../../shared/sheet';
 import { formatExpenseDateTime, formatMonthYear, formatMoney } from '../../../shared/money-format';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -18,7 +20,9 @@ import { ExpenseFilters, NO_FILTERS, filterExpenses, groupByMonth } from './expe
 import { MatListModule } from '@angular/material/list';
 import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
-import { RouterLink } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { CreateExpenseComponent } from '../create-expense/create-expense.component';
+import { ExpenseDetailComponent } from '../expense-detail/expense-detail.component';
 import { canWriteExpenses } from '../../../core/groups/group-permissions';
 
 const MAX_PARTICIPANT_AVATARS = 4;
@@ -26,26 +30,21 @@ const MAX_PARTICIPANT_AVATARS = 4;
 /** Pestaña "Gastos" del detalle del grupo (historia #1 de la pieza 3). */
 @Component({
   selector: 'app-expense-list',
-  imports: [
-    MatListModule,
-    MatButtonModule,
-    MatIconModule,
-    MatFormFieldModule,
-    MatInputModule,
-    RouterLink,
-  ],
+  imports: [MatListModule, MatButtonModule, MatIconModule, MatFormFieldModule, MatInputModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @if (canWrite()) {
       <div class="expense-actions">
-        <a
+        <button
           mat-fab
           extended
-          class="fab"
+          type="button"
+          class="fab fab-center"
           data-testid="new-expense"
-          [routerLink]="['/grupos', group().id, 'gastos', 'nuevo']"
-          ><mat-icon>add</mat-icon>{{ texts.expenses.create }}</a
+          (click)="openForm()"
         >
+          <mat-icon>add</mat-icon>{{ texts.expenses.addTransaction }}
+        </button>
       </div>
     }
     @if (expenses(); as all) {
@@ -164,7 +163,8 @@ const MAX_PARTICIPANT_AVATARS = 4;
                 mat-list-item
                 class="expense-row"
                 data-testid="expense-item"
-                [routerLink]="['/grupos', group().id, 'gastos', expense.id]"
+                [attr.href]="'/grupos/' + group().id + '/gastos/' + expense.id"
+                (click)="openExpense($event, expense.id)"
               >
                 <span
                   matListItemAvatar
@@ -342,6 +342,9 @@ const MAX_PARTICIPANT_AVATARS = 4;
 export class ExpenseListComponent implements OnInit {
   readonly group = input.required<GroupSummary>();
   readonly members = input.required<GroupMember[]>();
+  /** Se registró, editó o eliminó un gasto desde un popup: el total del encabezado cambia. */
+  readonly changed = output();
+  private readonly dialog = inject(MatDialog);
   private readonly expensesService = inject(ExpensesService);
   private readonly pendingTasks = inject(PendingTasks);
   protected readonly texts = TEXTS;
@@ -360,9 +363,59 @@ export class ExpenseListComponent implements OnInit {
 
   ngOnInit(): void {
     // PendingTasks: whenStable (app y pruebas) espera a que lleguen los gastos.
+    this.load();
+  }
+
+  private load(): void {
     void this.pendingTasks.run(async () => {
       this.expenses.set(await this.expensesService.listExpenses(this.group().id));
     });
+  }
+
+  /** Un clic normal abre el popup; con Ctrl, Cmd o el botón central sigue el enlace. */
+  protected openExpense(event: MouseEvent, expenseId: string): void {
+    if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) {
+      return;
+    }
+    event.preventDefault();
+    if (this.canWrite()) {
+      this.openForm(expenseId);
+    } else {
+      this.openDetail(expenseId);
+    }
+  }
+
+  /** Solo lectura: rol ReadOnly o grupo archivado. */
+  private openDetail(expenseId: string): void {
+    this.dialog.open(ExpenseDetailComponent, {
+      ...SHEET_DIALOG,
+      data: { groupId: this.group().id, expenseId },
+    });
+  }
+
+  /** Registrar o, con `expenseId`, ver y editar (o eliminar) ese gasto. */
+  protected openForm(expenseId?: string): void {
+    this.dialog
+      .open<CreateExpenseComponent, { groupId: string; expenseId?: string }, boolean>(
+        CreateExpenseComponent,
+        {
+          ...SHEET_DIALOG,
+          // Un toque fuera no debe borrar lo escrito: se cierra con la X.
+          disableClose: true,
+          data: { groupId: this.group().id, ...(expenseId ? { expenseId } : {}) },
+        },
+      )
+      .afterClosed()
+      .subscribe((saved) => {
+        if (saved) {
+          this.refresh();
+        }
+      });
+  }
+
+  private refresh(): void {
+    this.load();
+    this.changed.emit();
   }
 
   protected canWrite(): boolean {

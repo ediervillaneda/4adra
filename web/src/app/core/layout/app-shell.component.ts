@@ -1,9 +1,16 @@
-import { ChangeDetectionStrategy, Component, computed, effect, inject } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  effect,
+  inject,
+  Injector,
+  PendingTasks,
+} from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { filter, map } from 'rxjs';
-import { MatButtonModule } from '@angular/material/button';
 import { MatIconModule } from '@angular/material/icon';
 import { MatToolbarModule } from '@angular/material/toolbar';
 import { AuthService } from '../auth/auth.service';
@@ -23,7 +30,6 @@ const WIDE_LAYOUT = '(min-width: 840px)';
     RouterLink,
     RouterLinkActive,
     MatToolbarModule,
-    MatButtonModule,
     MatIconModule,
     BrandLogoComponent,
   ],
@@ -37,6 +43,20 @@ export class AppShellComponent {
   private readonly session = this.auth.session;
   private readonly currentProfile = inject(CurrentProfileStore);
   protected readonly notifier = inject(ApiErrorNotifier);
+  private readonly injector = inject(Injector);
+  private readonly pendingTasks = inject(PendingTasks);
+  /** El error global de la API sale como aviso, también por encima de los popups. */
+  private readonly apiErrors = effect(() => {
+    const message = this.notifier.message();
+    if (message) {
+      this.notifier.dismiss();
+      // Diferido: los avisos (y el overlay de Material) quedan fuera del bundle inicial.
+      void this.pendingTasks.run(async () => {
+        const { ToastService } = await import('../../shared/toast.service');
+        this.injector.get(ToastService).error(message);
+      });
+    }
+  });
   protected readonly onlineStatus = inject(OnlineStatus);
   protected readonly texts = TEXTS;
 

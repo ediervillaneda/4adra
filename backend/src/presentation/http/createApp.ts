@@ -28,6 +28,7 @@ import {
   createPostLeaveGroupHandler,
   createPostGroupsHandler,
   createPostInvitationHandler,
+  createGetInviteContactsHandler,
 } from './groups/groupsController';
 import {
   createGetExpensesHandler,
@@ -43,6 +44,7 @@ import { UpdateExpenseUseCase } from '../../application/expense/UpdateExpenseUse
 import { CreateExpenseUseCase } from '../../application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../../application/expense/ListExpensesUseCase';
 import { GetGroupUseCase } from '../../application/group/GetGroupUseCase';
+import { ListInviteContactsUseCase } from '../../application/invitation/ListInviteContactsUseCase';
 import { ListGroupMembersUseCase } from '../../application/group/ListGroupMembersUseCase';
 import { ChangeMemberRoleUseCase } from '../../application/group/ChangeMemberRoleUseCase';
 import { RemoveMemberUseCase } from '../../application/group/RemoveMemberUseCase';
@@ -89,6 +91,7 @@ export interface AppDependencies {
   listMyGroupsUseCase: ListMyGroupsUseCase;
   getGroupUseCase: GetGroupUseCase;
   listGroupMembersUseCase: ListGroupMembersUseCase;
+  listInviteContactsUseCase: ListInviteContactsUseCase;
   changeMemberRoleUseCase: ChangeMemberRoleUseCase;
   removeMemberUseCase: RemoveMemberUseCase;
   leaveGroupUseCase: LeaveGroupUseCase;
@@ -148,6 +151,10 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   app.get(
     '/v1/groups/:groupId/members',
     createGetGroupMembersHandler(dependencies.listGroupMembersUseCase),
+  );
+  app.get(
+    '/v1/groups/:groupId/members/contacts',
+    createGetInviteContactsHandler(dependencies.listInviteContactsUseCase),
   );
   app.patch(
     '/v1/groups/:groupId/members/:userId',

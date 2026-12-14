@@ -135,7 +135,7 @@ function participantBoxes(
   return Array.from(
     (fixture.nativeElement as HTMLElement).querySelectorAll('[data-testid="participant"]'),
   ).map((element) => ({
-    name: element.textContent.trim(),
+    name: element.querySelector('.who > span')!.textContent.trim(),
     box: element.querySelector<HTMLInputElement>('input[type="checkbox"]')!,
   }));
 }
@@ -716,13 +716,7 @@ function formError(fixture: ComponentFixture<CreateExpenseComponent>): string {
 }
 
 function errorNextTo(element: HTMLElement, field: string): string {
-  return (
-    element
-      .querySelector(`[formControlName="${field}"]`)
-      ?.closest('mat-form-field')
-      ?.querySelector('mat-error')
-      ?.textContent?.trim() ?? ''
-  );
+  return element.querySelector(`[data-error="${field}"]`)?.textContent?.trim() ?? '';
 }
 
 function chooseSplit(fixture: ComponentFixture<CreateExpenseComponent>, value: string): void {

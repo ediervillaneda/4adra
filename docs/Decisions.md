@@ -382,6 +382,20 @@ Además, el "modo prueba" de Google no sirve como control de acceso:
 - La estrategia es pura y se puede reutilizar para el balance global de la Fase 3.
 - Las liquidaciones (pieza 4) entran como otra fuente del mismo cálculo.
 
+## ADR-021 — Sugerir contactos con su correo al invitar
+
+**Fecha:** 2026-12-13  
+**Estado:** Accepted (issue #80)
+
+**Contexto:** invitar exige escribir el correo, y las listas de miembros no lo exponen.
+
+**Decisión:** `GET /groups/{groupId}/members/contacts` entrega nombre y correo de quienes comparten algún grupo activo o archivado con el actor. Solo responde a quien puede invitar en `{groupId}`.
+
+**Consecuencias:**
+- Un Owner o Administrator ve el correo de personas con las que comparte grupo, aunque sea en otro grupo y con otro rol.
+- Las listas de miembros siguen sin correo.
+- Se descartó sugerir solo el nombre y resolver el correo en el servidor: obligaba a cambiar la invitación.
+
 ## Cómo añadir una decisión
 
 Copiar el formato ADR, usar el siguiente identificador, enlazar documentos afectados y describir riesgos/alternativas consideradas. No usar este registro para tareas pequeñas de implementación ni para notas temporales.

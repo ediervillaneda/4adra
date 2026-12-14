@@ -17,6 +17,7 @@ import { RemoveMemberUseCase } from '../../src/application/group/RemoveMemberUse
 import { ArchiveGroupUseCase } from '../../src/application/group/ArchiveGroupUseCase';
 import { LeaveGroupUseCase } from '../../src/application/group/LeaveGroupUseCase';
 import { UpdateGroupUseCase } from '../../src/application/group/UpdateGroupUseCase';
+import { ListInviteContactsUseCase } from '../../src/application/invitation/ListInviteContactsUseCase';
 import { InviteMemberUseCase } from '../../src/application/invitation/InviteMemberUseCase';
 import { ListMyInvitationsUseCase } from '../../src/application/invitation/ListMyInvitationsUseCase';
 import { AcceptInvitationUseCase } from '../../src/application/invitation/AcceptInvitationUseCase';
@@ -51,6 +52,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   archiveGroupUseCase: ArchiveGroupUseCase;
   updateGroupUseCase: UpdateGroupUseCase;
   inviteMemberUseCase: InviteMemberUseCase;
+  listInviteContactsUseCase: ListInviteContactsUseCase;
   listMyInvitationsUseCase: ListMyInvitationsUseCase;
   acceptInvitationUseCase: AcceptInvitationUseCase;
   declineInvitationUseCase: DeclineInvitationUseCase;
@@ -107,6 +109,9 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
     leaveGroupUseCase: new LeaveGroupUseCase(groups, getGroupBalancesUseCase, now),
     archiveGroupUseCase: new ArchiveGroupUseCase(groups, getGroupBalancesUseCase, now),
     updateGroupUseCase: new UpdateGroupUseCase(groups, now),
+    listInviteContactsUseCase: new ListInviteContactsUseCase(groups, {
+      isAllowed: () => Promise.resolve(true),
+    }),
     inviteMemberUseCase: new InviteMemberUseCase(
       groups,
       { isAllowed: () => Promise.resolve(true) },

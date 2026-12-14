@@ -1,6 +1,10 @@
 import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
+import { MatDialog } from '@angular/material/dialog';
+import { firstValueFrom } from 'rxjs';
+import { InviteMemberComponent } from '../invite-member/invite-member.component';
+import { SHEET_DIALOG } from '../../../shared/sheet';
 import { MatButtonModule } from '@angular/material/button';
 import { MatFormFieldModule } from '@angular/material/form-field';
 import { MatInputModule } from '@angular/material/input';
@@ -78,6 +82,7 @@ type GroupField = 'name' | 'description' | 'defaultCurrency';
 export class CreateGroupComponent {
   private readonly groups = inject(GroupsService);
   private readonly router = inject(Router);
+  private readonly dialog = inject(MatDialog);
   private readonly currentProfile = inject(CurrentProfileStore);
   protected readonly texts = TEXTS;
   protected readonly currencies = SUPPORTED_CURRENCIES;
@@ -104,6 +109,16 @@ export class CreateGroupComponent {
     });
   }
 
+  /** Paso opcional: invitar a la gente del grupo recién creado. */
+  private async inviteTo(groupId: string): Promise<void> {
+    const invite = this.dialog.open(InviteMemberComponent, {
+      ...SHEET_DIALOG,
+      disableClose: true,
+      data: { groupId, skippable: true },
+    });
+    await firstValueFrom(invite.afterClosed());
+  }
+
   protected errorFor(field: GroupField): string | null {
     const errors = this.form.controls[field].errors;
     if (!errors) {
@@ -121,12 +136,13 @@ export class CreateGroupComponent {
     const { name, description, defaultCurrency } = this.form.getRawValue();
     this.saving.set(true);
     try {
-      await this.groups.createGroup({
+      const group = await this.groups.createGroup({
         name: name.trim(),
         description: description.trim() === '' ? null : description.trim(),
         defaultCurrency,
       });
-      await this.router.navigateByUrl('/');
+      await this.inviteTo(group.id);
+      await this.router.navigateByUrl(`/grupos/${group.id}`);
     } catch (error) {
       if (!(error instanceof GroupValidationError)) {
         throw error;

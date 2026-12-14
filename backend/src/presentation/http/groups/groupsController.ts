@@ -9,6 +9,7 @@ import { RemoveMemberUseCase } from '../../../application/group/RemoveMemberUseC
 import { ArchiveGroupUseCase } from '../../../application/group/ArchiveGroupUseCase';
 import { LeaveGroupUseCase } from '../../../application/group/LeaveGroupUseCase';
 import { UpdateGroupUseCase } from '../../../application/group/UpdateGroupUseCase';
+import { ListInviteContactsUseCase } from '../../../application/invitation/ListInviteContactsUseCase';
 import { InviteMemberUseCase } from '../../../application/invitation/InviteMemberUseCase';
 import { readJsonBody } from '../readJsonBody';
 import { successEnvelope } from '../responseEnvelope';
@@ -51,6 +52,18 @@ export function createGetGroupMembersHandler(
       groupId: c.req.param('groupId'),
     });
     return c.json(successEnvelope(members, c.get('requestId')), 200);
+  };
+}
+
+export function createGetInviteContactsHandler(
+  useCase: ListInviteContactsUseCase,
+): Handler<AppEnv, '/v1/groups/:groupId/members/contacts'> {
+  return async (c) => {
+    const contacts = await useCase.execute({
+      actor: c.get('actor'),
+      groupId: c.req.param('groupId'),
+    });
+    return c.json(successEnvelope(contacts, c.get('requestId')), 200);
   };
 }
 

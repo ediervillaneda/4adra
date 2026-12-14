@@ -44,6 +44,7 @@ import { RemoveMemberUseCase } from '../application/group/RemoveMemberUseCase';
 import { ArchiveGroupUseCase } from '../application/group/ArchiveGroupUseCase';
 import { LeaveGroupUseCase } from '../application/group/LeaveGroupUseCase';
 import { UpdateGroupUseCase } from '../application/group/UpdateGroupUseCase';
+import { ListInviteContactsUseCase } from '../application/invitation/ListInviteContactsUseCase';
 import { InviteMemberUseCase } from '../application/invitation/InviteMemberUseCase';
 import { ListMyInvitationsUseCase } from '../application/invitation/ListMyInvitationsUseCase';
 import { AcceptInvitationUseCase } from '../application/invitation/AcceptInvitationUseCase';
@@ -119,6 +120,7 @@ export function composeApp(env: Env): Hono<AppEnv> {
       () => new Date(),
     ),
     updateGroupUseCase: new UpdateGroupUseCase(groupRepository, () => new Date()),
+    listInviteContactsUseCase: new ListInviteContactsUseCase(groupRepository, allowedEmails),
     inviteMemberUseCase: new InviteMemberUseCase(
       groupRepository,
       allowedEmails,
