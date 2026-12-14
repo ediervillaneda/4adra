@@ -14,6 +14,11 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.9.4] - 2026-12-13
+
+### Cambiado
+- "Invitar a alguien": el botón pasa a "Crear invitación" (la app no envía correo) y, al crearla, "Copiar invitación" copia un mensaje con la dirección de la app y el correo invitado para enviarlo manualmente.
+
 ## [0.9.3] - 2026-12-11
 
 ### Añadido
