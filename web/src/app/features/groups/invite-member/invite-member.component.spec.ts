@@ -1,14 +1,16 @@
-import { describe, it, expect, beforeEach, afterEach } from 'vitest';
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
+import { BROWSER_NAVIGATOR } from '../../../core/browser-navigator';
 import { InviteMemberComponent } from './invite-member.component';
 
 const INVITATIONS_URL = '/api/v1/groups/grp_casa/members/invitations';
 const META = { meta: { requestId: 'req_1' } };
 
 let http: HttpTestingController;
+const writeText = vi.fn();
 
 async function render(): Promise<ComponentFixture<InviteMemberComponent>> {
   TestBed.configureTestingModule({
@@ -17,6 +19,7 @@ async function render(): Promise<ComponentFixture<InviteMemberComponent>> {
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),
+      { provide: BROWSER_NAVIGATOR, useValue: { clipboard: { writeText } } },
       {
         provide: ActivatedRoute,
         useValue: { snapshot: { paramMap: convertToParamMap({ groupId: 'grp_casa' }) } },
@@ -64,6 +67,7 @@ async function settle(fixture: ComponentFixture<InviteMemberComponent>): Promise
 describe('InviteMemberComponent', () => {
   beforeEach(() => {
     TestBed.resetTestingModule();
+    writeText.mockReset().mockResolvedValue(undefined);
   });
 
   afterEach(() => {
@@ -103,7 +107,7 @@ describe('InviteMemberComponent', () => {
     );
     const element = await settle(fixture);
 
-    expect(element.textContent).toContain('Invitación enviada');
+    expect(element.textContent).toContain('Invitación creada');
   });
 
   it('inviteShouldExplainWhyWhenEmailIsNotAllowedOrAlreadyMember', async () => {
@@ -134,7 +138,49 @@ describe('InviteMemberComponent', () => {
       const element = await settle(fixture);
 
       expect(element.textContent).toContain(expected);
-      expect(element.textContent).not.toContain('Invitación enviada');
+      expect(element.textContent).not.toContain('Invitación creada');
     }
+  });
+
+  async function createInvitation(): Promise<ComponentFixture<InviteMemberComponent>> {
+    const fixture = await render();
+    typeEmail(fixture, 'juan@example.com');
+    submit(fixture);
+    http
+      .expectOne(INVITATIONS_URL)
+      .flush({ data: {}, ...META }, { status: 201, statusText: 'Created' });
+    await settle(fixture);
+    return fixture;
+  }
+
+  function clickCopy(fixture: ComponentFixture<InviteMemberComponent>): void {
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('[data-testid="copy-invite"]')!
+      .click();
+  }
+
+  it('inviteShouldCopyMessageWithAppUrlAndEmail', async () => {
+    const fixture = await createInvitation();
+
+    clickCopy(fixture);
+    const element = await settle(fixture);
+
+    expect(writeText).toHaveBeenCalledWith(
+      `Te invité a un grupo en 4adra. Entra en ${window.location.origin} con el correo juan@example.com y acepta la invitación en Inicio.`,
+    );
+    expect(element.textContent).toContain('Invitación copiada');
+  });
+
+  it('inviteShouldShowMessageWhenCopyFails', async () => {
+    writeText.mockRejectedValue(new Error('denied'));
+    const fixture = await createInvitation();
+
+    clickCopy(fixture);
+    const element = await settle(fixture);
+
+    expect(element.textContent).toContain('No se pudo copiar. Copia el mensaje a mano.');
+    expect(element.querySelector('[data-testid="invite-message"]')?.textContent).toContain(
+      'juan@example.com',
+    );
   });
 });
