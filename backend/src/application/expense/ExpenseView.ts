@@ -6,6 +6,7 @@ export interface ExpenseView {
   groupId: string;
   title: string;
   description: string | null;
+  categoryId: string | null;
   paidBy: string;
   originalAmount: string;
   currency: string;
@@ -33,6 +34,7 @@ export function toExpenseView(expense: Expense): ExpenseView {
     groupId: expense.groupId.toString(),
     title: expense.title,
     description: expense.description,
+    categoryId: expense.categoryId,
     paidBy: expense.paidBy.toString(),
     originalAmount: amount,
     currency: expense.amount.currency,

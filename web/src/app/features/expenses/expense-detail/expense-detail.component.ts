@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, PendingTasks, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  PendingTasks,
+  computed,
+  inject,
+  signal,
+} from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
@@ -12,12 +19,14 @@ import { Expense, GroupMember } from '../../../shared/api';
 import { formatExpenseDateTime, formatMoney } from '../../../shared/money-format';
 import { TEXTS } from '../../../shared/texts';
 import { confirmDeleteExpense } from '../confirm-delete-expense';
+import { CategoriesService } from '../../../core/categories/categories.service';
 import { SHEET_STYLES } from '../../../shared/sheet';
 
 interface ExpenseDetail {
   title: string;
   amount: string;
   meta: string;
+  categoryId: string | null;
   payer: { name: string; photoUrl: string | null };
   description: string | null;
   shares: {
@@ -92,6 +101,9 @@ export type ExpenseDetailResult = 'deleted';
           </span>
           <span class="label" data-testid="detail-meta">{{ current.detail.meta }}</span>
         </div>
+        @if (category(); as category) {
+          <p class="label" data-testid="detail-category">{{ category.icon }} {{ category.name }}</p>
+        }
         <div class="amount-row">
           <p class="total" data-testid="detail-amount">{{ current.detail.amount }}</p>
         </div>
@@ -186,6 +198,7 @@ export class ExpenseDetailComponent {
   private readonly pendingTasks = inject(PendingTasks);
   private readonly groupsService = inject(GroupsService);
   private readonly expensesService = inject(ExpensesService);
+  private readonly categoriesService = inject(CategoriesService);
   private readonly params = inject(ActivatedRoute).snapshot.paramMap;
   protected readonly dialogRef = inject<MatDialogRef<ExpenseDetailComponent, ExpenseDetailResult>>(
     MatDialogRef,
@@ -200,7 +213,15 @@ export class ExpenseDetailComponent {
   protected readonly texts = TEXTS;
   protected readonly state = signal<DetailState>({ status: 'loading' });
 
+  protected readonly category = computed(() => {
+    const current = this.state();
+    return current.status === 'content'
+      ? this.categoriesService.categories().find(({ id }) => id === current.detail.categoryId)
+      : undefined;
+  });
+
   constructor() {
+    void this.categoriesService.load();
     // PendingTasks: whenStable (app y pruebas) espera a que llegue el gasto.
     void this.pendingTasks.run(() => this.load());
   }
@@ -268,6 +289,7 @@ function toDetail(expense: Expense, members: GroupMember[]): ExpenseDetail {
     amount: formatMoney(expense.originalAmount, expense.currency),
     meta: `${formatExpenseDateTime(expense.expenseDate, expense.expenseTime)} · ${TEXTS.expenses.paidBy(nameOf(expense.paidBy))}`,
     payer: { name: nameOf(expense.paidBy), photoUrl: photoOf(expense.paidBy) },
+    categoryId: expense.categoryId,
     description: expense.description,
     // En el orden de la lista de miembros; los exmiembros, al final.
     shares: [...expense.split.participants]

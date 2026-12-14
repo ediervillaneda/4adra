@@ -5,6 +5,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { MAT_DIALOG_DATA, MatDialog, MatDialogRef } from '@angular/material/dialog';
 import { MatIconModule } from '@angular/material/icon';
+import { MatMenuModule } from '@angular/material/menu';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCheckboxModule } from '@angular/material/checkbox';
@@ -13,6 +14,7 @@ import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.s
 import { CurrentProfileStore } from '../../../core/profile/current-profile.store';
 import {
   ApiErrorEnvelope,
+  Category,
   Expense,
   GroupSummary,
   NewExpenseRequest,
@@ -20,6 +22,7 @@ import {
 } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
 import { confirmDeleteExpense } from '../confirm-delete-expense';
+import { CategoriesService } from '../../../core/categories/categories.service';
 import { SHEET_STYLES } from '../../../shared/sheet';
 import { formatMoney } from '../../../shared/money-format';
 import { percentRemainder, splitRemainder } from '../../../shared/split-remainder';
@@ -33,7 +36,14 @@ interface ExpensePerson {
 /** Formulario compartido para registrar o editar un gasto. El backend calcula el reparto. */
 @Component({
   selector: 'app-create-expense',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatCheckboxModule, MatIconModule],
+  imports: [
+    ReactiveFormsModule,
+    RouterLink,
+    MatButtonModule,
+    MatCheckboxModule,
+    MatIconModule,
+    MatMenuModule,
+  ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="sheet-header">
@@ -147,10 +157,57 @@ interface ExpensePerson {
           }
         </fieldset>
 
-        <label class="field">
-          <span class="label">{{ texts.expenses.title }}</span>
-          <input formControlName="title" maxlength="120" required />
-        </label>
+        <div class="field">
+          <label class="label" for="expense-title">{{ texts.expenses.title }}</label>
+          <span class="titled">
+            <button
+              type="button"
+              class="category"
+              data-testid="category"
+              [matMenuTriggerFor]="categoryMenu"
+              [attr.aria-label]="texts.expenses.categoryButton(selectedCategory()?.name)"
+            >
+              <span aria-hidden="true">{{ selectedCategory()?.icon ?? '∅' }}</span>
+              <mat-icon aria-hidden="true">arrow_drop_down</mat-icon>
+            </button>
+            <input id="expense-title" formControlName="title" maxlength="120" required />
+          </span>
+        </div>
+        <mat-menu #categoryMenu="matMenu">
+          <button
+            mat-menu-item
+            type="button"
+            role="menuitemradio"
+            [attr.aria-checked]="!selectedCategory()"
+            (click)="chooseCategory('')"
+          >
+            <span class="option"
+              >∅ {{ texts.expenses.noCategory }}
+              @if (!selectedCategory()) {
+                <mat-icon>check</mat-icon>
+              }
+            </span>
+          </button>
+          @for (category of categories(); track category.id) {
+            <button
+              mat-menu-item
+              type="button"
+              role="menuitemradio"
+              [attr.aria-checked]="selectedCategory()?.id === category.id"
+              (click)="chooseCategory(category.id)"
+            >
+              <span class="option"
+                >{{ category.icon }} {{ category.name }}
+                @if (selectedCategory()?.id === category.id) {
+                  <mat-icon>check</mat-icon>
+                }
+              </span>
+            </button>
+          }
+        </mat-menu>
+        @if (serverError('categoryId'); as error) {
+          <p class="error" role="alert">{{ error }}</p>
+        }
         @if (serverError('title'); as error) {
           <p class="error" data-error="title" role="alert">{{ error }}</p>
         }
@@ -198,12 +255,45 @@ interface ExpensePerson {
       <p>{{ texts.loading }}</p>
     }
   `,
-  styles: SHEET_STYLES,
+  styles: [
+    SHEET_STYLES,
+    `
+      .titled {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+      }
+      .titled input {
+        flex: 1;
+      }
+      .category {
+        display: inline-flex;
+        align-items: center;
+        padding: 6px 0;
+        border: 0;
+        background: transparent;
+        color: var(--mat-sys-on-surface);
+        font: var(--mat-sys-body-large);
+        cursor: pointer;
+      }
+      .option {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 16px;
+      }
+      .option mat-icon {
+        margin: 0;
+      }
+    `,
+  ],
   host: { '[class.in-dialog]': 'dialogRef !== null' },
 })
 export class CreateExpenseComponent {
   private readonly groupsService = inject(GroupsService);
   private readonly expensesService = inject(ExpensesService);
+  private readonly categoriesService = inject(CategoriesService);
+  protected readonly categories = this.categoriesService.categories;
   private readonly currentProfile = inject(CurrentProfileStore);
   private readonly router = inject(Router);
   private readonly pendingTasks = inject(PendingTasks);
@@ -247,6 +337,7 @@ export class CreateExpenseComponent {
     // La hora del registro por omisión; se puede cambiar o borrar (un gasto sin hora es válido).
     expenseTime: new FormControl(nowInLocalTime(), { nonNullable: true }),
     description: new FormControl('', { nonNullable: true }),
+    categoryId: new FormControl('', { nonNullable: true }),
     paidBy: new FormControl('', { nonNullable: true, validators: [Validators.required] }),
     participants: new FormControl<string[]>([], {
       nonNullable: true,
@@ -287,6 +378,7 @@ export class CreateExpenseComponent {
         this.sharesStale.set(true);
         this.form.controls.participants.updateValueAndValidity({ emitEvent: false });
       });
+    void this.categoriesService.load();
     void this.pendingTasks.run(() => this.load());
   }
 
@@ -352,6 +444,7 @@ export class CreateExpenseComponent {
     this.form.patchValue({
       title: expense.title,
       description: expense.description ?? '',
+      categoryId: expense.categoryId ?? '',
       amount: expense.originalAmount,
       paidBy: expense.paidBy,
       expenseDate: expense.expenseDate.slice(0, 10),
@@ -375,6 +468,14 @@ export class CreateExpenseComponent {
   protected serverError(field: keyof typeof this.form.controls): string | null {
     const server: unknown = this.form.controls[field].errors?.['server'];
     return typeof server === 'string' ? server : null;
+  }
+
+  protected selectedCategory(): Category | undefined {
+    return this.categories().find(({ id }) => id === this.form.controls.categoryId.value);
+  }
+
+  protected chooseCategory(categoryId: string): void {
+    this.form.controls.categoryId.setValue(categoryId);
   }
 
   protected payerOf(members: ExpensePerson[]): ExpensePerson | undefined {
@@ -506,6 +607,7 @@ export class CreateExpenseComponent {
       expenseDate,
       expenseTime,
       description,
+      categoryId,
       paidBy,
       participants,
       splitType,
@@ -523,6 +625,7 @@ export class CreateExpenseComponent {
       const request: NewExpenseRequest = {
         title: title.trim(),
         description: description.trim() === '' ? null : description.trim(),
+        ...(categoryId ? { categoryId } : {}),
         paidBy,
         amount: toApiAmount(amount),
         currency: group.defaultCurrency,

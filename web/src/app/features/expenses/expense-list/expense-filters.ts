@@ -1,14 +1,21 @@
 import { Expense } from '../../../shared/api';
 
-/** Filtros de la lista de gastos. `from` y `to` son días ("2026-10-25") y `memberId` vacío es "cualquiera". */
+/** Filtros de la lista de gastos. `from` y `to` son días ("2026-10-25") y `memberId` y `categoryId` vacíos son "cualquiera". */
 export interface ExpenseFilters {
   search: string;
   from: string;
   to: string;
   memberId: string;
+  categoryId: string;
 }
 
-export const NO_FILTERS: ExpenseFilters = { search: '', from: '', to: '', memberId: '' };
+export const NO_FILTERS: ExpenseFilters = {
+  search: '',
+  from: '',
+  to: '',
+  memberId: '',
+  categoryId: '',
+};
 
 /** Los gastos de un mes (`month` = "2026-10", en UTC como la fecha del gasto), en el orden recibido. */
 export interface ExpenseMonth {
@@ -26,6 +33,7 @@ export function filterExpenses(expenses: Expense[], filters: ExpenseFilters): Ex
         normalize(`${expense.title} ${expense.description ?? ''}`).includes(search)) &&
       (filters.from === '' || day >= filters.from) &&
       (filters.to === '' || day <= filters.to) &&
+      (filters.categoryId === '' || expense.categoryId === filters.categoryId) &&
       (filters.memberId === '' ||
         expense.paidBy === filters.memberId ||
         expense.split.participants.some(({ userId }) => userId === filters.memberId))

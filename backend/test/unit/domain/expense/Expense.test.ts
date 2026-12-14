@@ -163,6 +163,7 @@ describe('Expense', () => {
       groupId: GroupId.fromString('group-1'),
       title: 'Hotel',
       description: 'Primera noche',
+      categoryId: null,
       paidBy: UserId.fromString('user-b'),
       amount: Money.parse('500.00', 'USD'),
       exchangeRate: '1',

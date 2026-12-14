@@ -1,3 +1,4 @@
+import { getCategoriesHandler } from './categories';
 import { CancelSettlementUseCase } from '../../application/settlement/CancelSettlementUseCase';
 import { ConfirmSettlementUseCase } from '../../application/settlement/ConfirmSettlementUseCase';
 import { CreateSettlementUseCase } from '../../application/settlement/CreateSettlementUseCase';
@@ -176,6 +177,7 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
     '/v1/groups/:groupId/members/invitations',
     createPostInvitationHandler(dependencies.inviteMemberUseCase),
   );
+  app.get('/v1/categories', getCategoriesHandler);
   app.get('/v1/invitations', createGetInvitationsHandler(dependencies.listMyInvitationsUseCase));
   app.post(
     '/v1/invitations/:invitationId/accept',
