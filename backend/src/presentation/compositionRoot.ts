@@ -3,6 +3,7 @@ import { ConfirmSettlementUseCase } from '../application/settlement/ConfirmSettl
 import { CreateSettlementUseCase } from '../application/settlement/CreateSettlementUseCase';
 import { ListSettlementsUseCase } from '../application/settlement/ListSettlementsUseCase';
 import { RejectSettlementUseCase } from '../application/settlement/RejectSettlementUseCase';
+import { VoidSettlementUseCase } from '../application/settlement/VoidSettlementUseCase';
 import { SettlementWrites } from '../application/settlement/SettlementWrites';
 import { D1SettlementRepository } from '../infrastructure/d1/D1SettlementRepository';
 import { GetExpenseUseCase } from '../application/expense/GetExpenseUseCase';
@@ -193,6 +194,11 @@ export function composeApp(env: Env): Hono<AppEnv> {
     confirmSettlementUseCase: new ConfirmSettlementUseCase(settlementWrites, now),
     cancelSettlementUseCase: new CancelSettlementUseCase(settlementWrites),
     rejectSettlementUseCase: new RejectSettlementUseCase(settlementWrites),
+    voidSettlementUseCase: new VoidSettlementUseCase(
+      settlementWrites,
+      () => crypto.randomUUID(),
+      () => new Date(),
+    ),
     getSettlementSuggestionsUseCase: new GetSettlementSuggestionsUseCase(
       getGroupBalancesUseCase,
       new MinimumTransactionsStrategy(),

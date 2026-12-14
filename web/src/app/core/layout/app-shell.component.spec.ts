@@ -113,15 +113,14 @@ describe('AppShellComponent', () => {
     expect(element.querySelector('[data-testid="bottom-nav"]')).toBeNull();
   });
 
-  it('shellShouldHideNavigationOnLoginButKeepPrivacyLink', async () => {
+  it('shellShouldHideNavigationOnLogin', async () => {
     const element = await render(false, '/entrar');
 
     expect(element.querySelector('[data-testid="bottom-nav"]')).toBeNull();
-    expect(element.querySelector('a[href="/privacidad"]')).not.toBeNull();
   });
 
-  it('shellShouldAlwaysShowPrivacyLink', async () => {
-    expect((await render(true)).querySelector('a[href="/privacidad"]')).not.toBeNull();
+  it('shellShouldNotShowThePrivacyLink', async () => {
+    expect((await render(true)).querySelector('a[href="/privacidad"]')).toBeNull();
   });
 
   it('shellShouldShowApiErrorsAsAToast', async () => {

@@ -33,10 +33,8 @@ Con la 0.9.0 publicada, empieza la fase de pruebas:
 2. Uso real durante un par de semanas, anotando fallos y molestias.
 3. Backlog de la siguiente fase (`docs/Roadmap.md`), con lo aprendido.
 
-Pendiente técnico: faltan las pruebas de contrato de liquidaciones.
-
 ## Notas
-- **Corregir un pago ya confirmado:** queda fuera de este backlog, sin decidir. Los documentos hablan de un "pago compensatorio", pero eso choca con la regla de pagar solo deudas existentes.
+- **Corregir un pago ya confirmado:** se anula con un pago inverso (ADR-023), como excepción a pagar solo deudas existentes.
 - **Contratos:** las historias #4 y #5 cambian el comportamiento de salir, remover y archivar (error nuevo) y requieren autorización en `/story`.
 - **Anteriores:** la pieza 3 se publicó en la versión 0.7.0 (historias #1 a #10). Sus historias #11 y #12 son aquí la #4 y la #5. La pieza 2 se publicó en la 0.4.0.
 - **Balance calculado (ADR-020):** se calcula en cada consulta, sin tabla `balances`; los pagos confirmados entran en ese mismo cálculo.

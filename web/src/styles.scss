@@ -188,12 +188,12 @@ select option {
   left: 50%;
   right: auto;
   transform: translateX(-50%);
-  // Por encima del enlace "Privacidad" (pie de página) y, en pantallas angostas, de la barra inferior.
-  bottom: calc(132px + env(safe-area-inset-bottom));
+  // Por encima de la barra inferior en pantallas angostas.
+  bottom: calc(96px + env(safe-area-inset-bottom));
 
   @media (min-width: 840px) {
     // La barra lateral mide 88px: el centro del contenido está 44px a la derecha del de la ventana.
     left: calc(50% + 44px);
-    bottom: 72px;
+    bottom: 24px;
   }
 }

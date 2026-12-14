@@ -15,7 +15,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 ### Dominio (100 % cobertura exigida por `docs/TestingGuide.md`)
 
 - [x] Value objects: `Money`, `Percentage`, `CurrencyCode`, `Email`, `UserId`, `GroupId`, `ExpenseId` (`docs/domain/Money.md`, `docs/domain/Currency.md`).
-- [ ] Entidades: `User`, `Group`, `Membership`, `Invitation`, `Expense`, `Split`, `Settlement`, `Balance`, `Category`, `AuditLog` (`docs/DomainModel.md`). — Hechas `User`, `Group`, `Invitation`, `Expense`, `Settlement` y la entrada de auditoría; membresía y reparto son tipos, y el balance se calcula (ADR-020). No existe `Category`.
+- [ ] Entidades: `User`, `Group`, `Membership`, `Invitation`, `Expense`, `Split`, `Settlement`, `Balance`, `Category`, `AuditLog` (`docs/DomainModel.md`). — Hechas `User`, `Group`, `Invitation`, `Expense`, `Settlement` y la entrada de auditoría; membresía y reparto son tipos, y el balance se calcula (ADR-020). `Category` es un catálogo fijo del dominio desde 0.11.0 (ADR-022).
 - [x] `SplitStrategy`: `Equal`, `ExactAmount`, `Percentage`, `Shares` — con residuales deterministas por `UserId` ascendente (`docs/Algorithms.md`).
 - [x] `BalanceCalculator` (estrategia `Classic`): `Σ Pagado = Σ Consumido`, `Σ Balance = 0`, idempotente (`docs/domain/Balance.md`). — `ClassicBalanceStrategy`.
 - [x] `SettlementStrategy` con `MinimumTransactions` (greedy determinista) (`docs/Algorithms.md`).
@@ -42,7 +42,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Registro, listado y confirmación de pagos pendientes (pieza 4, historia #2).
 - [x] Cancelación y rechazo de pagos pendientes, con control de versión, idempotencia y auditoría (pieza 4, historia #3).
 - [x] `UpdateProfile` (`GET/PATCH /me`).
-- [ ] Idempotencia vía `Idempotency-Key` en las mutaciones que la requieren (`docs/Security.md`, `docs/ApiSpecification.md`).
+- [ ] Idempotencia vía `Idempotency-Key` en las mutaciones que la requieren (`docs/Security.md`, `docs/ApiSpecification.md`). — Hecha en gastos y liquidaciones; el resto de mutaciones no se ha revisado.
 
 ### Infraestructura (≥80 % cobertura)
 
@@ -52,7 +52,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `D1InviteLinkRepository` (migración `0005_invite_links`; solo el hash del código; reemplazar el enlace anterior y crear el nuevo en un solo `db.batch`).
 - [x] `D1ExpenseRepository` guarda el gasto, su reparto y, al editar, la revisión anterior en un solo `db.batch` (migración `0009`).
 - [x] `D1SettlementRepository` persiste pagos y aplica transiciones condicionales con auditoría en el mismo batch (migraciones `0010` y `0011`).
-- [ ] `D1MembershipRepository`, `D1BalanceRepository`, con sus migraciones SQL (`docs/examples/D1Schema.sql`).
+- [ ] `D1MembershipRepository`, `D1BalanceRepository`, con sus migraciones SQL (`docs/examples/D1Schema.sql`). — No existen: las membresías van en `D1GroupRepository` y el balance se calcula (ADR-020).
 - [x] ~~IDs deterministas `{groupId}_{userId}` para `groupMembers` (ADR-010)~~: en D1 lo reemplaza `UNIQUE (group_id, user_id)` en `group_members`.
 - [x] `BetterAuthAuthenticationProvider` (sesión por cookie, Google) — Fase 0.
 - [ ] Adaptador de adjuntos en R2 (binding del Worker) con URL firmada de 15 minutos (ADR-011).
@@ -92,14 +92,14 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Registrar un pago, verlo pendiente y confirmarlo para actualizar balances y sugerencias (pieza 4, historia #2).
 - [ ] Verificar manualmente el flujo de pago con dos cuentas a 400 px.
 - [ ] Estados sellados `Loading/Content/Empty/Error` en cada pantalla (`docs/CodingStandards.md`).
-- [ ] Ningún cálculo financiero implementado en el cliente (solo presentación de lo que devuelve el backend).
+- [x] Ningún cálculo financiero implementado en el cliente (solo presentación de lo que devuelve el backend). — "Faltan…/Sobran…" es una ayuda de escritura permitida (ADR-024).
 
 ### Pruebas
 
 - [ ] Casos de `docs/TestingGuide.md` § "Pruebas de dominio obligatorias" cubiertos para las 4 estrategias de reparto del MVP.
 - [x] Pruebas de integración en el runtime de Workers con D1 local (repositorios, autorización por rol, rutas autenticadas, idempotencia y concurrencia).
-- [ ] Pruebas de contrato contra `docs/api/openapi.yaml`. — Faltan las de liquidaciones.
-- [ ] E2E críticos 1–4 de `docs/TestingGuide.md` § "E2E críticos" ejecutados en staging.
+- [x] Pruebas de contrato contra `docs/api/openapi.yaml`.
+- [ ] E2E críticos 1–4 de `docs/TestingGuide.md` § "E2E críticos" ejecutados en staging. — No existe staging (`docs/Deployment.md`).
 
 ## Fase de pruebas (desde 0.9.0)
 

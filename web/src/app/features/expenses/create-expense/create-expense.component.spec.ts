@@ -1,4 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { ToastService } from '../../../shared/toast.service';
 import { CategoriesService } from '../../../core/categories/categories.service';
 import { FAKE_CATEGORIES } from '../../../core/categories/categories.fixtures';
 import { signal } from '@angular/core';
@@ -775,6 +776,7 @@ describe('categoría del gasto', () => {
       navigate: vi.fn<Router['navigate']>(() => Promise.resolve(true)),
     };
     const fixture = await render(fakes);
+    const toast = vi.spyOn(TestBed.inject(ToastService), 'success');
     const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
       '[data-testid="category"]',
     )!;
@@ -799,5 +801,6 @@ describe('categoría del gasto', () => {
       expect.objectContaining({ categoryId: 'taxi' }),
       expect.any(String),
     );
+    expect(toast).toHaveBeenCalledWith('Gasto guardado');
   });
 });

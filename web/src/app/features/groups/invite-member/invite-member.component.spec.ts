@@ -50,15 +50,10 @@ function typeEmail(fixture: ComponentFixture<InviteMemberComponent>, value: stri
   fixture.detectChanges();
 }
 
-async function openRoleOptions(
-  fixture: ComponentFixture<InviteMemberComponent>,
-): Promise<HTMLElement[]> {
-  (fixture.nativeElement as HTMLElement)
-    .querySelector<HTMLElement>('[formControlName="role"] .mat-mdc-select-trigger')!
-    .click();
-  fixture.detectChanges();
-  await fixture.whenStable();
-  return Array.from(document.querySelectorAll<HTMLElement>('mat-option'));
+function roleSelect(fixture: ComponentFixture<InviteMemberComponent>): HTMLSelectElement {
+  return (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+    'select[formControlName="role"]',
+  )!;
 }
 
 function submit(fixture: ComponentFixture<InviteMemberComponent>): void {
@@ -89,13 +84,15 @@ describe('InviteMemberComponent', () => {
     const fixture = await render();
 
     typeEmail(fixture, '  juan@example.com ');
-    const options = await openRoleOptions(fixture);
+    const role = roleSelect(fixture);
+    const options = [...role.options];
     expect(options.map((option) => option.textContent?.trim())).toEqual([
       'Administrador',
       'Miembro',
       'Solo lectura',
     ]);
-    options[2]!.click();
+    role.value = options[2]!.value;
+    role.dispatchEvent(new Event('change'));
     fixture.detectChanges();
     submit(fixture);
 

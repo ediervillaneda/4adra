@@ -23,6 +23,7 @@ import {
 import { TEXTS } from '../../../shared/texts';
 import { confirmDeleteExpense } from '../confirm-delete-expense';
 import { CategoriesService } from '../../../core/categories/categories.service';
+import { ToastService } from '../../../shared/toast.service';
 import { SHEET_STYLES } from '../../../shared/sheet';
 import { formatMoney } from '../../../shared/money-format';
 import { percentRemainder, splitRemainder } from '../../../shared/split-remainder';
@@ -292,6 +293,7 @@ interface ExpensePerson {
 export class CreateExpenseComponent {
   private readonly groupsService = inject(GroupsService);
   private readonly expensesService = inject(ExpensesService);
+  private readonly toast = inject(ToastService);
   private readonly categoriesService = inject(CategoriesService);
   protected readonly categories = this.categoriesService.categories;
   private readonly currentProfile = inject(CurrentProfileStore);
@@ -661,6 +663,7 @@ export class CreateExpenseComponent {
       } else {
         await this.expensesService.createExpense(group.id, request, this.idempotencyKey);
       }
+      this.toast.success(TEXTS.expenses.saved);
       if (this.dialogRef) {
         this.dialogRef.close(true);
       } else {

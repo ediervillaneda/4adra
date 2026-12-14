@@ -24,9 +24,9 @@ Disponer de una base segura y repetible para desarrollo:
 - [x] GitHub + GitHub Actions, carpetas independientes sin herramienta de monorepo, npm con lockfile (ADR-008).
 - [x] Repositorio remoto: `https://github.com/ediervillaneda/4adra`.
 - [x] `backend/.nvmrc`: Node 24 (tooling local y CI; el runtime es `workerd`).
-- [ ] `web/.nvmrc`: confirmar la LTS activa al crear el scaffolding de `web/` (subproyecto 2).
+- [x] `web/.nvmrc`: confirmar la LTS activa al crear el scaffolding de `web/` (subproyecto 2).
 - [x] Plantilla de secretos locales sin valores: `backend/.dev.vars.example` (`.dev.vars` ignorado por git).
-- [ ] Cuando se cree `web/package.json`, definir los scripts que `web.yml` ya asume: `lint`, `test` (headless), `build`.
+- [x] Cuando se cree `web/package.json`, definir los scripts que `web.yml` ya asume: `lint`, `test` (headless), `build`.
 
 ### Cloudflare (acciones manuales, `docs/Deployment.md` § "Configuración inicial")
 
@@ -62,7 +62,7 @@ Disponer de una base segura y repetible para desarrollo:
 - [x] Login "Continuar con Google" (HttpClient contra Better Auth, `errorCallbackURL` → `/entrar`), aviso `NOT_INVITED`, perfil editable con errores por campo y cierre de sesión.
 - [x] Política de privacidad pública (`/privacidad`) y regla "sin número de teléfono".
 - [x] `assets.directory` del Worker apunta a `web/dist/web/browser`; `web.yml` y `deploy-cloudflare.yml` compilan la PWA.
-- [ ] Alias `privacidad@edier.me`, verificación de `edier.me` en Search Console, marca y publicación de la app de Google (`Deployment.md`).
+- ~~Alias `privacidad@edier.me`, verificación de `edier.me` en Search Console, marca y publicación de la app de Google~~: cancelado el 2026-12-13; la app solo se usa como PWA en Android, en modo prueba. El alias ya existe y reenvía (comprobado el 2026-12-13), y `/privacidad` lo sigue publicando.
 
 ### CI/CD
 
@@ -76,7 +76,7 @@ Disponer de una base segura y repetible para desarrollo:
 - [x] ADR-014..017 registrados; ADR-002, 003, 008 (parcial), 009, 010 y 012 marcados como reemplazados.
 - [x] `CLAUDE.md`, `AGENTS.md` y `README.md` con los comandos reales.
 - [x] Decisiones del aprovisionamiento: Cloudflare aceptó el nombre `4adra`; el proyecto de Google Cloud se llama `4adra-app` para no confundirlo con el proyecto Firebase `adra-54655` (que se llama "4adra" en la consola).
-- [ ] Pasar la app de Google de "Prueba" a "En producción" cuando se quiera abrir a cualquier cuenta de Google.
+- ~~Pasar la app de Google de "Prueba" a "En producción"~~: cancelado el 2026-12-13; la app sigue en modo prueba.
 
 ## Criterios de salida
 

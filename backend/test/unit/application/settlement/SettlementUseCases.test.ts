@@ -1,3 +1,5 @@
+import { SettlementWrites } from '../../../../src/application/settlement/SettlementWrites';
+import { VoidSettlementUseCase } from '../../../../src/application/settlement/VoidSettlementUseCase';
 import { expect, it, vi } from 'vitest';
 import { UserId } from '../../../../src/domain/user/UserId';
 import { GroupId } from '../../../../src/domain/group/GroupId';
@@ -16,7 +18,11 @@ it('shouldApplyOnlyConfirmedMoneyAndReplayBothWritesWithTheirOriginalKeys', asyn
   const confirmed = await s.confirmSettlementUseCase.execute(confirm);
   expect(confirmed).toMatchObject({ status: 'CONFIRMED', canConfirm: false, resourceVersion: 2 });
   expect(await s.confirmSettlementUseCase.execute(confirm)).toEqual(confirmed);
-  expect(await s.createSettlementUseCase.execute(command)).toEqual(confirmed);
+  // Quien registró el pago no puede anularlo.
+  expect(await s.createSettlementUseCase.execute(command)).toEqual({
+    ...confirmed,
+    canVoid: false,
+  });
   await expect(
     s.confirmSettlementUseCase.execute({ ...confirm, idempotencyKey: crypto.randomUUID() }),
   ).rejects.toMatchObject({ code: 'STALE_VERSION' });
@@ -190,8 +196,10 @@ it.each(['READ_ONLY', 'ARCHIVED'] as const)(
       }
     }
 
-    expect(await s.createSettlementUseCase.execute(create)).toEqual(confirmed);
-    expect(await s.confirmSettlementUseCase.execute(confirm)).toEqual(confirmed);
+    // Los datos se repiten; los permisos son los de ahora.
+    const replayed = { ...confirmed, canVoid: false };
+    expect(await s.createSettlementUseCase.execute(create)).toEqual(replayed);
+    expect(await s.confirmSettlementUseCase.execute(confirm)).toEqual(replayed);
     await expect(
       s.createSettlementUseCase.execute({ ...create, input: { ...s.paymentInput, amount: '70' } }),
     ).rejects.toMatchObject({ code: 'IDEMPOTENCY_CONFLICT' });
@@ -322,4 +330,54 @@ it('shouldExposeCancellationOnlyToThePayerOrTheRecipientAndOwnersForAFormerPayer
       expect.objectContaining({ id: next.id, canCancel: false, canReject: false }),
     ]),
   );
+});
+
+it('shouldVoidOnlyAConfirmedPaymentOnceAndOnlyByWhoCanConfirmIt', async () => {
+  const s = await settlementScenario();
+  const create = { ...s.command, input: s.paymentInput };
+  const payment = await s.createSettlementUseCase.execute(create);
+  const confirm = { ...s.confirmation, settlementId: payment.id };
+  await s.confirmSettlementUseCase.execute(confirm);
+  const voiding = new VoidSettlementUseCase(
+    new SettlementWrites(s.balances, s.settlements, () => crypto.randomUUID()),
+    () => 'set_reversal',
+    s.now,
+  );
+  const request = { ...confirm, ifMatch: '2', idempotencyKey: crypto.randomUUID() };
+
+  await expect(voiding.execute({ ...request, actor: create.actor })).rejects.toMatchObject({
+    code: 'PERMISSION_DENIED',
+  });
+  await expect(voiding.execute({ ...request, ifMatch: '1' })).rejects.toMatchObject({
+    code: 'STALE_VERSION',
+  });
+  await expect(voiding.execute({ ...request, settlementId: 'set_nada' })).rejects.toMatchObject({
+    code: 'SETTLEMENT_NOT_FOUND',
+  });
+  const reversal = await voiding.execute(request);
+
+  expect(reversal).toMatchObject({ reversesId: payment.id, canVoid: false });
+  expect(await voiding.execute(request)).toEqual(reversal);
+  await expect(
+    voiding.execute({ ...request, idempotencyKey: crypto.randomUUID() }),
+  ).rejects.toMatchObject({ code: 'SETTLEMENT_NOT_VOIDABLE' });
+});
+
+it('shouldNotVoidAPaymentWhoseParticipantAlreadyLeft', async () => {
+  const s = await settlementScenario();
+  const create = { ...s.command, input: s.paymentInput };
+  const payment = await s.createSettlementUseCase.execute(create);
+  const confirm = { ...s.confirmation, settlementId: payment.id };
+  await s.confirmSettlementUseCase.execute(confirm);
+  await s.clearRemainingBalance();
+  await s.leave.execute(create);
+  const voiding = new VoidSettlementUseCase(
+    new SettlementWrites(s.balances, s.settlements, () => crypto.randomUUID()),
+    () => 'set_reversal',
+    s.now,
+  );
+
+  await expect(
+    voiding.execute({ ...confirm, ifMatch: '2', idempotencyKey: crypto.randomUUID() }),
+  ).rejects.toMatchObject({ code: 'SETTLEMENT_NOT_VOIDABLE' });
 });

@@ -58,10 +58,6 @@
       <router-outlet />
     </main>
 
-    <footer class="footer">
-      <a routerLink="/privacidad">{{ texts.nav.privacy }}</a>
-    </footer>
-
     @if (showNavigation() && !isWide()) {
       <nav class="bottom-nav" data-testid="bottom-nav" [attr.aria-label]="texts.appName">
         @for (destination of destinations; track destination.path) {

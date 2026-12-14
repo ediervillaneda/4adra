@@ -14,6 +14,18 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.12.0] - 2026-12-13
+
+### Añadido
+- Anular un pago confirmado: crea el pago inverso y devuelve la deuda (`POST .../settlements/{settlementId}/void`, ADR-023; migración `0014`).
+
+### Cambiado
+- Aviso al guardar un gasto ("Gasto guardado") y al editar un grupo ("Grupo actualizado").
+- En la lista de gastos, la categoría se muestra solo como icono junto al título.
+- El total del grupo baja a una segunda línea cuando no cabe junto al nombre.
+- El enlace "Privacidad" pasa del pie de todas las pantallas a Perfil.
+- "Registrar pago" e "Invitar" usan el mismo botón flotante y la misma hoja que "Añadir transacción".
+
 ## [0.11.0] - 2026-12-13
 
 ### Añadido

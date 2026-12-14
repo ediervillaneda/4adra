@@ -47,7 +47,7 @@ export class SettlementWrites {
         if (replay.fingerprint !== fingerprint) throw new IdempotencyConflictException();
         const stored = settlements.find(({ id }) => id === replay.settlementId);
         if (stored && (stored.status === resultStatus || resultStatus === 'PENDING')) {
-          return toSettlementView(stored, actor.userId, memberGroup, members);
+          return toSettlementView(stored, actor.userId, memberGroup, members, settlements);
         }
         continue;
       }
@@ -56,7 +56,8 @@ export class SettlementWrites {
       if (memberGroup.role === 'READ_ONLY') throw new PermissionDeniedException();
 
       const settlement = prepare();
-      if (resultStatus === 'PENDING' || resultStatus === 'CONFIRMED') {
+      // Una anulación devuelve una deuda saldada: no hay deuda previa que comprobar (ADR-023).
+      if (!settlement.reversesId && (resultStatus === 'PENDING' || resultStatus === 'CONFIRMED')) {
         validateAllowance(settlement, balances);
       }
       const debtorIsActive = members.some(({ userId }) => userId.equals(settlement.fromUser));
@@ -74,7 +75,9 @@ export class SettlementWrites {
           (resultStatus === 'PENDING' ? settlement.createdAt : calculatedAt),
         ...balanceRevision(snapshot),
       });
-      if (written) return toSettlementView(settlement, actor.userId, memberGroup, members);
+      if (written) {
+        return toSettlementView(settlement, actor.userId, memberGroup, members, settlements);
+      }
     }
     throw new SettlementException('STALE_VERSION');
   }

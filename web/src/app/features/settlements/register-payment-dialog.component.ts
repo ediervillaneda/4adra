@@ -9,13 +9,13 @@ import {
 import { FormsModule } from '@angular/forms';
 import { MatButtonModule } from '@angular/material/button';
 import { MAT_DIALOG_DATA, MatDialogModule, MatDialogRef } from '@angular/material/dialog';
-import { MatFormFieldModule } from '@angular/material/form-field';
-import { MatInputModule } from '@angular/material/input';
+import { MatIconModule } from '@angular/material/icon';
 import {
   settlementErrorMessage,
   SettlementsService,
 } from '../../core/settlements/settlements.service';
 import { GroupSummary, NewSettlementRequest, Settlement } from '../../shared/api';
+import { SHEET_STYLES } from '../../shared/sheet';
 import { TEXTS } from '../../shared/texts';
 import { SettlementPerson } from '../../shared/settlement-people';
 
@@ -27,78 +27,74 @@ export interface RegisterPaymentDialogInput {
 
 @Component({
   selector: 'app-register-payment-dialog',
-  imports: [FormsModule, MatButtonModule, MatDialogModule, MatFormFieldModule, MatInputModule],
+  imports: [FormsModule, MatButtonModule, MatDialogModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <h2 mat-dialog-title>{{ texts.register }}</h2>
+    <header class="sheet-header">
+      <h1>{{ texts.register }}</h1>
+      <button
+        mat-icon-button
+        mat-dialog-close
+        type="button"
+        data-testid="close-payment"
+        [attr.aria-label]="cancel"
+        [disabled]="saving()"
+      >
+        <mat-icon>close</mat-icon>
+      </button>
+    </header>
     <form (ngSubmit)="submit()">
-      <mat-dialog-content>
-        <mat-form-field>
-          <mat-label>{{ texts.from }}</mat-label>
-          <select
-            matNativeControl
-            required
-            name="from"
-            data-testid="payment-from"
-            [(ngModel)]="from"
-          >
-            <option value="">{{ texts.choose }}</option>
-            @for (person of config.people; track person.userId) {
-              <option [value]="person.userId">{{ person.displayName }}</option>
-            }
-          </select>
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>{{ texts.to }}</mat-label>
-          <select matNativeControl required name="to" data-testid="payment-to" [(ngModel)]="to">
-            <option value="">{{ texts.choose }}</option>
-            @for (person of config.people; track person.userId) {
-              <option [value]="person.userId">{{ person.displayName }}</option>
-            }
-          </select>
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>{{ texts.amount(config.group.defaultCurrency) }}</mat-label>
-          <input
-            matInput
-            required
-            name="amount"
-            data-testid="payment-amount"
-            inputmode="decimal"
-            [(ngModel)]="amount"
-          />
-        </mat-form-field>
-        <mat-form-field>
-          <mat-label>{{ texts.note }}</mat-label>
-          <textarea matInput name="note" maxlength="500" [(ngModel)]="note"></textarea>
-        </mat-form-field>
-        @if (error(); as message) {
-          <p role="alert" class="error">{{ message }}</p>
-        }
-      </mat-dialog-content>
-      <mat-dialog-actions align="end">
-        <button mat-button type="button" mat-dialog-close [disabled]="saving()">
-          {{ cancel }}
-        </button>
-        <button
-          mat-flat-button
-          type="submit"
-          [disabled]="!canSubmit()"
-          data-testid="submit-payment"
-        >
-          {{ texts.register }}
-        </button>
-      </mat-dialog-actions>
+      <label class="field">
+        <span class="label">{{ texts.from }}</span>
+        <select required name="from" data-testid="payment-from" [(ngModel)]="from">
+          <option value="">{{ texts.choose }}</option>
+          @for (person of config.people; track person.userId) {
+            <option [value]="person.userId">{{ person.displayName }}</option>
+          }
+        </select>
+      </label>
+      <div class="amount-row">
+        <input
+          class="amount"
+          required
+          name="amount"
+          data-testid="payment-amount"
+          inputmode="decimal"
+          placeholder="0"
+          [attr.aria-label]="texts.amount(config.group.defaultCurrency)"
+          [(ngModel)]="amount"
+        />
+        <span class="currency">{{ config.group.defaultCurrency }}</span>
+      </div>
+      <label class="field">
+        <span class="label">{{ texts.to }}</span>
+        <select required name="to" data-testid="payment-to" [(ngModel)]="to">
+          <option value="">{{ texts.choose }}</option>
+          @for (person of config.people; track person.userId) {
+            <option [value]="person.userId">{{ person.displayName }}</option>
+          }
+        </select>
+      </label>
+      <label class="field">
+        <span class="label">{{ texts.note }}</span>
+        <textarea name="note" maxlength="500" rows="1" [(ngModel)]="note"></textarea>
+      </label>
+      @if (error(); as message) {
+        <p role="alert" class="error">{{ message }}</p>
+      }
+      <button
+        mat-flat-button
+        class="save"
+        type="submit"
+        [disabled]="!canSubmit()"
+        data-testid="submit-payment"
+      >
+        {{ texts.register }}
+      </button>
     </form>
   `,
-  styles: `
-    mat-form-field {
-      display: block;
-    }
-    .error {
-      color: var(--mat-sys-error);
-    }
-  `,
+  styles: SHEET_STYLES,
+  host: { class: 'in-dialog' },
 })
 export class RegisterPaymentDialogComponent {
   protected readonly config = inject<RegisterPaymentDialogInput>(MAT_DIALOG_DATA);
@@ -133,7 +129,6 @@ export class RegisterPaymentDialogComponent {
     this.attempt = { fingerprint, key };
     this.saving.set(true);
     this.error.set(null);
-    this.dialog.disableClose = true;
     void this.pendingTasks.run(async () => {
       try {
         this.dialog.close(await this.settlements.create(this.config.group.id, request, key));
@@ -141,7 +136,6 @@ export class RegisterPaymentDialogComponent {
         this.error.set(settlementErrorMessage(error));
       } finally {
         this.saving.set(false);
-        this.dialog.disableClose = false;
       }
     });
   }
