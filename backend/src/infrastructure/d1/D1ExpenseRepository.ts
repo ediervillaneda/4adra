@@ -45,6 +45,19 @@ const SELECT_EXPENSE_SHARES = `SELECT e.*, s.user_id AS share_user_id, s.amount 
   s.percentage AS share_percentage, s.shares AS share_count
   FROM expenses e JOIN expense_splits s ON s.expense_id = e.id`;
 
+/** El gasto `e` tal como está guardado, con sus repartos: los valores que anota la auditoría. */
+const AUDIT_SNAPSHOT = `json_object(
+  'groupId', e.group_id, 'title', e.title, 'description', e.description,
+  'categoryId', e.category_id, 'paidBy', e.paid_by, 'amount', e.converted_amount,
+  'currency', e.currency, 'expenseDate', e.expense_date, 'expenseTime', e.expense_time,
+  'splitType', e.split_type, 'status', e.status, 'resourceVersion', e.version,
+  'splits', (SELECT json_group_array(json_object(
+    'userId', s.user_id, 'amount', s.amount, 'percentage', s.percentage, 'shares', s.shares
+  )) FROM expense_splits s WHERE s.expense_id = e.id))`;
+
+const INSERT_AUDIT = `INSERT INTO audit_logs (id, actor_id, entity, entity_id, operation, request_id,
+  occurred_at, previous_values, new_values)`;
+
 export class D1ExpenseRepository implements ExpenseRepository {
   constructor(private readonly database: D1Database) {}
 
@@ -57,34 +70,51 @@ export class D1ExpenseRepository implements ExpenseRepository {
   }
 
   private async changeStatus(
-    { groupId, expenseId, actorId, version, at }: ExpenseStatusChange,
+    { groupId, expenseId, actorId, version, at, requestId }: ExpenseStatusChange,
     previousStatus: ExpenseStatus,
     nextStatus: ExpenseStatus,
   ): Promise<boolean> {
-    const result = await this.database
-      .prepare(
-        `UPDATE expenses
-         SET status = ?, version = version + 1, updated_at = ?
-         WHERE id = ? AND group_id = ? AND status = ? AND version = ?
-           AND EXISTS (SELECT 1 FROM groups g WHERE g.id = expenses.group_id AND g.status = 'ACTIVE')
-           AND EXISTS (
-             SELECT 1 FROM group_members m
-             WHERE m.group_id = expenses.group_id AND m.user_id = ? AND m.status = 'ACTIVE'
-               AND m.role IN (SELECT value FROM json_each(?))
-           )`,
-      )
-      .bind(
-        nextStatus,
-        toIsoDate(at),
-        expenseId.toString(),
-        groupId.toString(),
-        previousStatus,
-        version,
-        actorId.toString(),
-        JSON.stringify(ROLES_THAT_WRITE_EXPENSES),
-      )
-      .run();
-    return result.meta.changes === 1;
+    // La auditoría y el cambio comparten condiciones: dentro del batch se cumplen para ambos o no.
+    const allowed = `e.id = ? AND e.group_id = ? AND e.status = ? AND e.version = ?
+      AND EXISTS (SELECT 1 FROM groups g WHERE g.id = e.group_id AND g.status = 'ACTIVE')
+      AND EXISTS (
+        SELECT 1 FROM group_members m
+        WHERE m.group_id = e.group_id AND m.user_id = ? AND m.status = 'ACTIVE'
+          AND m.role IN (SELECT value FROM json_each(?))
+      )`;
+    const conditions = [
+      expenseId.toString(),
+      groupId.toString(),
+      previousStatus,
+      version,
+      actorId.toString(),
+      JSON.stringify(ROLES_THAT_WRITE_EXPENSES),
+    ];
+    const [, update] = await this.database.batch([
+      this.database
+        .prepare(
+          `${INSERT_AUDIT}
+           SELECT ?, ?, 'Expense', e.id, ?, ?, ?, ${AUDIT_SNAPSHOT},
+             json_set(${AUDIT_SNAPSHOT}, '$.status', ?, '$.resourceVersion', e.version + 1)
+           FROM expenses e WHERE ${allowed}`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          actorId.toString(),
+          nextStatus === 'DELETED' ? 'ExpenseDeleted' : 'ExpenseRestored',
+          requestId,
+          toIsoDate(at),
+          nextStatus,
+          ...conditions,
+        ),
+      this.database
+        .prepare(
+          `UPDATE expenses AS e SET status = ?, version = version + 1, updated_at = ?
+           WHERE ${allowed}`,
+        )
+        .bind(nextStatus, toIsoDate(at), ...conditions),
+    ]);
+    return update?.meta.changes === 1;
   }
 
   async findStatus(groupId: GroupId, expenseId: ExpenseId): Promise<ExpenseStatus | null> {
@@ -98,6 +128,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
     expense: Expense,
     idempotencyKey: string,
     fingerprint: string,
+    requestId: string,
   ): Promise<ExpenseCreationResult> {
     const id = expense.id.toString();
     const amount = expense.amount.toString();
@@ -172,6 +203,14 @@ export class D1ExpenseRepository implements ExpenseRepository {
             id,
           ),
       ),
+      // Solo si este intento insertó el gasto: su id es nuevo.
+      this.database
+        .prepare(
+          `${INSERT_AUDIT}
+           SELECT ?, ?, 'Expense', e.id, 'ExpenseCreated', ?, ?, NULL, ${AUDIT_SNAPSHOT}
+           FROM expenses e WHERE e.id = ?`,
+        )
+        .bind(crypto.randomUUID(), author, requestId, toIsoDate(expense.createdAt), id),
       this.database
         .prepare(
           'SELECT id, request_fingerprint FROM expenses WHERE created_by = ? AND idempotency_key = ?',
@@ -228,6 +267,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
     idempotencyKey,
     fingerprint,
     addedPeople,
+    requestId,
   }: ExpenseRevision): Promise<boolean> {
     const expenseId = expense.id.toString();
     const groupId = expense.groupId.toString();
@@ -237,7 +277,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
     // La revisión solo se inserta si la versión sigue vigente y la clave está libre.
     // También comprueba que sigan vigentes el permiso del actor y las nuevas membresías.
     // Su identificador vincula el UPDATE y los repartos a este intento dentro del mismo batch.
-    const [, update] = await this.database.batch([
+    const [, , update] = await this.database.batch([
       this.database
         .prepare(
           `INSERT INTO expense_revisions (
@@ -287,6 +327,23 @@ export class D1ExpenseRepository implements ExpenseRepository {
           actorId.toString(),
           JSON.stringify(ROLES_THAT_WRITE_EXPENSES),
           JSON.stringify(addedPeople.map((userId) => userId.toString())),
+        ),
+      // Antes del UPDATE, para leer los valores que se reemplazan.
+      this.database
+        .prepare(
+          `${INSERT_AUDIT}
+           SELECT ?, ?, 'Expense', e.id, 'ExpenseUpdated', ?, ?, ${AUDIT_SNAPSHOT}, ?
+           FROM expenses e WHERE e.id = ?
+             AND EXISTS (SELECT 1 FROM expense_revisions WHERE id = ?)`,
+        )
+        .bind(
+          crypto.randomUUID(),
+          actorId.toString(),
+          requestId,
+          updatedAt,
+          JSON.stringify(auditValues(expense)),
+          expenseId,
+          id,
         ),
       this.database
         .prepare(
@@ -410,4 +467,28 @@ function toExpense(rows: ExpenseShareRow[]): Expense {
     createdAt: fromIsoDate(row.created_at),
     updatedAt: fromIsoDate(row.updated_at),
   });
+}
+
+/** La misma forma que `AUDIT_SNAPSHOT`, a partir del gasto que se va a guardar. */
+function auditValues(expense: Expense): object {
+  return {
+    groupId: expense.groupId.toString(),
+    title: expense.title,
+    description: expense.description,
+    categoryId: expense.categoryId,
+    paidBy: expense.paidBy.toString(),
+    amount: expense.amount.toString(),
+    currency: expense.amount.currency,
+    expenseDate: toIsoDate(expense.expenseDate),
+    expenseTime: expense.expenseTime,
+    splitType: expense.splitType,
+    status: expense.status,
+    resourceVersion: expense.version,
+    splits: expense.shares.map((share) => ({
+      userId: share.userId.toString(),
+      amount: share.amount.toString(),
+      percentage: share.percentage?.toString() ?? null,
+      shares: share.shares ?? null,
+    })),
+  };
 }

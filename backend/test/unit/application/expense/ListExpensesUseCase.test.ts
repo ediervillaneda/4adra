@@ -21,6 +21,7 @@ describe('ListExpensesUseCase', () => {
       actor: ana,
       groupId: 'grp_casa',
       idempotencyKey: '5b76ec1c-1d89-455f-8dfc-f93d5c4b91f2',
+      requestId: 'req_1',
       input: {
         title: 'Arriendo',
         paidBy: 'usr_ana',
@@ -57,6 +58,7 @@ describe('ListExpensesUseCase', () => {
       actor: ana,
       groupId: 'grp_casa',
       idempotencyKey: '5b76ec1c-1d89-455f-8dfc-f93d5c4b91f2',
+      requestId: 'req_1',
       input: {
         title: 'Arriendo',
         paidBy: 'usr_ana',
@@ -72,6 +74,7 @@ describe('ListExpensesUseCase', () => {
       version: 1,
       actorId: ana.userId,
       at: NOW,
+      requestId: 'req_1',
     });
     const list = new ListExpensesUseCase(scenario.groups, expenses);
     const deleted = { actor: ana, groupId: 'grp_casa', status: 'DELETED' };

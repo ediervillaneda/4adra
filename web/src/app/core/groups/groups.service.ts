@@ -234,10 +234,12 @@ export class GroupsService {
     return response.data;
   }
 
-  async createGroup(request: NewGroupRequest): Promise<GroupSummary> {
+  async createGroup(request: NewGroupRequest, key: string): Promise<GroupSummary> {
     try {
       const response = await firstValueFrom(
-        this.http.post<ApiSuccessEnvelope<GroupSummary>>('/api/v1/groups', request),
+        this.http.post<ApiSuccessEnvelope<GroupSummary>>('/api/v1/groups', request, {
+          headers: { 'Idempotency-Key': key },
+        }),
       );
       return response.data;
     } catch (error) {

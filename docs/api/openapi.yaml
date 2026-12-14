@@ -778,7 +778,13 @@ paths:
     post:
       summary: Crea un grupo (el actor queda como Owner)
       parameters:
-        - $ref: '#/components/parameters/IdempotencyKey'
+        - name: Idempotency-Key
+          in: header
+          required: false
+          description: UUID. Reintentar con la misma clave y carga devuelve el mismo grupo; con otra carga, 409 IDEMPOTENCY_CONFLICT.
+          schema:
+            type: string
+            format: uuid
       requestBody:
         required: true
         content:

@@ -39,6 +39,7 @@ describe('GetGroupBalancesUseCase', () => {
     ).execute({
       actor: juan,
       groupId: 'grp_casa',
+      requestId: 'req_1',
       idempotencyKey: '5b76ec1c-1d89-455f-8dfc-f93d5c4b91f2',
       input: {
         title: 'Mercado',

@@ -84,6 +84,7 @@ export class UpdateExpenseUseCase {
       idempotencyKey,
       fingerprint,
       addedPeople,
+      requestId: command.requestId,
     });
     if (updated) {
       return toExpenseView(expense);

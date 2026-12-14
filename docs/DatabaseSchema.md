@@ -71,6 +71,8 @@ La migración `0011` reconstruye `settlements` y `settlement_mutations`, conserv
 
 La migración `0010` también agrega `previous_values` y `new_values` a `audit_logs` para conservar los valores anterior y posterior de cada mutación de liquidaciones como JSON. Las entradas anteriores conservan esos campos nulos.
 
+Los gastos usan las mismas columnas: `ExpenseCreated`, `ExpenseUpdated`, `ExpenseDeleted` y `ExpenseRestored` (`entity` = `Expense`, `entity_id` = id del gasto) se insertan en el mismo batch que el cambio, así que no puede existir uno sin el otro. Las entradas anteriores, escritas por el middleware con la ruta como `entity`, se conservan.
+
 La migración `0014` agrega `settlements.reverses_id` (nullable y único): en una anulación, el pago que deshace (ADR-023).
 
 ## Tablas previstas (se crean en la fase que las implemente)
@@ -87,16 +89,13 @@ La migración `0014` agrega `settlements.reverses_id` (nullable y único): en un
 **Existentes:**
 - `session_userId_idx`, `account_userId_idx`, `verification_identifier_idx`
 - `idx_audit_logs_entity (entity, entity_id)`
+- `idx_expenses_group_status_date (group_id, status, expense_date)`
+- `idx_groups_idempotency (created_by, idempotency_key)`, único (`0015`)
+- `idx_settlements_reverses (reverses_id)`, único parcial (`0014`)
 - `idx_group_members_user_status (user_id, status)` (`0003`)
 - `idx_invitations_group_status (group_id, status)`, `idx_invitations_email_status (email, status)` (`0004`)
 - `idx_invite_links_current_per_group (group_id) WHERE replaced_at IS NULL`, único (`0005`)
 - `idx_settlements_history (group_id, created_at DESC, id)` y `idx_settlements_status (group_id, status, id)` (`0010`)
-
-**Previstos:**
-
-| Tabla | Índices |
-|---|---|
-| `expenses` | `(group_id, expense_date)`, `(group_id, category_id)`, `(group_id, paid_by)`, `(group_id, status)` |
 
 ## Atomicidad
 

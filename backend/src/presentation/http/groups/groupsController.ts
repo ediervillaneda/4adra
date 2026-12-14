@@ -16,7 +16,11 @@ import { successEnvelope } from '../responseEnvelope';
 
 export function createPostGroupsHandler(useCase: CreateGroupUseCase): Handler<AppEnv> {
   return async (c) => {
-    const group = await useCase.execute({ actor: c.get('actor'), input: await readJsonBody(c) });
+    const group = await useCase.execute({
+      actor: c.get('actor'),
+      input: await readJsonBody(c),
+      idempotencyKey: c.req.header('idempotency-key'),
+    });
     return c.json(successEnvelope(group, c.get('requestId')), 201);
   };
 }

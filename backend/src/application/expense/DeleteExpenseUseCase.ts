@@ -13,6 +13,7 @@ export interface DeleteExpenseCommand {
   groupId: string;
   expenseId: string;
   ifMatch: string | undefined;
+  requestId: string;
 }
 
 export class DeleteExpenseUseCase {
@@ -47,6 +48,7 @@ export class DeleteExpenseUseCase {
         actorId,
         version,
         at: this.now(),
+        requestId: command.requestId,
       })
     ) {
       return true;

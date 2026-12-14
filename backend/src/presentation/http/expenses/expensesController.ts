@@ -19,7 +19,9 @@ export function createPostExpenseHandler(
       groupId: c.req.param('groupId'),
       idempotencyKey: c.req.header('idempotency-key'),
       input: await readJsonBody(c),
+      requestId: c.get('requestId'),
     });
+    c.set('mutationAudited', true);
     return c.json(successEnvelope(expense, c.get('requestId')), 201);
   };
 }
@@ -61,7 +63,9 @@ export function createPatchExpenseHandler(
       idempotencyKey: c.req.header('idempotency-key'),
       ifMatch: c.req.header('if-match'),
       input: await readJsonBody(c),
+      requestId: c.get('requestId'),
     });
+    c.set('mutationAudited', true);
     return c.json(successEnvelope(expense, c.get('requestId')), 200);
   };
 }
@@ -70,13 +74,15 @@ export function createDeleteExpenseHandler(
   useCase: DeleteExpenseUseCase,
 ): Handler<AppEnv, '/v1/groups/:groupId/expenses/:expenseId'> {
   return async (c) => {
-    const changed = await useCase.execute({
+    await useCase.execute({
       actor: c.get('actor'),
       groupId: c.req.param('groupId'),
       expenseId: c.req.param('expenseId'),
       ifMatch: c.req.header('if-match'),
+      requestId: c.get('requestId'),
     });
-    c.set('mutationReplayed', !changed);
+    // La auditoría va en el mismo batch que el cambio; sin cambio no hay nada que anotar.
+    c.set('mutationAudited', true);
     return c.json(successEnvelope({ deleted: true }, c.get('requestId')), 200);
   };
 }
@@ -85,13 +91,15 @@ export function createRestoreExpenseHandler(
   useCase: RestoreExpenseUseCase,
 ): Handler<AppEnv, '/v1/groups/:groupId/expenses/:expenseId/restore'> {
   return async (c) => {
-    const changed = await useCase.execute({
+    await useCase.execute({
       actor: c.get('actor'),
       groupId: c.req.param('groupId'),
       expenseId: c.req.param('expenseId'),
       ifMatch: c.req.header('if-match'),
+      requestId: c.get('requestId'),
     });
-    c.set('mutationReplayed', !changed);
+    // La auditoría va en el mismo batch que el cambio; sin cambio no hay nada que anotar.
+    c.set('mutationAudited', true);
     return c.json(successEnvelope({ restored: true }, c.get('requestId')), 200);
   };
 }

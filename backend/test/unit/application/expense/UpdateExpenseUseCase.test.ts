@@ -40,6 +40,7 @@ async function setUp(role: 'MEMBER' | 'READ_ONLY' = 'MEMBER'): Promise<{
   ).execute({
     actor: ana,
     groupId: 'grp_casa',
+    requestId: 'req_1',
     idempotencyKey: KEY,
     input: INPUT,
   });
@@ -56,6 +57,7 @@ async function setUp(role: 'MEMBER' | 'READ_ONLY' = 'MEMBER'): Promise<{
     command: {
       actor: juan,
       groupId: 'grp_casa',
+      requestId: 'req_1',
       expenseId: 'exp_1',
       ifMatch: '1',
       idempotencyKey: KEY,

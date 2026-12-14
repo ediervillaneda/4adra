@@ -75,7 +75,14 @@ function envelope<T>(data: T) {
   return { data, meta: { requestId: 'req_1' } };
 }
 
+function flushSuggestions(http: HttpTestingController) {
+  http
+    .expectOne(`${URL}/settlement-suggestions`)
+    .flush(envelope({ currency: 'COP', suggestions: [] }));
+}
+
 function flushParticipants(http: HttpTestingController, ids = ['debtor', 'creditor']) {
+  flushSuggestions(http);
   http.expectOne(`${URL}/balances`).flush(envelope({ members: ids.map((userId) => ({ userId })) }));
   http.expectOne(`${URL}/members`).flush(
     envelope([
@@ -89,7 +96,9 @@ afterEach(() => TestBed.inject(HttpTestingController).verify());
 
 it('shouldShowLoadingAndEmptyHistoryStates', async () => {
   const { fixture, http, element } = setUp();
-  expect(element.querySelector('[role="status"]')?.textContent).toContain('Cargando pagos');
+  expect(element.querySelector('.history > [role="status"]')?.textContent).toContain(
+    'Cargando pagos',
+  );
   http.expectOne(`${URL}/settlements`).flush(envelope([]));
   await refresh(fixture);
   expect(element.textContent).toContain('Todavía no hay pagos registrados');
@@ -195,6 +204,8 @@ it('shouldOfferConfirmationOnlyWhenAllowedAndAskBeforeSending', async () => {
       resourceVersion: 2,
     }),
   );
+  // Confirmar cambia lo que se debe: el panel vuelve a pedirse.
+  await vi.waitFor(() => flushSuggestions(http));
   await refresh(fixture);
   expect(element.querySelectorAll('[data-testid="confirm-payment"]')).toHaveLength(0);
 });
@@ -312,6 +323,7 @@ it('shouldOfferCancelAndRejectOnlyWhenAllowedAndAskBeforeSending', async () => {
     expect(request.request.headers.get('If-Match')).toBe('1');
     expect(request.request.headers.has('Idempotency-Key')).toBe(true);
     request.flush(envelope({ ...PAYMENT, id: `set_${action}`, status, resourceVersion: 2 }));
+    await vi.waitFor(() => flushSuggestions(http));
     await refresh(fixture);
     await vi.waitFor(() => expect(document.querySelector('mat-dialog-container')).toBeNull());
   }
@@ -379,4 +391,101 @@ it('shouldMarkVoidedPaymentsAndTheirReversal', async () => {
   expect(element.textContent).toContain('Anulado');
   expect(element.textContent).toContain('Anulación');
   expect(element.querySelector('[data-testid="void-payment"]')).toBeNull();
+});
+
+it('shouldSuggestTheAmountThatSettlesAndKeepWhatIsTyped', async () => {
+  TestBed.configureTestingModule({
+    imports: [SettlementListComponent],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
+  });
+  const fixture = TestBed.createComponent(SettlementListComponent);
+  fixture.componentRef.setInput('group', GROUP);
+  fixture.componentRef.setInput('actorId', 'debtor');
+  fixture.detectChanges();
+  const http = TestBed.inject(HttpTestingController);
+  http.expectOne(`${URL}/settlement-suggestions`).flush(
+    envelope({
+      currency: 'COP',
+      suggestions: [{ fromUser: 'debtor', toUser: 'creditor', amount: '75' }],
+    }),
+  );
+  http.expectOne(`${URL}/balances`).flush(envelope({ members: [] }));
+  http.expectOne(`${URL}/members`).flush(
+    envelope([
+      { userId: 'debtor', displayName: 'Ana' },
+      { userId: 'creditor', displayName: 'Juan' },
+    ]),
+  );
+  http.expectOne(`${URL}/settlements`).flush(envelope([]));
+  await refresh(fixture);
+  click(fixture.nativeElement as HTMLElement, 'register-payment');
+  TestBed.inject(ApplicationRef).tick();
+  await refresh(fixture);
+  const amount = () =>
+    document.querySelector<HTMLInputElement>('[data-testid="payment-amount"]')!.value;
+  const settle = async () => {
+    TestBed.inject(ApplicationRef).tick();
+    await fixture.whenStable();
+    TestBed.inject(ApplicationRef).tick();
+  };
+
+  setField('payment-to', 'creditor', 'change');
+  await settle();
+  expect(amount()).toBe('75');
+
+  setField('payment-amount', '20');
+  await settle();
+  expect(amount()).toBe('20');
+
+  click(document, 'use-suggestion');
+  await settle();
+  expect(amount()).toBe('75');
+  click(document, 'close-payment');
+});
+
+it.each([
+  ['MEMBER', ['creditor']],
+  ['OWNER', ['debtor', 'creditor', 'gone']],
+] as const)('shouldOfferOnlyAllowedPayersAndRecipientsAs %s', async (role, expectedRecipients) => {
+  TestBed.configureTestingModule({
+    imports: [SettlementListComponent],
+    providers: [provideHttpClient(), provideHttpClientTesting()],
+  });
+  const fixture = TestBed.createComponent(SettlementListComponent);
+  fixture.componentRef.setInput('group', { ...GROUP, role });
+  fixture.componentRef.setInput('actorId', 'creditor');
+  fixture.detectChanges();
+  const http = TestBed.inject(HttpTestingController);
+  flushParticipants(http, ['debtor', 'creditor', 'gone']);
+  http.expectOne(`${URL}/settlements`).flush(envelope([]));
+  await refresh(fixture);
+  click(fixture.nativeElement as HTMLElement, 'register-payment');
+  TestBed.inject(ApplicationRef).tick();
+  await refresh(fixture);
+  const values = (testId: string) =>
+    Array.from(
+      document.querySelector<HTMLSelectElement>(`[data-testid="${testId}"]`)!.options,
+      ({ value }) => value,
+    ).filter(Boolean);
+
+  expect(values('payment-from')).toEqual(['creditor', 'gone']);
+
+  setField('payment-from', 'gone', 'change');
+  TestBed.inject(ApplicationRef).tick();
+  await refresh(fixture);
+  expect(values('payment-to')).toEqual(expectedRecipients);
+  click(document, 'close-payment');
+});
+
+it('shouldShowThePayerAsFixedTextWhenThereIsNoOtherChoice', async () => {
+  const { fixture, http, element } = setUp();
+  http.expectOne(`${URL}/settlements`).flush(envelope([]));
+  await refresh(fixture);
+  click(element, 'register-payment');
+  TestBed.inject(ApplicationRef).tick();
+  await refresh(fixture);
+
+  expect(document.querySelector('[data-testid="payment-from"]')).toBeNull();
+  expect(document.querySelector('[data-testid="payment-payer"]')?.textContent).toBe('Ana');
+  click(document, 'close-payment');
 });

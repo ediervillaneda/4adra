@@ -69,9 +69,19 @@ export type GroupArchiveResult =
   | { status: 'NOT_MEMBER' }
   | { status: 'STALE_BALANCE' };
 
+/** Identidad de un pedido de creación, para reconocer un reintento. */
+export interface GroupCreationRequest {
+  key: string;
+  fingerprint: string;
+}
+
+/** `EXISTING`: esa clave ya creó un grupo; `fingerprint` es el contenido de aquel pedido. */
+export type GroupCreationResult =
+  { status: 'CREATED' } | { status: 'EXISTING'; groupId: GroupId; fingerprint: string };
+
 export interface GroupRepository {
   /** Guarda el grupo y la membresía OWNER de su creador en una sola operación atómica. */
-  createWithOwner(group: Group): Promise<void>;
+  createWithOwner(group: Group, request?: GroupCreationRequest): Promise<GroupCreationResult>;
   /**
    * El actor (Owner o Administrator activo) cambia nombre y descripción del grupo: sube la versión en
    * uno y actualiza `updatedAt`. El permiso se vuelve a evaluar en la misma escritura.

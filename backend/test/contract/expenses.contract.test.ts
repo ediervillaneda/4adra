@@ -259,9 +259,8 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
       expect(response.status).toBe(200);
       expectValid(schemaValidator('ExpenseDeleted'), await response.json());
     }
-    expect(writeAudit).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ operation: 'DELETE', entityId: editPath }),
-    );
+    // Los gastos se auditan en el repositorio, no en el middleware.
+    expect(writeAudit).not.toHaveBeenCalled();
     await expectError(await patch('1'), 404, 'EXPENSE_NOT_FOUND');
     await expectError(await patch('3', revision, crypto.randomUUID()), 404, 'EXPENSE_NOT_FOUND');
 
@@ -284,9 +283,7 @@ describe('Contrato de gastos contra docs/api/openapi.yaml', () => {
       expect(response.status).toBe(200);
       expectValid(schemaValidator('ExpenseRestored'), await response.json());
     }
-    expect(writeAudit).toHaveBeenCalledExactlyOnceWith(
-      expect.objectContaining({ operation: 'POST', entityId: `${editPath}/restore` }),
-    );
+    expect(writeAudit).not.toHaveBeenCalled();
     expect((await remove('4')).status).toBe(200);
     await expectError(await restore('3'), 409, 'STALE_VERSION');
     await expectError(

@@ -132,15 +132,23 @@ export class CreateGroupComponent {
       : TEXTS.groups.errors['length_1_to_120'];
   }
 
+  private attempt: { fingerprint: string; key: string } | undefined;
+
   protected async save(): Promise<void> {
     const { name, description, defaultCurrency } = this.form.getRawValue();
     this.saving.set(true);
     try {
-      const group = await this.groups.createGroup({
+      const request = {
         name: name.trim(),
         description: description.trim() === '' ? null : description.trim(),
         defaultCurrency,
-      });
+      };
+      // Reintentar lo mismo repite la clave y no crea otro grupo; si algo cambia, es otro pedido.
+      const fingerprint = JSON.stringify(request);
+      if (this.attempt?.fingerprint !== fingerprint) {
+        this.attempt = { fingerprint, key: crypto.randomUUID() };
+      }
+      const group = await this.groups.createGroup(request, this.attempt.key);
       await this.inviteTo(group.id);
       await this.router.navigateByUrl(`/grupos/${group.id}`);
     } catch (error) {
