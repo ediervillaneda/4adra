@@ -356,6 +356,10 @@ components:
           type: string
           format: date-time
           description: Día del gasto a las 00:00 Z.
+        categoryId:
+          type: string
+          nullable: true
+          description: Id del catálogo (GET /categories).
         expenseTime:
           type: string
           nullable: true

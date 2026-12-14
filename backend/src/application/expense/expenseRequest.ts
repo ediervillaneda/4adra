@@ -16,6 +16,8 @@ export function fingerprintOf(data: NewExpense): string {
   return JSON.stringify({
     title: data.title,
     description: data.description,
+    // Como la hora: solo si la trae.
+    categoryId: data.categoryId ?? undefined,
     paidBy: data.paidBy.toString(),
     amount: data.amount.toString(),
     currency: data.amount.currency,

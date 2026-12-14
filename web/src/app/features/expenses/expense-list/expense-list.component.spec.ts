@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest';
+import { CategoriesService } from '../../../core/categories/categories.service';
+import { FAKE_CATEGORIES } from '../../../core/categories/categories.fixtures';
 import { MatDialog } from '@angular/material/dialog';
 import { of } from 'rxjs';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
@@ -44,6 +46,7 @@ function expense(overrides: Partial<Expense>): Expense {
     groupId: 'grp_casa',
     title: 'Mercado',
     description: null,
+    categoryId: null,
     paidBy: 'usr_ana',
     originalAmount: '150000',
     currency: 'COP',
@@ -71,7 +74,11 @@ async function render(
 ): Promise<ComponentFixture<ExpenseListComponent>> {
   TestBed.configureTestingModule({
     imports: [ExpenseListComponent],
-    providers: [provideRouter([]), { provide: ExpensesService, useValue: { listExpenses } }],
+    providers: [
+      { provide: CategoriesService, useValue: FAKE_CATEGORIES },
+      provideRouter([]),
+      { provide: ExpensesService, useValue: { listExpenses } },
+    ],
   });
   TestBed.overrideProvider(MatDialog, { useValue: dialog });
   const fixture = TestBed.createComponent(ExpenseListComponent);
@@ -382,5 +389,17 @@ describe('ExpenseListComponent', () => {
         expect.objectContaining({ data: { groupId: 'grp_casa', expenseId: 'exp_1' } }),
       );
     }
+  });
+});
+
+describe('categoría en la lista', () => {
+  it('shouldShowTheCategoryOnlyOnExpensesThatHaveOne', async () => {
+    const fixture = await render([expense({ categoryId: 'taxi' }), expense({ id: 'exp_2' })]);
+
+    const shown = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      '[data-testid="expense-category"]',
+    );
+
+    expect([...shown].map(text)).toEqual(['· 🚕 Taxis y Uber']);
   });
 });

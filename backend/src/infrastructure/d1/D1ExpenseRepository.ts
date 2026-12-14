@@ -20,6 +20,7 @@ interface ExpenseShareRow {
   group_id: string;
   title: string;
   description: string | null;
+  category_id: string | null;
   paid_by: string;
   currency: string;
   exchange_rate: string;
@@ -109,8 +110,8 @@ export class D1ExpenseRepository implements ExpenseRepository {
           `INSERT INTO expenses (id, group_id, title, description, paid_by, currency, exchange_rate,
              original_amount, converted_amount, split_type, calculation_profile_id,
              calculation_profile_version, expense_date, expense_time, status, version, created_by,
-             created_at, updated_at, idempotency_key, request_fingerprint)
-           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
+             created_at, updated_at, idempotency_key, request_fingerprint, category_id)
+           SELECT ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?
            WHERE EXISTS (
              SELECT 1 FROM groups g JOIN group_members m ON m.group_id = g.id
              WHERE g.id = ? AND g.status = 'ACTIVE' AND m.user_id = ? AND m.status = 'ACTIVE'
@@ -147,6 +148,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
           toIsoDate(expense.updatedAt),
           idempotencyKey,
           fingerprint,
+          expense.categoryId,
           group,
           author,
           JSON.stringify(ROLES_THAT_WRITE_EXPENSES),
@@ -244,7 +246,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
            )
            SELECT ?, e.id, ?, ?, e.version, ?, ?,
              json_object(
-               'id', e.id, 'group_id', e.group_id, 'title', e.title, 'description', e.description,
+               'id', e.id, 'group_id', e.group_id, 'title', e.title, 'description', e.description, 'category_id', e.category_id,
                'paid_by', e.paid_by, 'currency', e.currency, 'exchange_rate', e.exchange_rate,
                'original_amount', e.original_amount, 'converted_amount', e.converted_amount,
                'split_type', e.split_type, 'calculation_profile_id', e.calculation_profile_id,
@@ -290,7 +292,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
         .prepare(
           `UPDATE expenses SET title = ?, description = ?, paid_by = ?, currency = ?,
              original_amount = ?, converted_amount = ?, expense_date = ?, expense_time = ?,
-             split_type = ?, updated_at = ?, version = version + 1
+             split_type = ?, category_id = ?, updated_at = ?, version = version + 1
            WHERE id = ? AND group_id = ? AND status = 'ACTIVE' AND version = ?
              AND EXISTS (SELECT 1 FROM expense_revisions WHERE id = ?)`,
         )
@@ -304,6 +306,7 @@ export class D1ExpenseRepository implements ExpenseRepository {
           toIsoDate(expense.expenseDate),
           expense.expenseTime,
           expense.splitType,
+          expense.categoryId,
           updatedAt,
           expenseId,
           groupId,
@@ -382,6 +385,7 @@ function toExpense(rows: ExpenseShareRow[]): Expense {
     groupId: GroupId.fromString(row.group_id),
     title: row.title,
     description: row.description,
+    categoryId: row.category_id,
     paidBy: UserId.fromString(row.paid_by),
     amount: Money.parse(row.original_amount, row.currency),
     exchangeRate: row.exchange_rate,

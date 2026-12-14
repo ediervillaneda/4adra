@@ -10,8 +10,9 @@ import {
   signal,
 } from '@angular/core';
 import { ExpensesService } from '../../../core/expenses/expenses.service';
-import { Expense, GroupMember, GroupSummary } from '../../../shared/api';
+import { Category, Expense, GroupMember, GroupSummary } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
+import { CategoriesService } from '../../../core/categories/categories.service';
 import { SHEET_DIALOG } from '../../../shared/sheet';
 import { formatExpenseDateTime, formatMonthYear, formatMoney } from '../../../shared/money-format';
 import { MatFormFieldModule } from '@angular/material/form-field';
@@ -120,6 +121,23 @@ const MAX_PARTICIPANT_AVATARS = 4;
                 }
               </select>
             </mat-form-field>
+            <mat-form-field appearance="outline" class="wide">
+              <mat-label>{{ texts.expenses.filterCategory }}</mat-label>
+              <select
+                matNativeControl
+                data-testid="filter-category"
+                (change)="update({ categoryId: valueOf($event) })"
+              >
+                <option value="" [selected]="filters().categoryId === ''">
+                  {{ texts.expenses.anyCategory }}
+                </option>
+                @for (category of categories(); track category.id) {
+                  <option [value]="category.id" [selected]="filters().categoryId === category.id">
+                    {{ category.icon }} {{ category.name }}
+                  </option>
+                }
+              </select>
+            </mat-form-field>
             <div class="filter-actions">
               <button mat-button type="button" data-testid="clear-filters" (click)="clearFilters()">
                 {{ texts.expenses.clearFilters }}
@@ -183,9 +201,14 @@ const MAX_PARTICIPANT_AVATARS = 4;
                   }
                 </span>
                 <span matListItemTitle data-testid="expense-title">{{ expense.title }}</span>
-                <span matListItemLine class="when" data-testid="expense-date">{{
-                  dateOf(expense)
-                }}</span>
+                <span matListItemLine class="when">
+                  <span data-testid="expense-date">{{ dateOf(expense) }}</span>
+                  @if (categoryOf(expense); as category) {
+                    <span data-testid="expense-category">
+                      · {{ category.icon }} {{ category.name }}</span
+                    >
+                  }
+                </span>
                 <span matListItemLine data-testid="expense-payer">{{ payerOf(expense) }}</span>
                 <span matListItemMeta class="meta">
                   <span class="meta-inner">
@@ -346,6 +369,8 @@ export class ExpenseListComponent implements OnInit {
   readonly changed = output();
   private readonly dialog = inject(MatDialog);
   private readonly expensesService = inject(ExpensesService);
+  private readonly categoriesService = inject(CategoriesService);
+  protected readonly categories = this.categoriesService.categories;
   private readonly pendingTasks = inject(PendingTasks);
   protected readonly texts = TEXTS;
   protected readonly expenses = signal<Expense[] | null>(null);
@@ -363,6 +388,7 @@ export class ExpenseListComponent implements OnInit {
 
   ngOnInit(): void {
     // PendingTasks: whenStable (app y pruebas) espera a que lleguen los gastos.
+    void this.categoriesService.load();
     this.load();
   }
 
@@ -424,6 +450,10 @@ export class ExpenseListComponent implements OnInit {
 
   protected amountOf(expense: Expense): string {
     return formatMoney(expense.originalAmount, expense.currency);
+  }
+
+  protected categoryOf(expense: Expense): Category | undefined {
+    return this.categories().find(({ id }) => id === expense.categoryId);
   }
 
   protected dateOf(expense: Expense): string {

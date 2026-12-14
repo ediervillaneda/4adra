@@ -14,6 +14,7 @@ export interface ExpenseProps {
   groupId: GroupId;
   title: string;
   description: string | null;
+  categoryId: string | null;
   paidBy: UserId;
   amount: Money;
   exchangeRate: string;
@@ -88,6 +89,10 @@ export class Expense {
     return this.props.description;
   }
 
+  get categoryId(): string | null {
+    return this.props.categoryId;
+  }
+
   get paidBy(): UserId {
     return this.props.paidBy;
   }
@@ -147,6 +152,7 @@ function expenseFields(
   ExpenseProps,
   | 'title'
   | 'description'
+  | 'categoryId'
   | 'paidBy'
   | 'amount'
   | 'expenseDate'
@@ -157,6 +163,7 @@ function expenseFields(
   return {
     title: data.title,
     description: data.description,
+    categoryId: data.categoryId,
     paidBy: data.paidBy,
     amount: data.amount,
     expenseDate: data.expenseDate,

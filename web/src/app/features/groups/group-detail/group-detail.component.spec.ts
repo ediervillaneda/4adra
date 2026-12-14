@@ -1,4 +1,6 @@
 import { BalancesService } from '../../../core/balances/balances.service';
+import { CategoriesService } from '../../../core/categories/categories.service';
+import { FAKE_CATEGORIES } from '../../../core/categories/categories.fixtures';
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
 import { TestBed, ComponentFixture } from '@angular/core/testing';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
@@ -93,6 +95,7 @@ function render(userId: string | null = 'usr_otro'): ComponentFixture<GroupDetai
   TestBed.configureTestingModule({
     imports: [GroupDetailComponent],
     providers: [
+      { provide: CategoriesService, useValue: FAKE_CATEGORIES },
       provideRouter([]),
       { provide: MAT_DIALOG_DATA, useValue: confirmDialogData },
       { provide: MatDialogRef, useValue: { close: closeDialog } },

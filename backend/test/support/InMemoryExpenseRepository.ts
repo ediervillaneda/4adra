@@ -38,6 +38,7 @@ export class InMemoryExpenseRepository implements ExpenseRepository {
       groupId: expense.groupId,
       title: expense.title,
       description: expense.description,
+      categoryId: expense.categoryId,
       paidBy: expense.paidBy,
       amount: expense.amount,
       exchangeRate: expense.exchangeRate,

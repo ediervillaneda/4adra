@@ -1,4 +1,6 @@
 import { describe, it, expect, vi } from 'vitest';
+import { CategoriesService } from '../../../core/categories/categories.service';
+import { FAKE_CATEGORIES } from '../../../core/categories/categories.fixtures';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -25,6 +27,7 @@ function expense(
     groupId: 'grp_casa',
     title: 'Mercado',
     description: 'Para la semana',
+    categoryId: null,
     paidBy,
     originalAmount: '100',
     currency: 'COP',
@@ -60,6 +63,7 @@ async function render(
   TestBed.configureTestingModule({
     imports: [ExpenseDetailComponent],
     providers: [
+      { provide: CategoriesService, useValue: FAKE_CATEGORIES },
       provideRouter([]),
       provideHttpClient(),
       provideHttpClientTesting(),

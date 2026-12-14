@@ -1,4 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
+import { CategoriesService } from '../../../core/categories/categories.service';
+import { FAKE_CATEGORIES } from '../../../core/categories/categories.fixtures';
 import { signal } from '@angular/core';
 import { HttpErrorResponse, provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -51,6 +53,7 @@ async function render(
   TestBed.configureTestingModule({
     imports: [CreateExpenseComponent],
     providers: [
+      { provide: CategoriesService, useValue: FAKE_CATEGORIES },
       provideRouter([]),
       {
         provide: ActivatedRoute,
@@ -763,3 +766,38 @@ function typeShare(
   element.dispatchEvent(new Event('input'));
   fixture.detectChanges();
 }
+
+describe('categoría del gasto', () => {
+  it('shouldOfferTheCatalogAndSendTheChosenCategory', async () => {
+    TestBed.resetTestingModule();
+    const fakes: Fakes = {
+      createExpense: vi.fn(() => Promise.resolve({ id: 'exp_1' })),
+      navigate: vi.fn<Router['navigate']>(() => Promise.resolve(true)),
+    };
+    const fixture = await render(fakes);
+    const trigger = (fixture.nativeElement as HTMLElement).querySelector<HTMLButtonElement>(
+      '[data-testid="category"]',
+    )!;
+    trigger.click();
+    await fixture.whenStable();
+    const options = [...document.querySelectorAll<HTMLButtonElement>('[role="menuitemradio"]')];
+    const labels = options.map((option) =>
+      option.querySelector('.option')!.firstChild!.textContent!.trim(),
+    );
+    expect(labels).toEqual(['∅ Sin categoría', '🛒 Mercado', '🚕 Taxis y Uber']);
+    type(fixture, 'title', 'Viaje');
+    type(fixture, 'amount', '100');
+    options[2]!.click();
+    fixture.detectChanges();
+    expect(trigger.textContent).toContain('🚕');
+    expect(trigger.textContent).not.toContain('Taxis');
+
+    await submit(fixture);
+
+    expect(fakes.createExpense).toHaveBeenCalledWith(
+      'grp_casa',
+      expect.objectContaining({ categoryId: 'taxi' }),
+      expect.any(String),
+    );
+  });
+});

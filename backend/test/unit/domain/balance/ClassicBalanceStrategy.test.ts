@@ -24,6 +24,7 @@ function expense(
     {
       title: 'Gasto',
       description: null,
+      categoryId: null,
       paidBy: id(paidBy),
       amount: Money.parsePositive(amount, currency),
       expenseDate: NOW,

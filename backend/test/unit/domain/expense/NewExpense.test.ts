@@ -16,6 +16,7 @@ function validBody(overrides: Record<string, unknown> = {}): Record<string, unkn
   return {
     title: '  Mercado  ',
     description: '   ',
+    categoryId: null,
     paidBy: 'user-a',
     amount: '150000',
     currency: 'COP',

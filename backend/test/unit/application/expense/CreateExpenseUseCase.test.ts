@@ -57,6 +57,7 @@ describe('CreateExpenseUseCase', () => {
       groupId: 'grp_casa',
       title: 'Mercado',
       description: null,
+      categoryId: null,
       paidBy: 'usr_juan',
       originalAmount: '100',
       currency: 'COP',
