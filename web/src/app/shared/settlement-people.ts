@@ -13,7 +13,9 @@ export function settlementPeople(
     ...balances.map(({ userId }) => userId),
     ...payments.flatMap(({ fromUser, toUser }) => [fromUser, toUser]),
   ];
-  const former = [...new Set(userIds)].filter((id) => !active.has(id)).sort();
+  const former = [...new Set(userIds)]
+    .filter((id) => !active.has(id))
+    .sort((left, right) => (left < right ? -1 : Number(left > right)));
   return [
     ...members,
     ...former.map((userId, index) => ({

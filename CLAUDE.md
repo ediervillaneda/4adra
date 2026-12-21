@@ -52,6 +52,18 @@ npm run build                    # → web/dist/web/browser (los Static Assets d
 Si `wrangler dev` deja de responder, revisa que no queden instancias anteriores vivas en el puerto 8787.
 
 
+## CI local en Forgejo (con SonarQube)
+
+Además de GitHub, el repo se espeja en el Forgejo de casa (`origin` = `git.vn-casa.lan`, `github` = GitHub). Allí el CI corre en un runner propio, y el análisis estático en SonarQube.
+
+- **Workflow:** `.forgejo/workflows/ci.yml`. Si existe `.forgejo/workflows/`, Forgejo **ignora `.github/workflows/`**, así que ese archivo reemplaza a `backend.yml` y `web.yml` (mismos pasos, en un solo job) y añade Sonar. `deploy-cloudflare.yml`, `release.yml` y `main-pr-source.yml` son solo de GitHub (ver `docs/Workflows.md`). **Al cambiar los pasos de `backend.yml` o `web.yml`, repite el cambio en `ci.yml`.**
+- **Disparadores:** `pull_request` y `push` a `main` y `develop`. Un PR genera un run (sin Sonar) y su fusión en `develop` genera otro (con Sonar), así que verás dos runs de `ci.yml` por cambio.
+- **Runner:** etiqueta `node24` (imagen `node:24`, igual que los `.nvmrc`). Corre en el PC del autor como contenedor Docker; si está apagado, los jobs quedan en cola.
+- **SonarQube Community:** analiza **una sola rama** y no analiza PRs, por eso el paso solo corre en push a `develop` (`sonar.qualitygate.wait=true`: si el quality gate falla, falla el job). Proyecto `4adra`, configuración en `sonar-project.properties` (`backend/src` y `web/src`). El token va en el secreto `SONAR_TOKEN` del repo en Forgejo y nunca en el repo.
+- **Cobertura hacia Sonar:** los umbrales de Vitest no cambian. El workflow pide el reporte `lcov` por línea de comandos (los configs solo emiten html/clover) y reescribe sus rutas relativas (`SF:src/...`) con el prefijo `backend/` o `web/` para que Sonar las encuentre desde la raíz. Rutas: `backend/coverage/lcov.info` y `web/coverage/web/lcov.info`.
+- **Qué hace falta fuera del repo:** Acciones activadas en el repo de Forgejo y el stack Docker del runner y de SonarQube levantados (vive fuera de este repo, en la carpeta `docker/ci` del PC del autor).
+- **Probar el pipeline sin esperar al runner:** ejecuta en `node:24` los mismos comandos del workflow sobre una copia limpia. No lances dos ejecuciones sobre la misma carpeta: chocan en `coverage/` y dan fallos falsos de cobertura.
+
 ## Flujo de trabajo (regla principal)
 
 Todo trabajo nuevo sigue tres pasos, en orden y sin saltarse ninguno:

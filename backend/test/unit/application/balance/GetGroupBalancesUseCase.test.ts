@@ -2,7 +2,10 @@ import { GetSettlementSuggestionsUseCase } from '../../../../src/application/bal
 import { MinimumTransactionsStrategy } from '../../../../src/domain/settlement/MinimumTransactionsStrategy';
 import { ClassicBalanceStrategy } from '../../../../src/domain/balance/ClassicBalanceStrategy';
 import { describe, it, expect } from 'vitest';
-import { GetGroupBalancesUseCase } from '../../../../src/application/balance/GetGroupBalancesUseCase';
+import {
+  balanceRevision,
+  GetGroupBalancesUseCase,
+} from '../../../../src/application/balance/GetGroupBalancesUseCase';
 import { CreateExpenseUseCase } from '../../../../src/application/expense/CreateExpenseUseCase';
 import { GroupId } from '../../../../src/domain/group/GroupId';
 import { Settlement } from '../../../../src/domain/settlement/Settlement';
@@ -97,6 +100,33 @@ describe('GetGroupBalancesUseCase', () => {
 
     await expect(getBalances.execute({ actor: juan, groupId: 'grp_casa' })).rejects.toMatchObject({
       code: 'GROUP_NOT_FOUND',
+    });
+  });
+});
+
+describe('balanceRevision', () => {
+  it('shouldOrderExpensesAndConfirmedSettlementsByIdAndIgnoreTheRest', () => {
+    const expense = (id: string, version: number): unknown => ({
+      id: { toString: (): string => id },
+      version,
+    });
+    const settlement = (id: string, status: string): unknown => ({ id, status });
+    const snapshot = {
+      expenses: [expense('exp_b', 2), expense('exp_c', 1), expense('exp_a', 3)],
+      settlements: [
+        settlement('set_b', 'CONFIRMED'),
+        settlement('set_x', 'PENDING'),
+        settlement('set_a', 'CONFIRMED'),
+      ],
+    } as unknown as Parameters<typeof balanceRevision>[0];
+
+    expect(balanceRevision(snapshot)).toEqual({
+      expenses: [
+        ['exp_a', 3],
+        ['exp_b', 2],
+        ['exp_c', 1],
+      ],
+      confirmedSettlements: ['set_a', 'set_b'],
     });
   });
 });

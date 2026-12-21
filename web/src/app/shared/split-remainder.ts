@@ -47,5 +47,14 @@ export function percentRemainder(parts: readonly string[]): SplitRemainder | nul
   // Cualquier moneda con dos decimales sirve para contar centésimas.
   const remainder = splitRemainder('100', parts, 'USD');
   // "40.00" → "40", "0.50" → "0.5".
-  return remainder && { ...remainder, amount: remainder.amount.replace(/\.?0+$/, '') };
+  return remainder && { ...remainder, amount: withoutTrailingZeros(remainder.amount) };
+}
+
+/** "40.00" → "40", "0.50" → "0.5". Recibe siempre un monto con decimales (USD, dos cifras). */
+function withoutTrailingZeros(amount: string): string {
+  let end = amount.length;
+  while (amount[end - 1] === '0') {
+    end -= 1;
+  }
+  return amount.slice(0, end).replace(/\.$/, '');
 }

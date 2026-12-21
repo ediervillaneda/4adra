@@ -22,7 +22,8 @@ export class Percentage {
   /** Decimal sin ceros de más: "60", "33.5". */
   toString(): string {
     const whole = (this.hundredths / 100n).toString();
-    const fraction = (this.hundredths % 100n).toString().padStart(2, '0').replace(/0+$/, '');
+    const hundredthsDigits = (this.hundredths % 100n).toString().padStart(2, '0');
+    const fraction = hundredthsDigits === '00' ? '' : hundredthsDigits.replace(/0$/, '');
     return fraction === '' ? whole : `${whole}.${fraction}`;
   }
 }
