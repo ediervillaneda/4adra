@@ -1,9 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  PendingTasks,
   computed,
   inject,
+  OnInit,
+  PendingTasks,
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -191,7 +192,7 @@ export type ExpenseDetailResult = 'deleted';
   ],
   host: { '[class.in-dialog]': 'dialogRef !== null' },
 })
-export class ExpenseDetailComponent {
+export class ExpenseDetailComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -220,7 +221,7 @@ export class ExpenseDetailComponent {
       : undefined;
   });
 
-  constructor() {
+  ngOnInit(): void {
     void this.categoriesService.load();
     // PendingTasks: whenStable (app y pruebas) espera a que llegue el gasto.
     void this.pendingTasks.run(() => this.load());

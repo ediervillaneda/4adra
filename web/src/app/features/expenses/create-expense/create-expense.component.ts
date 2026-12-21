@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, PendingTasks, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  inject,
+  OnInit,
+  PendingTasks,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { merge } from 'rxjs';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -290,7 +297,7 @@ interface ExpensePerson {
   ],
   host: { '[class.in-dialog]': 'dialogRef !== null' },
 })
-export class CreateExpenseComponent {
+export class CreateExpenseComponent implements OnInit {
   private readonly groupsService = inject(GroupsService);
   private readonly expensesService = inject(ExpensesService);
   private readonly toast = inject(ToastService);
@@ -380,6 +387,9 @@ export class CreateExpenseComponent {
         this.sharesStale.set(true);
         this.form.controls.participants.updateValueAndValidity({ emitEvent: false });
       });
+  }
+
+  ngOnInit(): void {
     void this.categoriesService.load();
     void this.pendingTasks.run(() => this.load());
   }
