@@ -12,6 +12,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 
 ## Checklist
 
+> **Reordenado el 2026-12-21.** Salieron de esta fase tres puntos: el `CurrencyConverter` con tasa congelada pasó a la Fase 2 (multi-moneda); el adaptador de adjuntos en R2 pasó a la Fase 3, donde el roadmap ubica los adjuntos; y `D1MembershipRepository` y `D1BalanceRepository` no se harán, porque las membresías van en `D1GroupRepository` y el balance se calcula en cada consulta (ADR-020).
+
 ### Dominio (100 % cobertura exigida por `docs/TestingGuide.md`)
 
 - [x] Value objects: `Money`, `Percentage`, `CurrencyCode`, `Email`, `UserId`, `GroupId`, `ExpenseId` (`docs/domain/Money.md`, `docs/domain/Currency.md`).
@@ -19,7 +21,6 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `SplitStrategy`: `Equal`, `ExactAmount`, `Percentage`, `Shares` — con residuales deterministas por `UserId` ascendente (`docs/Algorithms.md`).
 - [x] `BalanceCalculator` (estrategia `Classic`): `Σ Pagado = Σ Consumido`, `Σ Balance = 0`, idempotente (`docs/domain/Balance.md`). — `ClassicBalanceStrategy`.
 - [x] `SettlementStrategy` con `MinimumTransactions` (greedy determinista) (`docs/Algorithms.md`).
-- [ ] `CurrencyConverter` con estrategia `HistoricRate` (tasa congelada por gasto). — Sin implementar: hoy todo va en la moneda base del grupo.
 - [ ] `RoundingStrategy` `HalfEven` por defecto.
 - [x] Errores de dominio específicos: `GroupNotFoundException`, `ExpenseNotFoundException`, `PermissionDeniedException`, `CurrencyMismatchException`, `InvalidSplitException` (`docs/Architecture.md`).
 
@@ -42,7 +43,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] Registro, listado y confirmación de pagos pendientes (pieza 4, historia #2).
 - [x] Cancelación y rechazo de pagos pendientes, con control de versión, idempotencia y auditoría (pieza 4, historia #3).
 - [x] `UpdateProfile` (`GET/PATCH /me`).
-- [ ] Idempotencia vía `Idempotency-Key` en las mutaciones que la requieren (`docs/Security.md`, `docs/ApiSpecification.md`). — Hecha en gastos y liquidaciones; el resto de mutaciones no se ha revisado.
+- [ ] Idempotencia vía `Idempotency-Key` en las mutaciones que la requieren (`docs/Security.md`, `docs/ApiSpecification.md`). — Hecha en crear y editar gasto, en liquidaciones y en crear grupo (0.13.0). Falta revisar qué otras mutaciones la necesitan; archivar ya responde igual si se repite, y salir de un grupo, invitar, cambiar rol y remover no se han revisado.
 
 ### Infraestructura (≥80 % cobertura)
 
@@ -52,10 +53,8 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `D1InviteLinkRepository` (migración `0005_invite_links`; solo el hash del código; reemplazar el enlace anterior y crear el nuevo en un solo `db.batch`).
 - [x] `D1ExpenseRepository` guarda el gasto, su reparto y, al editar, la revisión anterior en un solo `db.batch` (migración `0009`).
 - [x] `D1SettlementRepository` persiste pagos y aplica transiciones condicionales con auditoría en el mismo batch (migraciones `0010` y `0011`).
-- [ ] `D1MembershipRepository`, `D1BalanceRepository`, con sus migraciones SQL (`docs/examples/D1Schema.sql`). — No existen: las membresías van en `D1GroupRepository` y el balance se calcula (ADR-020).
 - [x] ~~IDs deterministas `{groupId}_{userId}` para `groupMembers` (ADR-010)~~: en D1 lo reemplaza `UNIQUE (group_id, user_id)` en `group_members`.
 - [x] `BetterAuthAuthenticationProvider` (sesión por cookie, Google) — Fase 0.
-- [ ] Adaptador de adjuntos en R2 (binding del Worker) con URL firmada de 15 minutos (ADR-011).
 - [ ] Índices de `DatabaseSchema.md` creados en las migraciones correspondientes.
 
 ### Presentation / API (≥70 % cobertura)

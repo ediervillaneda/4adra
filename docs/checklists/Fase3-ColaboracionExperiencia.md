@@ -21,7 +21,8 @@ Facilitar el uso cotidiano entre participantes: adjuntos, comentarios, notificac
 
 ### Backend
 
-- [ ] Endpoints y casos de uso de adjuntos ya cubiertos en Fase 1 (`upload-url`, eliminar) — validar límites reales (10 MB, 5 por gasto, tipos permitidos — ADR-011) en producción.
+- [ ] Adaptador de adjuntos en R2 (binding del Worker) con URL firmada de 15 minutos (ADR-011). — Viene de la Fase 1: no existe, no hay binding R2 en `wrangler.jsonc`.
+- [ ] Endpoints y casos de uso de adjuntos (`upload-url`, eliminar) — validar límites reales (10 MB, 5 por gasto, tipos permitidos — ADR-011) en producción.
 - [ ] Casos de uso de comentarios (una vez especificados arriba).
 - [ ] Envío de notificaciones vía Web Push desde el Worker (`ctx.waitUntil`) para: invitaciones, gastos, liquidaciones, cambios de rol, archivado (`docs/domain/Events.md`).
 - [ ] Filtros de búsqueda de gastos ya cubiertos parcialmente en `GET /groups/{groupId}/expenses` (Fase 1); ampliar si el dashboard requiere agregaciones nuevas.
