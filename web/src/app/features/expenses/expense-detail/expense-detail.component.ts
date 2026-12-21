@@ -19,6 +19,7 @@ import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.s
 import { Expense, GroupMember } from '../../../shared/api';
 import { formatExpenseDateTime, formatMoney } from '../../../shared/money-format';
 import { TEXTS } from '../../../shared/texts';
+import { LoadStateComponent } from '../../../shared/load-state.component';
 import { confirmDeleteExpense } from '../confirm-delete-expense';
 import { CategoriesService } from '../../../core/categories/categories.service';
 import { SHEET_STYLES } from '../../../shared/sheet';
@@ -52,7 +53,7 @@ export type ExpenseDetailResult = 'deleted';
 /** Detalle de un gasto (historia #4 de la pieza 3): quién pagó y cuánto le toca a cada uno. */
 @Component({
   selector: 'app-expense-detail',
-  imports: [RouterLink, MatButtonModule, MatIconModule],
+  imports: [LoadStateComponent, RouterLink, MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let current = state();
@@ -159,7 +160,7 @@ export type ExpenseDetailResult = 'deleted';
         }
       }
       @case ('error') {
-        <p data-testid="detail-error" role="alert">{{ texts.errors.generic }}</p>
+        <app-load-state data-testid="detail-error" [failed]="true" (retry)="retry()" />
       }
     }
   `,
@@ -244,6 +245,11 @@ export class ExpenseDetailComponent implements OnInit {
           void this.pendingTasks.run(() => this.router.navigate(['/grupos', this.groupId]));
         }
       });
+  }
+
+  protected retry(): void {
+    this.state.set({ status: 'loading' });
+    void this.pendingTasks.run(() => this.load());
   }
 
   private async load(): Promise<void> {

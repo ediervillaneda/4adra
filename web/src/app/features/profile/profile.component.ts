@@ -27,6 +27,7 @@ import {
 } from '../../shared/api';
 import { ToastService } from '../../shared/toast.service';
 import { TEXTS } from '../../shared/texts';
+import { LoadStateComponent } from '../../shared/load-state.component';
 
 type ProfileField = keyof ProfileChanges;
 type LoadState = 'loading' | 'content' | 'error';
@@ -37,6 +38,7 @@ const ALL_TIME_ZONES: readonly string[] = Intl.supportedValuesOf('timeZone');
 @Component({
   selector: 'app-profile',
   imports: [
+    LoadStateComponent,
     ReactiveFormsModule,
     RouterLink,
     MatAutocompleteModule,
@@ -136,6 +138,11 @@ export class ProfileComponent implements OnInit {
 
   protected signOut(): void {
     void this.auth.signOut();
+  }
+
+  protected retry(): void {
+    this.state.set('loading');
+    void this.load();
   }
 
   private async load(): Promise<void> {

@@ -105,4 +105,28 @@ describe('JoinGroupComponent', () => {
       expect(element.querySelector('[data-testid="join-group"]')).toBeNull();
     },
   );
+
+  it('joinPageShouldReloadTheLinkWhenRetryIsPressed', async () => {
+    const fixture = render();
+    http
+      .expectOne('/api/v1/invite-links/codigo-1')
+      .flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'x' }, ...META },
+        { status: 500, statusText: 'Error' },
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('[data-testid="retry"]')!.click();
+    http.expectOne('/api/v1/invite-links/codigo-1').flush({
+      data: { groupId: 'grp_casa', groupName: 'Casa', expiresAt: '2026-11-20T12:00:00.000Z' },
+      ...META,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-testid="retry"]')).toBeNull();
+    expect(element.textContent).toContain('Casa');
+  });
 });

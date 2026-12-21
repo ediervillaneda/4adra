@@ -5,7 +5,7 @@
     <p>{{ texts.loading }}</p>
   }
   @case ('error') {
-    <p role="alert">{{ texts.errors.generic }}</p>
+    <app-load-state [failed]="true" (retry)="retry()" />
   }
   @case ('content') {
     @if (profile(); as current) {

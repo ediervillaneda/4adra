@@ -368,4 +368,23 @@ describe('HomeComponent', () => {
     expect(element.querySelector('[data-testid="archived-section"]')).toBeNull();
     expect(element.textContent).not.toContain('Archivados');
   });
+
+  it('homeShouldRetryLoadingInvitationsAfterAFailure', async () => {
+    let attempts = 0;
+    const element = await render({
+      listMyInvitations: () => {
+        attempts += 1;
+        return attempts === 1
+          ? Promise.reject(new Error('offline'))
+          : Promise.resolve([invitationOf({})]);
+      },
+    });
+
+    expect(element.textContent).toContain('No se pudieron cargar tus invitaciones.');
+    await click(element, 'retry-invitations');
+
+    expect(element.textContent).not.toContain('No se pudieron cargar tus invitaciones.');
+    expect(element.querySelector('[data-testid="invitation-item"]')).not.toBeNull();
+    expect(attempts).toBe(2);
+  });
 });

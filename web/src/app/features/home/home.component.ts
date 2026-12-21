@@ -40,6 +40,14 @@ import { TEXTS } from '../../shared/texts';
     <h1>{{ greeting() }}</h1>
     @if (invitationsLoadFailed()) {
       <p class="answer-error" role="alert">{{ texts.home.invitationsLoadError }}</p>
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="retry-invitations"
+        (click)="retryInvitations()"
+      >
+        {{ texts.settlements.retry }}
+      </button>
     }
     @if (invitations().length > 0) {
       <section data-testid="invitations-section">
@@ -268,6 +276,11 @@ export class HomeComponent implements OnInit {
     if (answer === 'accept') {
       await this.loadGroups();
     }
+  }
+
+  protected retryInvitations(): void {
+    this.invitationsLoadFailed.set(false);
+    void this.pendingTasks.run(() => this.loadInvitations());
   }
 
   private async loadInvitations(): Promise<void> {
