@@ -7,6 +7,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { ExpenseListComponent } from '../../expenses/expense-list/expense-list.component';
 import { DeletedExpensesComponent } from '../../expenses/deleted-expenses/deleted-expenses.component';
 import { SettlementListComponent } from '../../settlements/settlement-list.component';
+import { GroupRulesComponent } from '../group-rules/group-rules.component';
 import { BalanceListComponent } from '../../balances/balance-list/balance-list.component';
 import { MatDialog } from '@angular/material/dialog';
 import { InviteMemberComponent } from '../invite-member/invite-member.component';
@@ -57,6 +58,7 @@ type DetailState =
     DeletedExpensesComponent,
     BalanceListComponent,
     SettlementListComponent,
+    GroupRulesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -199,6 +201,17 @@ type DetailState =
                 }
               </mat-list>
             </mat-tab>
+            @if (rulesTabVisible) {
+              <!-- Solo el engranaje; el nombre "Reglas" queda como etiqueta accesible. -->
+              <mat-tab [aria-label]="texts.rules.tabTitle">
+                <ng-template mat-tab-label>
+                  <mat-icon aria-hidden="true">settings</mat-icon>
+                </ng-template>
+                <ng-template matTabContent>
+                  <app-group-rules [group]="content.group" />
+                </ng-template>
+              </mat-tab>
+            }
             @if (canWriteExpenses(content.group)) {
               <!-- Solo el icono: quien puede escribir gastos puede ver y restaurar los eliminados. -->
               <mat-tab [aria-label]="texts.expenses.deletedTitle">
@@ -310,6 +323,8 @@ export class GroupDetailComponent {
   private readonly dialog = inject(MatDialog);
   private readonly groupId = inject(ActivatedRoute).snapshot.paramMap.get('groupId') ?? '';
   protected readonly texts = TEXTS;
+  /** Oculta mientras no haya nada que cambiar: se muestra con la historia #3 de la Fase 2 (activar un perfil). */
+  protected readonly rulesTabVisible = false;
   protected readonly state = signal<DetailState>({ status: 'loading' });
   private readonly pendingTasks = inject(PendingTasks);
   protected readonly currentProfile = inject(CurrentProfileStore);

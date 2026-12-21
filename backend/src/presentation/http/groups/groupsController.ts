@@ -2,6 +2,7 @@ import { Handler } from 'hono';
 import { AppEnv } from '../AppEnv';
 import { CreateGroupUseCase } from '../../../application/group/CreateGroupUseCase';
 import { ListMyGroupsUseCase } from '../../../application/group/ListMyGroupsUseCase';
+import { GetGroupCalculationProfileUseCase } from '../../../application/group/GetGroupCalculationProfileUseCase';
 import { GetGroupUseCase } from '../../../application/group/GetGroupUseCase';
 import { ListGroupMembersUseCase } from '../../../application/group/ListGroupMembersUseCase';
 import { ChangeMemberRoleUseCase } from '../../../application/group/ChangeMemberRoleUseCase';
@@ -31,6 +32,18 @@ export function createGetGroupHandler(
   return async (c) => {
     const group = await useCase.execute({ actor: c.get('actor'), groupId: c.req.param('groupId') });
     return c.json(successEnvelope(group, c.get('requestId')), 200);
+  };
+}
+
+export function createGetGroupCalculationProfileHandler(
+  useCase: GetGroupCalculationProfileUseCase,
+): Handler<AppEnv, '/v1/groups/:groupId/calculation-profile'> {
+  return async (c) => {
+    const profile = await useCase.execute({
+      actor: c.get('actor'),
+      groupId: c.req.param('groupId'),
+    });
+    return c.json(successEnvelope(profile, c.get('requestId')), 200);
   };
 }
 

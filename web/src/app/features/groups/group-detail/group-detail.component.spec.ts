@@ -273,6 +273,24 @@ describe('GroupDetailComponent', () => {
     },
   );
 
+  it.each([
+    ['OWNER', 'ACTIVE'],
+    ['READ_ONLY', 'ARCHIVED'],
+  ] as const)(
+    // Se mostrará cuando se pueda cambiar de perfil (historia #3 de la Fase 2).
+    'shouldNotOfferTheRulesTabWhileThereIsNothingToChangeFor%sInA%sGroup',
+    async (role, status) => {
+      const element = await respondWithCasa(render(), role, status);
+
+      const tabs = Array.from(element.querySelectorAll('[role="tab"]'));
+
+      expect(tabs.some((tab) => tab.getAttribute('aria-label') === TEXTS.rules.tabTitle)).toBe(
+        false,
+      );
+      http.expectNone('/api/v1/groups/grp_casa/calculation-profile');
+    },
+  );
+
   it('shouldLoadTheDeletedExpensesOnlyWhenTheirTabIsOpened', async () => {
     const fixture = render();
     await respondWithCasa(fixture, 'OWNER');

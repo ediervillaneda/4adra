@@ -32,12 +32,12 @@ Diferenciar el producto con cálculos extensibles y reproducibles: `CalculationE
 
 ### PWA
 
-- [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 2 — Motor configurable" (perfil de cálculo del grupo, simulación de perfiles, paso `Custom` en crear/editar gasto). — Sin empezar: las pantallas están especificadas pero no existen, y dependen de los endpoints de abajo.
+- [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 2 — Motor configurable" (perfil de cálculo del grupo, simulación de perfiles, paso `Custom` en crear/editar gasto). — En curso: la pestaña de reglas (un engranaje) muestra el perfil activo en solo lectura (historia #1), pero está oculta hasta la historia #3. Faltan activar un perfil, simular y `Custom`.
 
 ### Aplicación / API
 
-- [ ] `PUT /groups/{groupId}/calculation-profile` completamente funcional con validación de perfil publicado y compatible. — No existe ninguna ruta de perfiles.
-- [ ] `GET /calculation-profiles` y `GET /calculation-profiles/{profileId}` sirviendo el catálogo real (no solo el `default-v1`). — No existen. La tabla solo tiene `default` v1 y la UI especifica además `GET /groups/{groupId}/calculation-profile`.
+- [ ] `PUT /groups/{groupId}/calculation-profile` completamente funcional con validación de perfil publicado y compatible. — No existe. Solo hay la lectura `GET /groups/{groupId}/calculation-profile` (historia #1).
+- [ ] `GET /calculation-profiles` y `GET /calculation-profiles/{profileId}` sirviendo el catálogo real (no solo el `default-v1`). — No existen. La tabla solo tiene `default` v1. Sí existe `GET /groups/{groupId}/calculation-profile` (historia #1, solo lectura, sin fecha de activación) con `D1CalculationProfileRepository`.
 - [ ] Simulaciones de perfil en `GET /groups/{groupId}/settlement-suggestions?profileId=...` sin persistir cambios (`docs/api/Balances.md`). — Existe `GET .../settlement-suggestions` con la estrategia fija, sin el parámetro `profileId`.
 - [ ] Concurrencia: `If-Match`/transacciones para activar perfil y confirmar liquidaciones bajo carga concurrente. — La parte de liquidaciones ya está: confirmar exige `If-Match` y D1 revalida el balance en la misma escritura. Falta la de activar un perfil.
 

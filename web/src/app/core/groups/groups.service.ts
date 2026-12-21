@@ -4,6 +4,7 @@ import { firstValueFrom } from 'rxjs';
 import {
   ApiErrorEnvelope,
   ApiSuccessEnvelope,
+  CalculationProfile,
   GroupMember,
   GroupSummary,
   Invitation,
@@ -116,6 +117,19 @@ export class GroupsService {
     try {
       const response = await firstValueFrom(
         this.http.get<ApiSuccessEnvelope<GroupSummary>>(`/api/v1/groups/${groupId}`),
+      );
+      return response.data;
+    } catch (error) {
+      throw toGroupNotFound(error);
+    }
+  }
+
+  async getCalculationProfile(groupId: string): Promise<CalculationProfile> {
+    try {
+      const response = await firstValueFrom(
+        this.http.get<ApiSuccessEnvelope<CalculationProfile>>(
+          `/api/v1/groups/${encodeURIComponent(groupId)}/calculation-profile`,
+        ),
       );
       return response.data;
     } catch (error) {

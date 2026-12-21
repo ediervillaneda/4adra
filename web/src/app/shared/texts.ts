@@ -151,6 +151,22 @@ export const TEXTS = {
       unknown: 'Valor inválido.',
     } as Record<string, string>,
   },
+  rules: {
+    tabTitle: 'Reglas',
+    profile: (name: string, version: number) => `${name} · versión ${version}`,
+    splitTitle: 'Cómo se reparte',
+    settlementTitle: 'Cómo se sugieren los pagos',
+    roundingTitle: 'Cómo se redondea',
+    split: {
+      EQUAL: 'Por defecto, en partes iguales; cada gasto puede usar otro reparto',
+    } as Record<string, string>,
+    settlement: {
+      MINIMUM_TRANSACTIONS: 'Con las menos transferencias posibles',
+    } as Record<string, string>,
+    rounding: {
+      HALF_EVEN: 'Al par más cercano: si queda justo a la mitad, se redondea al número par',
+    } as Record<string, string>,
+  },
   balances: {
     tabTitle: 'Balances',
     empty: 'Todavía no hay gastos que repartir',
