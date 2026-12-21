@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest';
 import { CategoriesService } from '../../../core/categories/categories.service';
 import { FAKE_CATEGORIES } from '../../../core/categories/categories.fixtures';
+import { ApplicationRef } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideHttpClient } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
@@ -293,7 +294,9 @@ describe('ExpenseDetailComponent', () => {
   it('shouldShowTheGenericErrorOnOtherFailures', async () => {
     const element = await render(failing(500));
 
-    expect(text(element.querySelector('[data-testid="detail-error"]'))).toBe(TEXTS.errors.generic);
+    expect(text(element.querySelector('[data-testid="detail-error"]'))).toContain(
+      TEXTS.errors.generic,
+    );
   });
 
   it('shouldNotStayLoadingWhenTheGroupIsNotAccessible', async () => {
@@ -305,5 +308,21 @@ describe('ExpenseDetailComponent', () => {
 
     expect(text(element.querySelector('h1'))).toBe('Gasto no encontrado');
     expect(element.querySelector('a')?.getAttribute('href')).toBe('/grupos/grp_casa');
+  });
+
+  it('shouldReloadTheExpenseWhenRetryIsPressed', async () => {
+    const element = await render(failing(500));
+    element.querySelector<HTMLButtonElement>('[data-testid="retry"]')!.click();
+    const http = TestBed.inject(HttpTestingController);
+    http
+      .expectOne('/api/v1/groups/grp_casa')
+      .flush({ data: { role: 'MEMBER', status: 'ACTIVE' }, ...META });
+    listMembers(http);
+    found(expense('usr_ana', []))(http);
+    await TestBed.inject(ApplicationRef).whenStable();
+    TestBed.tick();
+
+    expect(element.querySelector('[data-testid="detail-error"]')).toBeNull();
+    expect(element.textContent).toContain('Mercado');
   });
 });

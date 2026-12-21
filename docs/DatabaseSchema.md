@@ -95,7 +95,7 @@ La migración `0014` agrega `settlements.reverses_id` (nullable y único): en un
 - `idx_group_members_user_status (user_id, status)` (`0003`)
 - `idx_invitations_group_status (group_id, status)`, `idx_invitations_email_status (email, status)` (`0004`)
 - `idx_invite_links_current_per_group (group_id) WHERE replaced_at IS NULL`, único (`0005`)
-- `idx_settlements_history (group_id, created_at DESC, id)` y `idx_settlements_status (group_id, status, id)` (`0010`)
+- `idx_settlements_history (group_id, created_at DESC, id)` y `idx_settlements_status (group_id, status, id)` (`0010`, recreados en `0011`)
 
 ## Atomicidad
 

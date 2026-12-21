@@ -45,6 +45,7 @@ Diferenciar el producto con cálculos extensibles y reproducibles: `CalculationE
 
 - [x] Tabla `calculation_profiles` en D1 con PK `(id, version)` y trigger que impide modificar una versión publicada. — Migración `0006`: triggers contra `UPDATE` y `DELETE`, y el perfil `default` v1. Falta publicar versiones nuevas con perfiles reales.
 - [ ] Monitoreo y alertas sobre fallos de recálculo, tiempos de `BalanceRecalculated` y uso de `POST /balances/recalculate`.
+- [ ] `RoundingStrategy` como estrategia intercambiable, con `HalfEven` por defecto. — Viene de la Fase 1: hoy el redondeo `HALF_EVEN` está dentro de `Money` y del reparto por porcentajes.
 - [ ] `CurrencyConverter` con estrategia `HistoricRate` (tasa congelada por gasto). — Viene de la Fase 1: hoy `NewExpense` rechaza otra moneda que no sea la del grupo y `exchangeRate` es siempre `'1'`.
 - [ ] Multi-moneda: al menos dos monedas soportadas end-to-end (por ejemplo USD/COP) con tasa congelada por gasto verificada en pruebas.
 

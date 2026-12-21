@@ -21,7 +21,10 @@ const META = { meta: { requestId: 'req_1' } };
 
 let http: HttpTestingController;
 
-async function renderAs(role: string): Promise<ComponentFixture<EditGroupComponent>> {
+async function renderAs(
+  role: string,
+  failWith?: number,
+): Promise<ComponentFixture<EditGroupComponent>> {
   TestBed.configureTestingModule({
     imports: [EditGroupComponent],
     providers: [
@@ -37,7 +40,15 @@ async function renderAs(role: string): Promise<ComponentFixture<EditGroupCompone
   http = TestBed.inject(HttpTestingController);
   const fixture = TestBed.createComponent(EditGroupComponent);
   fixture.detectChanges();
-  http.expectOne('/api/v1/groups/grp_casa').flush({ data: { ...CASA, role }, ...META });
+  const request = http.expectOne('/api/v1/groups/grp_casa');
+  if (failWith) {
+    request.flush(
+      { error: { code: 'INTERNAL_ERROR', message: 'x' }, ...META },
+      { status: failWith, statusText: 'Error' },
+    );
+  } else {
+    request.flush({ data: { ...CASA, role }, ...META });
+  }
   await fixture.whenStable();
   fixture.detectChanges();
   return fixture;
@@ -255,5 +266,18 @@ describe('EditGroupComponent', () => {
     expect(shown).toEqual(expected);
     element.querySelector<HTMLButtonElement>('[data-testid="leave-group"]')!.click();
     expect(close).toHaveBeenCalledWith('leave');
+  });
+
+  it('editGroupShouldReloadTheGroupWhenRetryIsPressedAfterAFailure', async () => {
+    const fixture = await renderAs('OWNER', 500);
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('[data-testid="retry"]')!.click();
+    http.expectOne('/api/v1/groups/grp_casa').flush({ data: { ...CASA, role: 'OWNER' }, ...META });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-testid="retry"]')).toBeNull();
+    expect(input(fixture, 'name').value).toBe(CASA.name);
   });
 });

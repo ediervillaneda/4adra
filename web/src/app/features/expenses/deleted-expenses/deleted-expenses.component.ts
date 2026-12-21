@@ -48,6 +48,9 @@ function expenseErrorCode(error: unknown): string {
       <h2 #heading tabindex="-1">{{ texts.expenses.deletedTitle }}</h2>
       @if (loadError(); as error) {
         <p role="alert">{{ error }}</p>
+        <button mat-stroked-button type="button" data-testid="retry" (click)="retry()">
+          {{ texts.settlements.retry }}
+        </button>
       } @else if (rows(); as rows) {
         @if (rows.length === 0) {
           <p>{{ texts.expenses.deletedEmpty }}</p>
@@ -131,6 +134,15 @@ export class DeletedExpensesComponent implements OnInit {
   protected readonly loadError = signal<string | null>(null);
 
   ngOnInit(): void {
+    this.load();
+  }
+
+  protected retry(): void {
+    this.loadError.set(null);
+    this.load();
+  }
+
+  private load(): void {
     this.pendingTasks.run(async () => {
       try {
         const [expenses, members] = await Promise.all([

@@ -15,6 +15,7 @@ import { canEditGroup } from '../../../core/groups/group-permissions';
 import { GroupSummary } from '../../../shared/api';
 import { ToastService } from '../../../shared/toast.service';
 import { TEXTS } from '../../../shared/texts';
+import { LoadStateComponent } from '../../../shared/load-state.component';
 import { SHEET_STYLES } from '../../../shared/sheet';
 
 type EditState =
@@ -35,7 +36,7 @@ type EditableField = 'name' | 'description';
 /** Owner y Administrator editan el nombre y la descripción del grupo (historia #9 de la pieza 2). */
 @Component({
   selector: 'app-edit-group',
-  imports: [ReactiveFormsModule, RouterLink, MatButtonModule, MatIconModule],
+  imports: [LoadStateComponent, ReactiveFormsModule, RouterLink, MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <header class="sheet-header">
@@ -108,7 +109,7 @@ type EditableField = 'name' | 'description';
       }
       @case ('error') {
         <!-- El código de referencia lo muestra el banner global (authErrorInterceptor). -->
-        <p>{{ texts.errors.generic }}</p>
+        <app-load-state [failed]="true" (retry)="retry()" />
       }
     }
     @if (actionsGroup(); as group) {
@@ -262,6 +263,11 @@ export class EditGroupComponent {
         this.saving.set(false);
       }
     });
+  }
+
+  protected retry(): void {
+    this.state.set({ status: 'loading' });
+    void this.pendingTasks.run(() => this.load());
   }
 
   private async load(): Promise<void> {

@@ -158,4 +158,17 @@ describe('ProfileComponent', () => {
 
     expect((fixture.nativeElement as HTMLElement).textContent).toContain('Algo salió mal.');
   });
+
+  it('componentShouldReloadTheProfileWhenRetryIsPressed', async () => {
+    fakes.getProfile.mockRejectedValueOnce(new Error('500')).mockResolvedValue(ANA_PROFILE);
+    const fixture = await render(fakes);
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('[data-testid="retry"]')!.click();
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-testid="retry"]')).toBeNull();
+    expect(element.textContent).toContain(ANA_PROFILE.email);
+  });
 });

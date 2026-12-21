@@ -14,6 +14,11 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.13.1] - 2026-12-21
+
+### Añadido
+- "Reintentar" cuando falla la carga del detalle del grupo, el detalle de un gasto, editar un grupo, tu perfil, unirse con un enlace, los gastos eliminados y las invitaciones de Inicio.
+
 ### Cambiado
 - Las cargas iniciales de Inicio, Perfil, Crear grupo, Gasto, Detalle del gasto y la barra de la app pasan del constructor a `ngOnInit`. No cambia lo que ves.
 - Validación del correo (backend y "Invitar") en tiempo lineal. Acepta y rechaza exactamente los mismos correos.

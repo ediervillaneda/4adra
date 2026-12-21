@@ -18,6 +18,7 @@ import { formatMoneyWithCode } from '../../../shared/money-format';
 import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.service';
 import { GroupMember, GroupSummary } from '../../../shared/api';
 import { TEXTS } from '../../../shared/texts';
+import { LoadStateComponent } from '../../../shared/load-state.component';
 import {
   ShareInviteLinkDialogComponent,
   ShareInviteLinkDialogData,
@@ -46,6 +47,7 @@ type DetailState =
 @Component({
   selector: 'app-group-detail',
   imports: [
+    LoadStateComponent,
     RouterLink,
     MatButtonModule,
     MatIconModule,
@@ -217,7 +219,7 @@ type DetailState =
       }
       @case ('error') {
         <!-- El código de referencia lo muestra el banner global (authErrorInterceptor). -->
-        <p>{{ texts.errors.generic }}</p>
+        <app-load-state [failed]="true" (retry)="retry()" />
       }
     }
   `,
@@ -513,6 +515,11 @@ export class GroupDetailComponent {
   protected content(): Extract<DetailState, { status: 'content' }> | null {
     const state = this.state();
     return state.status === 'content' ? state : null;
+  }
+
+  protected retry(): void {
+    this.state.set({ status: 'loading' });
+    void this.pendingTasks.run(() => this.load());
   }
 
   private async load(): Promise<void> {
