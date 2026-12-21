@@ -14,6 +14,13 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+### Añadido
+- Pestaña "Reglas" en el detalle del grupo: muestra el perfil de cálculo y, en español, cómo se reparte, cómo se sugieren los pagos y cómo se redondea. La ven todos los miembros, también en un grupo archivado.
+- `GET /api/v1/groups/{groupId}/calculation-profile` (solo lectura, sin migración). No devuelve fecha de activación: hoy no se guarda.
+
+### Cambiado
+- La papelera del detalle del grupo pasa a ir después de "Reglas".
+
 ## [0.13.1] - 2026-12-21
 
 ### Añadido

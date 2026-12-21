@@ -11,18 +11,18 @@ Presenta una evolución por etapas. El roadmap orienta la priorización, pero no
 
 ## Estado actual
 
-Con la 0.9.0 el MVP quedó funcional de punta a punta. Las Fases 0 y 1 están completas: la verificación manual en producción con dos cuentas se hizo el 2026-12-21. Queda el uso real durante un par de semanas antes de abrir la Fase 2. La 0.13.0 es la última publicada. Los checklists por fase (`docs/checklists/`) llevan el detalle.
+Con la 0.9.0 el MVP quedó funcional de punta a punta. Las Fases 0 y 1 están completas: la verificación manual en producción con dos cuentas se hizo el 2026-12-21. La Fase 2 empezó el 2026-12-21, con su backlog en `BACKLOG.md`. La 0.13.0 es la última publicada. Los checklists por fase (`docs/checklists/`) llevan el detalle.
 
 | Fase | Estado | Resumen |
 |---|---|---|
 | 0. Fundación técnica | **Completa** (47 de 47 puntos) | El login con Google desde la PWA se verificó en producción el 2026-12-21. |
 | 1. MVP | **Completa** (76 de 76 puntos) | Todo verificado a mano el 2026-12-21. El redondeo `HalfEven` como estrategia intercambiable pasó a la Fase 2. |
-| 2. Motor configurable | Sin empezar (1 de 28) | Ya existe la tabla `calculation_profiles` con su inmutabilidad (migración `0006`), el perfil por defecto fijo y la estrategia `MinimumTransactions`. Esta fase absorbe el `CurrencyConverter` de la Fase 1. |
+| 2. Motor configurable | En curso (1 de 28) | Ya existe la tabla `calculation_profiles` con su inmutabilidad (migración `0006`), el perfil por defecto fijo y la estrategia `MinimumTransactions`. La historia #1 añadió la pestaña "Reglas" y `GET /groups/{groupId}/calculation-profile` (solo lectura). Esta fase absorbe el `CurrencyConverter` de la Fase 1. |
 | 3. Colaboración | Sin empezar (0 de 24), con adelantos | Ya hay filtros y búsqueda, y categorías como catálogo fijo. |
 | 4. Reportes | Sin empezar (0 de 14), con un adelanto | El límite de solicitudes ya existe. |
 | 5. Avanzadas | Sin empezar (0 de 10) | — |
 
-**Siguiente:** uso real durante un par de semanas, anotando fallos y molestias, y con lo aprendido escribir el backlog de la Fase 2.
+**Siguiente:** las historias de la Fase 2 en el orden de `BACKLOG.md` (la #1, "Reglas", está en curso), anotando los fallos que salgan del uso real.
 
 ## Principios de priorización
 

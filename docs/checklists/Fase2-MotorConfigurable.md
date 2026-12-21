@@ -32,12 +32,12 @@ Diferenciar el producto con cálculos extensibles y reproducibles: `CalculationE
 
 ### PWA
 
-- [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 2 — Motor configurable" (perfil de cálculo del grupo, simulación de perfiles, paso `Custom` en crear/editar gasto).
+- [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 2 — Motor configurable" (perfil de cálculo del grupo, simulación de perfiles, paso `Custom` en crear/editar gasto). *Avance (historia #1): la pestaña "Reglas" muestra el perfil activo en solo lectura; faltan activar un perfil, simular y `Custom`.*
 
 ### Aplicación / API
 
 - [ ] `PUT /groups/{groupId}/calculation-profile` completamente funcional con validación de perfil publicado y compatible.
-- [ ] `GET /calculation-profiles` y `GET /calculation-profiles/{profileId}` sirviendo el catálogo real (no solo el `default-v1`).
+- [ ] `GET /calculation-profiles` y `GET /calculation-profiles/{profileId}` sirviendo el catálogo real (no solo el `default-v1`). *Avance (historia #1): ya existe `GET /groups/{groupId}/calculation-profile` (solo lectura, sin fecha de activación) y el repositorio `D1CalculationProfileRepository`; faltan el catálogo y el `PUT`.*
 - [ ] Simulaciones de perfil en `GET /groups/{groupId}/settlement-suggestions?profileId=...` sin persistir cambios (`docs/api/Balances.md`).
 - [ ] Concurrencia: `If-Match`/transacciones para activar perfil y confirmar liquidaciones bajo carga concurrente.
 

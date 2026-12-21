@@ -47,6 +47,7 @@ La pertenencia activa y rol se verifican en servidor dentro de una transacción 
 | Registrar pago pendiente | Si paga o si el deudor es exmiembro | Si paga, o si recibe y el deudor es exmiembro | Si paga, o si recibe y el deudor es exmiembro | No |
 | Confirmar o rechazar pago pendiente | Sí, excepto si paga | Sí, excepto si paga | Solo si recibe | No |
 | Cancelar pago pendiente | Si paga o si el pagador es exmiembro | Si paga, o si recibe y el pagador es exmiembro | Si paga, o si recibe y el pagador es exmiembro | No |
+| Ver las reglas de cálculo del grupo | Sí | Sí | Sí | Sí |
 | Activar perfil de cálculo | Sí | Sí | No | No |
 
 Nunca permitir que un grupo quede sin Owner. D1 y R2 no son accesibles desde clientes: solo el Worker tiene sus bindings, así que no existen reglas de acceso directo que mantener (ADR-015). Los recursos financieros se escriben únicamente mediante rutas autenticadas del Worker.

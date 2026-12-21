@@ -166,6 +166,7 @@ Las categorías son un catálogo gestionado por la plataforma, no por cada grupo
 |---|---|
 | `GET /calculation-profiles` | Lista perfiles disponibles |
 | `GET /calculation-profiles/{profileId}` | Consulta perfil y versión |
+| `GET /groups/{groupId}/calculation-profile` | Perfil activo del grupo y sus reglas (cualquier miembro; implementado) |
 | `PUT /groups/{groupId}/calculation-profile` | Activa perfil para cálculos futuros |
 | `POST /groups/{groupId}/reports` | Solicita CSV, XLSX, PDF o JSON |
 | `POST /groups/{groupId}/expenses/{expenseId}/attachments/upload-url` | Crea URL firmada de carga |

@@ -80,7 +80,7 @@ Splash (verifica sesión)
                                     └───────┬────────┴───────────────┴───────┘
                                             ▼
                                    Detalle de grupo
-                                   (tabs internas: Gastos | Balances | Liquidaciones | Miembros)
+                                   (tabs internas: Gastos | Balances | Liquidaciones | Miembros | Reglas)
                                             │
                         ┌───────────────────┼──────────────────────┐
                         ▼                   ▼                      ▼
@@ -103,7 +103,7 @@ Login / Completar perfil
 └───────────────────────┬─────────────────────────────┘
                          ▼
                 Detalle de grupo
-                (tabs horizontales: Gastos | Balances | Liquidaciones | Miembros | Ajustes)
+                (tabs horizontales: Gastos | Balances | Liquidaciones | Miembros | Reglas | Ajustes)
                          │
         ┌────────────────┼───────────────────────┐
         ▼                ▼                       ▼
@@ -136,7 +136,7 @@ Convención de columnas: **Estados** asume siempre `Loading/Content/Empty/Error`
 |---|---|---|---|---|
 | Mis grupos (lista) | `Empty` = sin grupos todavía | `GET /groups` | Usuario autenticado | Ver grupos, ir a Crear grupo |
 | Crear grupo | — | `POST /groups` | Usuario autenticado (queda Owner) | Nombre, moneda base, perfil de cálculo |
-| Detalle de grupo | — | `GET /groups/{groupId}` | Miembro activo | Navega a Gastos/Balances/Liquidaciones/Miembros |
+| Detalle de grupo | — | `GET /groups/{groupId}` | Miembro activo | Navega a Gastos/Balances/Liquidaciones/Miembros/Reglas |
 | Editar grupo (`/grupos/:groupId/editar`) | Member/ReadOnly: "No tienes permiso para editar este grupo." sin formulario | `PATCH /groups/{groupId}` | Owner, Administrator | Editar nombre y descripción; la moneda base solo se muestra (la imagen llega con R2) |
 | Archivar grupo (confirmación en el detalle) | Si queda saldo, muestra el motivo y el diálogo sigue abierto | `POST /groups/{groupId}/archive` | Owner | Confirmar archivado (irreversible desde la app); el grupo pasa a "Archivados" en Inicio y su detalle queda de solo lectura |
 | Miembros del grupo | `Empty` improbable (siempre ≥1) | `GET /groups/{groupId}/members` | Miembro activo | Ver roles; invitar (Owner/Administrator); cambiar rol (Owner); remover (Owner; Administrator solo a Member/ReadOnly) |
@@ -180,7 +180,9 @@ El historial se recarga al registrar un pago y cuando la API rechaza una confirm
 
 | Pantalla | Estados particulares | Datos | Rol mínimo | Acciones principales |
 |---|---|---|---|---|
-| Perfil de cálculo del grupo | — | `GET /groups/{groupId}/calculation-profile`, `GET /calculation-profiles` | Miembro activo (ver) / Owner, Administrator (activar) | Ver perfil activo, activar uno nuevo |
+| Perfil de cálculo del grupo | Cargando, error con "Reintentar" | `GET /groups/{groupId}/calculation-profile`, `GET /calculation-profiles` | Miembro activo (ver) / Owner, Administrator (activar) | Ver perfil activo, activar uno nuevo |
+
+**Pestaña "Reglas" (Fase 2, historia #1).** Va en el detalle del grupo después de "Miembros" y antes de la papelera, y la ven todos los miembros, también en un grupo archivado. Muestra el nombre y la versión del perfil y tres reglas en español llano: cómo se reparte (por defecto en partes iguales; cada gasto puede usar otro reparto), cómo se sugieren los pagos (con las menos transferencias posibles) y cómo se redondea (al par más cercano). Es de solo lectura; activar otro perfil llega con la historia #3. Carga al abrir la pestaña y, si falla, muestra el error con "Reintentar".
 | Simular perfil (comparar estrategias) | No persiste nada | `GET .../settlement-suggestions?profileId=...` | Owner, Administrator | Comparar resultado sin aplicar |
 | Reparto Custom (paso adicional en Crear/Editar gasto) | — | mismo endpoint de gastos, `split.type = CUSTOM` | Cualquier Member | Combinar importes fijos + porcentajes + residuo |
 
