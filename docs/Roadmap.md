@@ -2,11 +2,27 @@
 
 > **Proyecto:** 4adra  
 > **Versión:** 1.0  
-> **Estado:** Draft
+> **Estado:** Draft  
+> **Última revisión:** 2026-12-21 (versión publicada 0.13.0)
 
 ## Objetivo
 
 Presenta una evolución por etapas. El roadmap orienta la priorización, pero no sustituye una especificación funcional ni compromete fechas. Cada etapa se inicia cuando los criterios de entrada y dependencias estén resueltos.
+
+## Estado actual
+
+Con la 0.9.0 el MVP quedó funcional de punta a punta y el proyecto está en **fase de pruebas** (verificación manual en producción y uso real) antes de abrir la Fase 2. La 0.13.0 es la última publicada. Los checklists por fase (`docs/checklists/`) llevan el detalle.
+
+| Fase | Estado | Resumen |
+|---|---|---|
+| 0. Fundación técnica | **Completa** (47 de 47 puntos) | El login con Google desde la PWA se verificó en producción el 2026-12-21. |
+| 1. MVP | Funcional; 68 de 77 puntos | Faltan la verificación manual con dos cuentas, los E2E (no hay staging), los índices de `DatabaseSchema.md`, la revisión de idempotencia, los estados de carga y error en cada pantalla, y el redondeo `HalfEven` como estrategia explícita (hoy funciona dentro de `Money`). |
+| 2. Motor configurable | Sin empezar (1 de 27) | Ya existe la tabla `calculation_profiles` con su inmutabilidad (migración `0006`), el perfil por defecto fijo y la estrategia `MinimumTransactions`. Esta fase absorbe el `CurrencyConverter` de la Fase 1. |
+| 3. Colaboración | Sin empezar (0 de 24), con adelantos | Ya hay filtros y búsqueda, y categorías como catálogo fijo. |
+| 4. Reportes | Sin empezar (0 de 14), con un adelanto | El límite de solicitudes ya existe. |
+| 5. Avanzadas | Sin empezar (0 de 10) | — |
+
+**Siguiente:** cerrar la fase de pruebas (verificación manual en producción, uso real y los fallos que aparezcan) y, con lo aprendido, escribir el backlog de la Fase 2.
 
 ## Principios de priorización
 
@@ -24,10 +40,13 @@ Presenta una evolución por etapas. El roadmap orienta la priorización, pero no
 - Clean Architecture, inyección de dependencias, manejo de errores y auditoría base.
 - Documentación inicial, convenciones, pruebas de dominio y pipeline de despliegue (`deploy-cloudflare.yml`, `https://4adra.edier.me`).
 - Scaffold de la PWA Angular (manifest, service worker, login con Google, perfil): subproyecto 2 de la migración a Cloudflare.
+- CI local en el Forgejo de casa con análisis de SonarQube sobre `develop` (ADR-025), además del CI de GitHub.
 
 **Cliente único:** la PWA responsive reemplaza a la app Android nativa, que queda descartada (ADR-017). Reabrirla exigiría un ADR nuevo.
 
 **Salida:** backend y PWA pueden autenticarse en local; el pipeline ejecuta formato, tipos, pruebas, migraciones D1 e integración en el runtime de Workers.
+
+**Estado:** completa. El login con Google desde la PWA se verificó en producción el 2026-12-21.
 
 ## Fase 1 — MVP de gastos compartidos
 
@@ -38,10 +57,14 @@ Presenta una evolución por etapas. El roadmap orienta la priorización, pero no
 - Gastos de un pagador con repartos Equal, ExactAmount, Percentage y Shares.
 - Balance por grupo, soft delete, auditoría y recálculo idempotente.
 - Salir de un grupo, remover a un miembro y archivar un grupo solo con los balances correspondientes en cero.
-- Sugerencias de liquidación con estrategia predeterminada. Incluye registrar, confirmar, cancelar y rechazar pagos (publicado en 0.8.0).
+- Sugerencias de liquidación con estrategia predeterminada. Incluye registrar, confirmar, cancelar y rechazar pagos (publicado en 0.8.0) y anular un pago confirmado con un pago inverso (0.12.0, ADR-023).
+- Salir, remover y archivar exigen balance en cero, y archivar cancela los pagos pendientes (0.8.0 y 0.9.0).
+- Invitar por correo, por enlace y por contactos de otros grupos (0.3.0 y 0.10.0).
 - PWA (PC y celular): crear/listar gastos, ver balances y grupos.
 
 **Criterios de salida:** todos los cálculos de dominio alcanzan cobertura completa; el flujo grupo → gasto → balance → liquidación funciona en local (`wrangler dev` + D1) y en la prueba de humo de producción.
+
+**Estado:** funcional y publicado (0.9.0 la completó; la 0.13.0 es la última versión). Cada grupo trabaja en una sola moneda, la base, sin conversión. Quedan los puntos de la fase de pruebas descritos en "Estado actual". Se adelantaron de fases posteriores la hora del gasto, la lista agrupada por mes con filtros y búsqueda (0.9.3), las categorías como catálogo fijo (0.11.0) y los temas claro y oscuro (0.9.1).
 
 ## Fase 2 — Motor configurable y operación robusta
 
@@ -51,10 +74,12 @@ Presenta una evolución por etapas. El roadmap orienta la priorización, pero no
 - Reparto `Custom` (combinación de importes fijos, porcentajes y residuo), no incluido en el MVP de Fase 1.
 - Perfiles por grupo, conservación de versión en gastos y pruebas doradas históricas.
 - Redondeo determinista, manejo de residuales y múltiples monedas con tasa congelada.
-- Estrategias adicionales de liquidación: `MinimumTransactions`, `PriorityBased` y extensiones aprobadas.
-- Idempotencia HTTP, control de concurrencia, monitoreo y alertas.
+- Estrategias adicionales de liquidación, además de `MinimumTransactions` (que ya es la predeterminada desde la Fase 1): `PriorityBased` y extensiones aprobadas.
+- Idempotencia HTTP, control de concurrencia, monitoreo y alertas. (Adelantado: idempotencia en gastos, liquidaciones y crear grupo, con control de versión por `If-Match` en gastos. Falta revisar el resto de mutaciones.)
 
 **Criterios de salida:** activar un perfil nuevo no altera resultados históricos y toda estrategia publicada es determinista, pura y documentada.
+
+**Estado:** sin empezar. Hoy todo grupo nace con el perfil fijo `default` v1 (reparto igual, liquidación `MinimumTransactions`, redondeo `HalfEven`) y los gastos ya guardan su versión. Faltan perfiles por grupo, el reparto `Custom`, la conversión de moneda con tasa congelada y las demás estrategias.
 
 ## Fase 3 — Colaboración y experiencia
 
@@ -71,6 +96,8 @@ Presenta una evolución por etapas. El roadmap orienta la priorización, pero no
 
 **Criterios de salida:** notificaciones auditables, acceso a adjuntos protegido y flujos principales accesibles en la PWA en PC y celular.
 
+**Estado:** sin empezar, con adelantos: filtros y búsqueda de gastos (0.9.3), categorías como catálogo fijo (0.11.0) y una PWA instalable que abre sin conexión (0.2.0). Todavía no hay adjuntos, comentarios, notificaciones, balance global, reparto predeterminado, gastos recurrentes ni edición sin conexión con sincronización.
+
 ## Fase 4 — Reportes y administración
 
 **Objetivo:** mejorar visibilidad, exportación y gobernanza.
@@ -78,7 +105,7 @@ Presenta una evolución por etapas. El roadmap orienta la priorización, pero no
 - Exportaciones CSV, XLSX, PDF y JSON.
 - Reportes por categoría, miembro, periodo y moneda base.
 - Archivo/cierre de grupo, retención de datos y herramientas administrativas auditadas.
-- Métricas operativas, límites de uso y soporte.
+- Métricas operativas, límites de uso y soporte. (Adelantado: límite de solicitudes por usuario e IP, 0.9.0, ADR-011.)
 
 **Criterios de salida:** reportes reproducibles con importes históricos y controles de descarga/autorización verificados.
 
