@@ -18,7 +18,7 @@ Decisiones caras (tomadas el 2026-12-21):
 - **Idioma:** solo español.
 
 ## Backlog
-1. [ ] Como miembro, quiero ver qué reglas de cálculo usa mi grupo (cómo se reparte, cómo se sugieren los pagos, cómo se redondea), para entender de dónde salen mis deudas.
+1. [x] Como miembro, quiero ver qué reglas de cálculo usa mi grupo (cómo se reparte, cómo se sugieren los pagos, cómo se redondea), para entender de dónde salen mis deudas. *Hecha: `GET /groups/{groupId}/calculation-profile` y la pestaña de reglas, que queda oculta (`rulesTabVisible`) hasta la #3.*
 2. [ ] Como miembro, quiero ver en el detalle de un gasto con qué reglas se calculó, para confiar en que no cambiará después. Requires: #1
 3. [ ] Como Owner o Administrator, quiero ver los perfiles de cálculo disponibles y activar uno para mi grupo, para elegir cómo se calcula de ahora en adelante, sin tocar los gastos ya registrados. Requires: #1
 4. [ ] Como Owner o Administrator, quiero simular otro perfil y ver cómo cambiarían los pagos sugeridos sin aplicarlo, para decidir con datos. Requires: #3
