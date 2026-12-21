@@ -32,7 +32,7 @@ Diferenciar el producto con cálculos extensibles y reproducibles: `CalculationE
 
 ### PWA
 
-- [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 2 — Motor configurable" (perfil de cálculo del grupo, simulación de perfiles, paso `Custom` en crear/editar gasto). *Avance (historia #1): la pestaña "Reglas" muestra el perfil activo en solo lectura; faltan activar un perfil, simular y `Custom`.*
+- [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 2 — Motor configurable" (perfil de cálculo del grupo, simulación de perfiles, paso `Custom` en crear/editar gasto). *Avance (historia #1): la pestaña de reglas (un engranaje) muestra el perfil activo en solo lectura, pero está oculta hasta la historia #3; faltan activar un perfil, simular y `Custom`.*
 
 ### Aplicación / API
 

@@ -80,7 +80,7 @@ Splash (verifica sesión)
                                     └───────┬────────┴───────────────┴───────┘
                                             ▼
                                    Detalle de grupo
-                                   (tabs internas: Gastos | Balances | Liquidaciones | Miembros | Reglas)
+                                   (tabs internas: Gastos | Balances | Liquidaciones | Miembros)
                                             │
                         ┌───────────────────┼──────────────────────┐
                         ▼                   ▼                      ▼
@@ -103,7 +103,7 @@ Login / Completar perfil
 └───────────────────────┬─────────────────────────────┘
                          ▼
                 Detalle de grupo
-                (tabs horizontales: Gastos | Balances | Liquidaciones | Miembros | Reglas | Ajustes)
+                (tabs horizontales: Gastos | Balances | Liquidaciones | Miembros | Ajustes)
                          │
         ┌────────────────┼───────────────────────┐
         ▼                ▼                       ▼
@@ -182,7 +182,7 @@ El historial se recarga al registrar un pago y cuando la API rechaza una confirm
 |---|---|---|---|---|
 | Perfil de cálculo del grupo | Cargando, error con "Reintentar" | `GET /groups/{groupId}/calculation-profile`, `GET /calculation-profiles` | Miembro activo (ver) / Owner, Administrator (activar) | Ver perfil activo, activar uno nuevo |
 
-**Pestaña "Reglas" (Fase 2, historia #1).** Va en el detalle del grupo después de "Miembros" y antes de la papelera, y la ven todos los miembros, también en un grupo archivado. Muestra el nombre y la versión del perfil y tres reglas en español llano: cómo se reparte (por defecto en partes iguales; cada gasto puede usar otro reparto), cómo se sugieren los pagos (con las menos transferencias posibles) y cómo se redondea (al par más cercano). Es de solo lectura; activar otro perfil llega con la historia #3. Carga al abrir la pestaña y, si falla, muestra el error con "Reintentar".
+**Pestaña de reglas (Fase 2, historia #1) — construida pero oculta.** Es un engranaje (`settings`), sin texto, igual que la papelera; su nombre accesible es "Reglas". Hoy no se muestra (interruptor `rulesTabVisible` en el detalle del grupo): todos los grupos tienen el mismo perfil y no hay nada que cambiar. Se mostrará con la historia #3 (activar un perfil). Cuando se muestre, irá en el detalle del grupo después de "Miembros" y antes de la papelera, y la ven todos los miembros, también en un grupo archivado. Muestra el nombre y la versión del perfil y tres reglas en español llano: cómo se reparte (por defecto en partes iguales; cada gasto puede usar otro reparto), cómo se sugieren los pagos (con las menos transferencias posibles) y cómo se redondea (al par más cercano). Es de solo lectura; activar otro perfil llega con la historia #3. Carga al abrir la pestaña y, si falla, muestra el error con "Reintentar".
 | Simular perfil (comparar estrategias) | No persiste nada | `GET .../settlement-suggestions?profileId=...` | Owner, Administrator | Comparar resultado sin aplicar |
 | Reparto Custom (paso adicional en Crear/Editar gasto) | — | mismo endpoint de gastos, `split.type = CUSTOM` | Cualquier Member | Combinar importes fijos + porcentajes + residuo |
 

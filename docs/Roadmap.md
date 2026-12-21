@@ -17,7 +17,7 @@ Con la 0.9.0 el MVP quedó funcional de punta a punta. Las Fases 0 y 1 están co
 |---|---|---|
 | 0. Fundación técnica | **Completa** (47 de 47 puntos) | El login con Google desde la PWA se verificó en producción el 2026-12-21. |
 | 1. MVP | **Completa** (76 de 76 puntos) | Todo verificado a mano el 2026-12-21. El redondeo `HalfEven` como estrategia intercambiable pasó a la Fase 2. |
-| 2. Motor configurable | En curso (1 de 28) | Ya existe la tabla `calculation_profiles` con su inmutabilidad (migración `0006`), el perfil por defecto fijo y la estrategia `MinimumTransactions`. La historia #1 añadió la pestaña "Reglas" y `GET /groups/{groupId}/calculation-profile` (solo lectura). Esta fase absorbe el `CurrencyConverter` de la Fase 1. |
+| 2. Motor configurable | En curso (1 de 28) | Ya existe la tabla `calculation_profiles` con su inmutabilidad (migración `0006`), el perfil por defecto fijo y la estrategia `MinimumTransactions`. La historia #1 construyó la pestaña de reglas (un engranaje, oculta hasta la historia #3) y `GET /groups/{groupId}/calculation-profile` (solo lectura). Esta fase absorbe el `CurrencyConverter` de la Fase 1. |
 | 3. Colaboración | Sin empezar (0 de 24), con adelantos | Ya hay filtros y búsqueda, y categorías como catálogo fijo. |
 | 4. Reportes | Sin empezar (0 de 14), con un adelanto | El límite de solicitudes ya existe. |
 | 5. Avanzadas | Sin empezar (0 de 10) | — |
