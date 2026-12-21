@@ -1,0 +1,90 @@
+name: CI (Forgejo)
+
+# CI del monorepo en el Forgejo de vn-casa, con runner propio (etiqueta node24 = imagen node:24).
+# Si existe .forgejo/workflows, Forgejo ignora .github/workflows: este archivo reemplaza
+# alli a backend.yml + web.yml y le anade el analisis de SonarQube.
+# En orden: backend (formato, lint, tipos, tests+cobertura, migraciones D1, integracion, contrato),
+# web (lint, tests+cobertura), auditoria de dependencias, builds y SonarQube.
+
+on:
+  push:
+    branches: [main, develop]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  ci:
+    runs-on: node24
+    env:
+      SONAR_HOST_URL: http://sonarqube:9000   # nombre en la red ci_net (no pasa por Caddy)
+      SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
+    steps:
+      # Se usa la URL completa: asi no depende de lo que replique data.forgejo.org.
+      - uses: https://github.com/actions/checkout@v4
+        with:
+          fetch-depth: 0          # Sonar atribuye "codigo nuevo" con el historial
+
+      - name: Instalar dependencias (backend y web)
+        run: |
+          npm ci --prefix backend
+          npm ci --prefix web
+
+      # ---------- backend ----------
+      - name: Backend - formato, lint y tipos
+        working-directory: backend
+        run: |
+          npm run format:check
+          npm run lint
+          npm run typecheck
+
+      - name: Backend - tests unitarios con cobertura (umbrales del proyecto)
+        working-directory: backend
+        # Sonar necesita lcov; el config solo emite html/clover/json por defecto.
+        run: npx vitest run --coverage --coverage.reporter=text --coverage.reporter=lcov --coverage.reporter=html
+
+      - name: Backend - migraciones D1, integracion y contrato
+        working-directory: backend
+        run: |
+          npm run db:migrate:local
+          npm run test:integration
+          npm run test:contract
+
+      # ---------- web ----------
+      - name: Web - lint
+        working-directory: web
+        run: npm run lint
+
+      - name: Web - tests con cobertura (umbral 70 %)
+        working-directory: web
+        run: npm test -- --coverage-reporters=text --coverage-reporters=lcov
+
+      # ---------- comunes ----------
+      - name: Auditoria de dependencias
+        run: |
+          (cd backend && node ../.github/scripts/auditDependencies.mjs)
+          (cd web && node ../.github/scripts/auditDependencies.mjs)
+
+      - name: Builds (PWA y Worker --dry-run)
+        run: |
+          npm run build --prefix web
+          npm run build --prefix backend
+
+      # ---------- SonarQube ----------
+      # Solo en push a develop: la edicion Community analiza una unica rama (sin PR ni ramas),
+      # asi que main y los PR no se analizan y no pisan el historial de develop.
+      - name: Rutas del lcov relativas a la raiz del repo
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        # Cada lcov usa rutas relativas a su carpeta (src/...); Sonar las busca desde la raiz.
+        run: |
+          sed -i -E 's#^SF:([^/])#SF:backend/\1#' backend/coverage/lcov.info
+          f=$(find web/coverage -name lcov.info | head -n1)
+          echo "lcov web: $f"
+          sed -i -E 's#^SF:([^/])#SF:web/\1#' "$f"
+
+      - name: Analisis SonarQube
+        if: github.event_name == 'push' && github.ref == 'refs/heads/develop'
+        # @sonar/scan trae scanner y JRE: no hace falta Java ni Docker dentro del job.
+        run: npx --yes @sonar/scan -Dsonar.qualitygate.wait=true
