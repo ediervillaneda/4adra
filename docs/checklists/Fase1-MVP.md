@@ -17,7 +17,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 ### Dominio (100 % cobertura exigida por `docs/TestingGuide.md`)
 
 - [x] Value objects: `Money`, `Percentage`, `CurrencyCode`, `Email`, `UserId`, `GroupId`, `ExpenseId` (`docs/domain/Money.md`, `docs/domain/Currency.md`).
-- [ ] Entidades: `User`, `Group`, `Membership`, `Invitation`, `Expense`, `Split`, `Settlement`, `Balance`, `Category`, `AuditLog` (`docs/DomainModel.md`). — Hechas `User`, `Group`, `Invitation`, `Expense`, `Settlement` y la entrada de auditoría; membresía y reparto son tipos, y el balance se calcula (ADR-020). `Category` es un catálogo fijo del dominio desde 0.11.0 (ADR-022).
+- [x] Entidades: `User`, `Group`, `Membership`, `Invitation`, `Expense`, `Split`, `Settlement`, `Balance`, `Category`, `AuditLog` (`docs/DomainModel.md`). — Hechas `User`, `Group`, `Invitation`, `Expense`, `Settlement` y la entrada de auditoría; membresía y reparto son tipos, y el balance se calcula (ADR-020). `Category` es un catálogo fijo del dominio desde 0.11.0 (ADR-022).
 - [x] `SplitStrategy`: `Equal`, `ExactAmount`, `Percentage`, `Shares` — con residuales deterministas por `UserId` ascendente (`docs/Algorithms.md`).
 - [x] `BalanceCalculator` (estrategia `Classic`): `Σ Pagado = Σ Consumido`, `Σ Balance = 0`, idempotente (`docs/domain/Balance.md`). — `ClassicBalanceStrategy`.
 - [x] `SettlementStrategy` con `MinimumTransactions` (greedy determinista) (`docs/Algorithms.md`).
@@ -55,7 +55,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 - [x] `D1SettlementRepository` persiste pagos y aplica transiciones condicionales con auditoría en el mismo batch (migraciones `0010` y `0011`).
 - [x] ~~IDs deterministas `{groupId}_{userId}` para `groupMembers` (ADR-010)~~: en D1 lo reemplaza `UNIQUE (group_id, user_id)` en `group_members`.
 - [x] `BetterAuthAuthenticationProvider` (sesión por cookie, Google) — Fase 0.
-- [ ] Índices de `DatabaseSchema.md` creados en las migraciones correspondientes.
+- [x] Índices de `DatabaseSchema.md` creados en las migraciones correspondientes. — Revisado el 2026-12-21 sobre una D1 local con las 15 migraciones: existen los 12 índices con nombre del documento y las restricciones `PRIMARY KEY` y `UNIQUE` de cada tabla.
 
 ### Presentation / API (≥70 % cobertura)
 

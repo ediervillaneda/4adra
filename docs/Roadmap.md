@@ -16,7 +16,7 @@ Con la 0.9.0 el MVP quedó funcional de punta a punta y el proyecto está en **f
 | Fase | Estado | Resumen |
 |---|---|---|
 | 0. Fundación técnica | **Completa** (47 de 47 puntos) | El login con Google desde la PWA se verificó en producción el 2026-12-21. |
-| 1. MVP | Funcional; 68 de 77 puntos | Faltan la verificación manual con dos cuentas, los E2E (no hay staging), los índices de `DatabaseSchema.md`, la revisión de idempotencia, los estados de carga y error en cada pantalla, y el redondeo `HalfEven` como estrategia explícita (hoy funciona dentro de `Money`). |
+| 1. MVP | Funcional; 70 de 77 puntos | Faltan la verificación manual con dos cuentas, los E2E (no hay staging), la revisión de idempotencia, los estados de carga y error en cada pantalla, y el redondeo `HalfEven` como estrategia explícita (hoy funciona dentro de `Money`). |
 | 2. Motor configurable | Sin empezar (1 de 27) | Ya existe la tabla `calculation_profiles` con su inmutabilidad (migración `0006`), el perfil por defecto fijo y la estrategia `MinimumTransactions`. Esta fase absorbe el `CurrencyConverter` de la Fase 1. |
 | 3. Colaboración | Sin empezar (0 de 24), con adelantos | Ya hay filtros y búsqueda, y categorías como catálogo fijo. |
 | 4. Reportes | Sin empezar (0 de 14), con un adelanto | El límite de solicitudes ya existe. |
