@@ -11,7 +11,12 @@ import { GetExpenseUseCase } from '../../src/application/expense/GetExpenseUseCa
 import { ClassicBalanceStrategy } from '../../src/domain/balance/ClassicBalanceStrategy';
 import { CreateGroupUseCase } from '../../src/application/group/CreateGroupUseCase';
 import { ListMyGroupsUseCase } from '../../src/application/group/ListMyGroupsUseCase';
+import { GetGroupCalculationProfileUseCase } from '../../src/application/group/GetGroupCalculationProfileUseCase';
 import { GetGroupUseCase } from '../../src/application/group/GetGroupUseCase';
+import {
+  DEFAULT_PUBLISHED_PROFILE,
+  InMemoryCalculationProfileRepository,
+} from './InMemoryCalculationProfileRepository';
 import { ListGroupMembersUseCase } from '../../src/application/group/ListGroupMembersUseCase';
 import { ChangeMemberRoleUseCase } from '../../src/application/group/ChangeMemberRoleUseCase';
 import { RemoveMemberUseCase } from '../../src/application/group/RemoveMemberUseCase';
@@ -46,6 +51,7 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
   createGroupUseCase: CreateGroupUseCase;
   listMyGroupsUseCase: ListMyGroupsUseCase;
   getGroupUseCase: GetGroupUseCase;
+  getGroupCalculationProfileUseCase: GetGroupCalculationProfileUseCase;
   listGroupMembersUseCase: ListGroupMembersUseCase;
   changeMemberRoleUseCase: ChangeMemberRoleUseCase;
   removeMemberUseCase: RemoveMemberUseCase;
@@ -105,6 +111,10 @@ export function inMemoryGroupUseCases(now: () => Date = () => new Date('2026-11-
     ),
     listMyGroupsUseCase: new ListMyGroupsUseCase(groups),
     getGroupUseCase: new GetGroupUseCase(groups),
+    getGroupCalculationProfileUseCase: new GetGroupCalculationProfileUseCase(
+      groups,
+      new InMemoryCalculationProfileRepository([DEFAULT_PUBLISHED_PROFILE]),
+    ),
     listGroupMembersUseCase: new ListGroupMembersUseCase(groups),
     changeMemberRoleUseCase: new ChangeMemberRoleUseCase(groups, now),
     removeMemberUseCase: new RemoveMemberUseCase(groups, getGroupBalancesUseCase, now),
