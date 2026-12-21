@@ -69,13 +69,18 @@ describe('JoinGroupComponent', () => {
 
   it('joinPageShouldEncodeCodeInApiUrl', async () => {
     const fixture = render('../../groups/G/members/invite-link?');
-    http
-      .expectOne('/api/v1/invite-links/..%2F..%2Fgroups%2FG%2Fmembers%2Finvite-link%3F')
-      .flush(
-        { error: { code: 'INVITE_LINK_NOT_FOUND', message: 'x' }, ...META },
-        { status: 404, statusText: 'Not Found' },
-      );
+    const request = http.expectOne(
+      '/api/v1/invite-links/..%2F..%2Fgroups%2FG%2Fmembers%2Finvite-link%3F',
+    );
+    request.flush(
+      { error: { code: 'INVITE_LINK_NOT_FOUND', message: 'x' }, ...META },
+      { status: 404, statusText: 'Not Found' },
+    );
     await fixture.whenStable();
+
+    expect(request.request.url).toBe(
+      '/api/v1/invite-links/..%2F..%2Fgroups%2FG%2Fmembers%2Finvite-link%3F',
+    );
   });
 
   it.each([
