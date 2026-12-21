@@ -37,6 +37,12 @@ export function fingerprintOf(data: NewExpense): string {
       percentage?.toString(),
     ]),
     shares: data.weightedShares?.map(({ userId, shares }) => [userId.toString(), shares]),
+    // Importe y porcentaje de cada persona: quién tiene el fijo y quién el porcentaje cuenta.
+    customShares: data.customShares?.map(({ userId, amount, percentage }) => [
+      userId.toString(),
+      amount.toString(),
+      percentage?.toString(),
+    ]),
   });
 }
 

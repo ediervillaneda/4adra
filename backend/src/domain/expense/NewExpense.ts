@@ -5,6 +5,7 @@ import { InvalidSplitException } from './errors';
 import { Money } from '../money/Money';
 import { UserId } from '../user/UserId';
 import { SplitShare } from './EqualSplitStrategy';
+import { CustomSplitStrategy } from './CustomSplitStrategy';
 import { ExactAmountSplitStrategy } from './ExactAmountSplitStrategy';
 import { Percentage } from './Percentage';
 import { PercentageSplitStrategy } from './PercentageSplitStrategy';
@@ -28,6 +29,8 @@ export interface NewExpense {
   percentageShares?: SplitShare[];
   /** Solo en un reparto SHARES: el importe y las partes de cada participante. */
   weightedShares?: SplitShare[];
+  /** Solo en un reparto CUSTOM: la parte de cada participante (fija o por porcentaje del saldo). */
+  customShares?: SplitShare[];
 }
 
 const TITLE_MAX_LENGTH = 120;
@@ -100,6 +103,7 @@ export function validateNewExpense(input: unknown, groupCurrency: string): NewEx
       ? { percentageShares: parsePercentageShares(split, amount) }
       : {}),
     ...(split.type === 'SHARES' ? { weightedShares: parseWeightedShares(split, amount) } : {}),
+    ...(split.type === 'CUSTOM' ? { customShares: parseCustomShares(split, amount) } : {}),
   };
 }
 
@@ -126,7 +130,7 @@ function isRateOneOrAbsent(value: unknown): boolean {
 }
 
 interface ParsedSplit {
-  type: 'EQUAL' | 'EXACT_AMOUNT' | 'PERCENTAGE' | 'SHARES';
+  type: 'EQUAL' | 'EXACT_AMOUNT' | 'PERCENTAGE' | 'SHARES' | 'CUSTOM';
   participants: UserId[];
   /** Los participantes tal como llegaron, en el mismo orden que `participants`. */
   entries: Record<string, unknown>[];
@@ -138,7 +142,11 @@ function parseSplit(value: unknown): ParsedSplit {
     typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
   const { type } = split;
   if (
-    (type !== 'EQUAL' && type !== 'EXACT_AMOUNT' && type !== 'PERCENTAGE' && type !== 'SHARES') ||
+    (type !== 'EQUAL' &&
+      type !== 'EXACT_AMOUNT' &&
+      type !== 'PERCENTAGE' &&
+      type !== 'SHARES' &&
+      type !== 'CUSTOM') ||
     !Array.isArray(split.participants) ||
     split.participants.length === 0
   ) {
@@ -187,6 +195,26 @@ function parsePercentageShares(
     participants.map((userId, index) => {
       const text = entries[index]?.percentage;
       return { userId, percentage: Percentage.parse(typeof text === 'string' ? text : '') };
+    }),
+  );
+}
+
+/** Un importe fijo o un porcentaje por participante; el cálculo lo hace CustomSplitStrategy. */
+function parseCustomShares({ participants, entries }: ParsedSplit, amount: Money): SplitShare[] {
+  return new CustomSplitStrategy().split(
+    amount,
+    participants.map((userId, index) => {
+      const fixed = entries[index]?.amount;
+      const percentage = entries[index]?.percentage;
+      // Exactamente uno de los dos: un importe fijo o un porcentaje.
+      if ((typeof fixed === 'string') === (typeof percentage === 'string')) {
+        throw new InvalidSplitException();
+      }
+      return {
+        userId,
+        amount: typeof fixed === 'string' ? Money.parsePositive(fixed, amount.currency) : null,
+        percentage: typeof percentage === 'string' ? Percentage.parse(percentage) : null,
+      };
     }),
   );
 }
