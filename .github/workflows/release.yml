@@ -16,6 +16,8 @@ permissions:
 jobs:
   release:
     name: GitHub Release
+    # Solo producción (GitHub): Forgejo es certificación y solo corre los CI.
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7

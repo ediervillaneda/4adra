@@ -14,6 +14,8 @@ jobs:
   check-source-branch:
     # Este nombre es el check obligatorio de main: no cambiarlo sin actualizar la protección de rama.
     name: Rama de origen
+    # Solo producción (GitHub): Forgejo es certificación y solo corre los CI.
+    if: github.server_url == 'https://github.com'
     runs-on: ubuntu-latest
     steps:
       - name: Solo release/* o hotfix/* pueden entrar a main
