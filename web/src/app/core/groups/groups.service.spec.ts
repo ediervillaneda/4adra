@@ -38,10 +38,12 @@ describe('GroupsService.getCalculationProfile', () => {
     const { service, http } = setUp();
 
     const pending = service.getCalculationProfile('grp_ajeno');
-    http.expectOne('/api/v1/groups/grp_ajeno/calculation-profile').flush(
-      { error: { code: 'GROUP_NOT_FOUND', message: 'No existe', requestId: 'req_1' } },
-      { status: 404, statusText: 'Not Found' },
-    );
+    http
+      .expectOne('/api/v1/groups/grp_ajeno/calculation-profile')
+      .flush(
+        { error: { code: 'GROUP_NOT_FOUND', message: 'No existe', requestId: 'req_1' } },
+        { status: 404, statusText: 'Not Found' },
+      );
 
     await expect(pending).rejects.toBeInstanceOf(GroupNotFoundError);
   });

@@ -248,6 +248,28 @@ describe('ExpenseDetailComponent', () => {
     ).toEqual(['66,5 %', '33,5 %']);
   });
 
+  it('shouldShowEachPersonsFixedAmountOrPercentageAndPartInTheExpenseDetail', async () => {
+    const body = expense('usr_ana', []) as { split: unknown };
+    body.split = {
+      type: 'CUSTOM',
+      participants: [
+        { userId: 'usr_ana', amount: '50000' },
+        { userId: 'usr_juan', amount: '75000', percentage: '50' },
+      ],
+    };
+    const element = await render(found(body));
+
+    const rows = Array.from(element.querySelectorAll('[data-testid="share"]'));
+    expect(rows.map((row) => text(row.querySelector('[data-testid="share-fixed"]')))).toEqual([
+      'Importe fijo',
+      '',
+    ]);
+    expect(rows.map((row) => text(row.querySelector('[data-testid="share-percentage"]')))).toEqual([
+      '',
+      '50 %',
+    ]);
+  });
+
   it('shouldShowTheShareCountWithSingularAndPlural', async () => {
     const body = expense('usr_ana', []) as { split: unknown };
     body.split = {

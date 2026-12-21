@@ -256,6 +256,33 @@ describe('CreateExpenseComponent', () => {
     },
   );
 
+  it('shouldPrefillTheCombinedSplitWhenEditingAnExpense', async () => {
+    const split: Expense['split'] = {
+      type: 'CUSTOM',
+      participants: [
+        { userId: 'usr_juan', amount: '60000', percentage: '100' },
+        { userId: 'usr_ana', amount: '30000' },
+      ],
+    };
+
+    const fixture = await render(fakes, true, 'exp_1', split);
+
+    const element = fixture.nativeElement as HTMLElement;
+    const field = (label: string): HTMLInputElement | null =>
+      element.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`);
+    expect(input(fixture, 'splitType').value).toBe('CUSTOM');
+    expect(
+      element.querySelector<HTMLSelectElement>('select[aria-label="Tipo de reparto de Juan"]')
+        ?.value,
+    ).toBe('PERCENT');
+    expect(field('Porcentaje de Juan')?.value).toBe('100');
+    expect(
+      element.querySelector<HTMLSelectElement>('select[aria-label="Tipo de reparto de Ana Pérez"]')
+        ?.value,
+    ).toBe('FIXED');
+    expect(field('Monto de Ana Pérez')?.value).toBe('30000');
+  });
+
   it('should show the stale version warning and stay on the form', async () => {
     const fixture = await render(fakes, true, 'exp_1');
     const saving = submit(fixture);
@@ -589,6 +616,86 @@ describe('CreateExpenseComponent', () => {
 
     expect(participantsError(fixture)).toBe('');
   });
+  it('shouldOfferTheCombinedSplitAndAskForAFixedAmountOrAPercentageForEachPerson', async () => {
+    const fixture = await render(fakes);
+    const element = fixture.nativeElement as HTMLElement;
+
+    const splitOptions = Array.from(
+      element.querySelectorAll('select[formControlName="splitType"] option'),
+    ).map((option) => option.textContent?.trim());
+    expect(splitOptions).toContain('Combinado');
+    chooseSplit(fixture, 'CUSTOM');
+
+    const kindOf = (name: string): HTMLSelectElement | null =>
+      element.querySelector<HTMLSelectElement>(`select[aria-label="Tipo de reparto de ${name}"]`);
+    expect(
+      Array.from(kindOf('Juan')?.options ?? []).map((option) => [option.value, option.text.trim()]),
+    ).toEqual([
+      ['FIXED', 'Importe'],
+      ['PERCENT', '%'],
+    ]);
+    expect(kindOf('Juan')?.value).toBe('FIXED');
+    expect(element.querySelector('input[aria-label="Monto de Juan"]')).not.toBeNull();
+
+    chooseKind(fixture, 'Juan', 'PERCENT');
+
+    expect(element.querySelector('input[aria-label="Porcentaje de Juan"]')).not.toBeNull();
+    expect(element.querySelector('input[aria-label="Monto de Juan"]')).toBeNull();
+    // Cada persona elige lo suyo: Ana sigue con un importe fijo.
+    expect(element.querySelector('input[aria-label="Monto de Ana Pérez"]')).not.toBeNull();
+  });
+
+  it('shouldShowWhatIsLeftToSplitWhileTyping', async () => {
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Hotel');
+    type(fixture, 'amount', '90000');
+    chooseSplit(fixture, 'CUSTOM');
+    // Sin escribir nada, todos son importes fijos y falta el total.
+    expect(remainder(fixture)).toBe('Faltan $ 90.000 por repartir');
+
+    typeShare(fixture, 'Monto de Ana Pérez', '30000');
+    chooseKind(fixture, 'Juan', 'PERCENT');
+    // Tras el fijo quedan 60.000 y los porcentajes de los demás suman 100.
+    expect(remainder(fixture)).toBe('Faltan 100 % por repartir');
+    typeShare(fixture, 'Porcentaje de Juan', '40');
+    expect(remainder(fixture)).toBe('Faltan 60 % por repartir');
+    typeShare(fixture, 'Porcentaje de Juan', '100');
+    expect(remainder(fixture)).toBe('Reparto completo');
+
+    // Los fijos ya suman el total: no queda saldo para el porcentaje.
+    typeShare(fixture, 'Monto de Ana Pérez', '90000');
+    expect(remainder(fixture)).toBe('No queda nada por repartir con porcentajes');
+    // Los fijos superan el total.
+    typeShare(fixture, 'Monto de Ana Pérez', '100000');
+    expect(remainder(fixture)).toBe('Sobran $ 10.000');
+  });
+
+  it('shouldSendFixedAmountsAndPercentagesAsACustomSplit', async () => {
+    const fixture = await render(fakes);
+    type(fixture, 'title', 'Hotel');
+    type(fixture, 'amount', '90000');
+    chooseSplit(fixture, 'CUSTOM');
+    typeShare(fixture, 'Monto de Ana Pérez', '30000');
+    chooseKind(fixture, 'Juan', 'PERCENT');
+    typeShare(fixture, 'Porcentaje de Juan', '100');
+
+    await submit(fixture);
+
+    expect(fakes.createExpense).toHaveBeenCalledWith(
+      'grp_casa',
+      expect.objectContaining({
+        split: {
+          type: 'CUSTOM',
+          participants: [
+            { userId: 'usr_juan', percentage: '100' },
+            { userId: 'usr_ana', amount: '30000' },
+          ],
+        },
+      }),
+      expect.any(String),
+    );
+  });
+
   it('shouldSendTheTypedPercentageOfEachCheckedParticipant', async () => {
     const fixture = await render(fakes);
     type(fixture, 'title', 'Hotel');
@@ -709,6 +816,36 @@ describe('CreateExpenseComponent', () => {
     );
     http.verify();
   });
+
+  it('shouldShowTheReasonWhenTheCombinedSplitDoesNotClose', async () => {
+    const fixture = await render(fakes, true);
+    const http = TestBed.inject(HttpTestingController);
+    type(fixture, 'title', 'Hotel');
+    type(fixture, 'amount', '90000');
+    chooseSplit(fixture, 'CUSTOM');
+    typeShare(fixture, 'Monto de Juan', '100000');
+    typeShare(fixture, 'Monto de Ana Pérez', '1000');
+
+    (fixture.nativeElement as HTMLElement)
+      .querySelector('form')!
+      .dispatchEvent(new Event('submit'));
+    http
+      .expectOne('/api/v1/groups/grp_casa/expenses')
+      .flush(
+        { error: { code: 'INVALID_SPLIT', message: 'x' }, meta: { requestId: 'req_1' } },
+        { status: 400, statusText: 'Bad Request' },
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(participantsError(fixture)).toBe(
+      'Cada persona marcada necesita un importe fijo o un porcentaje mayor que cero. Los importes fijos no pueden superar el total y los porcentajes suman 100 sobre lo que queda.',
+    );
+    // Corregir un valor quita el aviso.
+    typeShare(fixture, 'Monto de Juan', '50000');
+    expect(participantsError(fixture)).toBe('');
+    http.verify();
+  });
 });
 
 function formError(fixture: ComponentFixture<CreateExpenseComponent>): string {
@@ -721,6 +858,19 @@ function formError(fixture: ComponentFixture<CreateExpenseComponent>): string {
 
 function errorNextTo(element: HTMLElement, field: string): string {
   return element.querySelector(`[data-error="${field}"]`)?.textContent?.trim() ?? '';
+}
+
+function chooseKind(
+  fixture: ComponentFixture<CreateExpenseComponent>,
+  name: string,
+  kind: 'FIXED' | 'PERCENT',
+): void {
+  const select = (fixture.nativeElement as HTMLElement).querySelector<HTMLSelectElement>(
+    `select[aria-label="Tipo de reparto de ${name}"]`,
+  )!;
+  select.value = kind;
+  select.dispatchEvent(new Event('change'));
+  fixture.detectChanges();
 }
 
 function chooseSplit(fixture: ComponentFixture<CreateExpenseComponent>, value: string): void {
