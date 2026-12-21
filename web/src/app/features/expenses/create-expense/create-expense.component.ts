@@ -411,7 +411,7 @@ export class CreateExpenseComponent {
         ]);
         const formerMembers = [...historical]
           .filter((userId) => !members.some((member) => member.userId === userId))
-          .sort();
+          .sort((left, right) => (left < right ? -1 : Number(left > right)));
         for (const [index, userId] of formerMembers.entries()) {
           people.push({
             userId,
