@@ -8,13 +8,13 @@ Diferenciar el producto con cálculos extensibles y reproducibles: `CalculationE
 
 ## Prerrequisitos
 
-- [ ] Fase 1 completa y en producción (o al menos en staging estable) — el motor configurable reemplaza estrategias fijas por versionadas sin alterar resultados históricos, lo que exige tener historial real que no se puede romper.
+- [x] Fase 1 completa y en producción (o al menos en staging estable) — el motor configurable reemplaza estrategias fijas por versionadas sin alterar resultados históricos, lo que exige tener historial real que no se puede romper. — Fase 1 completa (76 de 76) y corriendo en producción. Falta el uso real de un par de semanas, que alimenta el backlog de esta fase.
 
 ## Checklist
 
 ### Especificación previa (obligatoria antes de programar, según `docs/DevelopmentGuide.md`)
 
-- [ ] Documentar en `docs/Algorithms.md` el contrato completo (entradas, casos límite, pruebas doradas) de cada estrategia hoy solo nombrada:
+- [ ] Documentar en `docs/Algorithms.md` el contrato completo (entradas, casos límite, pruebas doradas) de cada estrategia hoy solo nombrada. — Estado al 2026-12-21: el documento lo reconoce como "pendiente de especificar". `Custom` ya tiene reglas y un ejemplo numérico, las de liquidación una línea cada una, y las de balance y moneda solo el nombre:
   - [ ] `BalanceStrategy`: `CashFlow`, `Historical`.
   - [ ] `CurrencyStrategy`: `DailyRate`, `ManualRate`, `AverageRate`.
   - [ ] `SettlementStrategy`: `Greedy`, `MinimumMoneyMoved`, `PriorityBased`, `RoundRobin` (hoy solo tienen descripción breve).
@@ -24,27 +24,27 @@ Diferenciar el producto con cálculos extensibles y reproducibles: `CalculationE
 
 ### Dominio
 
-- [ ] `CalculationEngine` como composición/registro de estrategias (no `if` dispersos), inyectado — nunca instanciado dentro de un caso de uso.
-- [ ] `CalculationProfile` versionado e inmutable una vez publicado (`docs/BusinessRules.md`, `docs/Algorithms.md`).
-- [ ] Reparto `Custom`: fijos → porcentajes sobre base restante → residuo determinista.
-- [ ] Pruebas doradas por estrategia: mismas entradas producen siempre la misma salida, incluso tras publicar una estrategia nueva.
-- [ ] Prueba de reproducción histórica: activar un perfil nuevo en un grupo no altera el resultado de gastos ya creados (criterio de salida de Fase 2 en `docs/Roadmap.md`).
+- [ ] `CalculationEngine` como composición/registro de estrategias (no `if` dispersos), inyectado — nunca instanciado dentro de un caso de uso. — No existe. Hoy `BalanceStrategy` y `SettlementStrategy` son interfaces con una sola implementación (`Classic` y `MinimumTransactions`), inyectadas desde `compositionRoot.ts`. Los repartos (`Equal`, `ExactAmount`, `Percentage`, `Shares`) son clases sin interfaz común, elegidas con un `if` por `split.type` en `NewExpense`. La moneda y el redondeo no son estrategias.
+- [ ] `CalculationProfile` versionado e inmutable una vez publicado (`docs/BusinessRules.md`, `docs/Algorithms.md`). — A medias: la base ya lo garantiza (migración `0006`, con triggers) y cada grupo y cada gasto guardan su id y versión. En el dominio solo hay `CalculationProfileRef` y la constante `default` v1: falta la entidad, publicar versiones y validarlas.
+- [ ] Reparto `Custom`: fijos → porcentajes sobre base restante → residuo determinista. — Sin implementar. La API no lo acepta: `CUSTOM` no es un `split.type` válido.
+- [ ] Pruebas doradas por estrategia: mismas entradas producen siempre la misma salida, incluso tras publicar una estrategia nueva. — Hay valores fijos para `EqualSplitStrategy` (marcadas como doradas), `ClassicBalanceStrategy` y `MinimumTransactionsStrategy`. Faltan las de reparto por montos, porcentajes y partes, y las de las estrategias nuevas.
+- [ ] Prueba de reproducción histórica: activar un perfil nuevo en un grupo no altera el resultado de gastos ya creados (criterio de salida de Fase 2 en `docs/Roadmap.md`). — Sin hacer. Hay una base: una prueba comprueba que editar un gasto conserva su perfil, pero no existe cómo activar uno nuevo.
 
 ### PWA
 
-- [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 2 — Motor configurable" (perfil de cálculo del grupo, simulación de perfiles, paso `Custom` en crear/editar gasto).
+- [ ] Construir las pantallas listadas en `docs/UISpecification.md` § "Fase 2 — Motor configurable" (perfil de cálculo del grupo, simulación de perfiles, paso `Custom` en crear/editar gasto). — Sin empezar: las pantallas están especificadas pero no existen, y dependen de los endpoints de abajo.
 
 ### Aplicación / API
 
-- [ ] `PUT /groups/{groupId}/calculation-profile` completamente funcional con validación de perfil publicado y compatible.
-- [ ] `GET /calculation-profiles` y `GET /calculation-profiles/{profileId}` sirviendo el catálogo real (no solo el `default-v1`).
-- [ ] Simulaciones de perfil en `GET /groups/{groupId}/settlement-suggestions?profileId=...` sin persistir cambios (`docs/api/Balances.md`).
-- [ ] Concurrencia: `If-Match`/transacciones para activar perfil y confirmar liquidaciones bajo carga concurrente.
+- [ ] `PUT /groups/{groupId}/calculation-profile` completamente funcional con validación de perfil publicado y compatible. — No existe ninguna ruta de perfiles.
+- [ ] `GET /calculation-profiles` y `GET /calculation-profiles/{profileId}` sirviendo el catálogo real (no solo el `default-v1`). — No existen. La tabla solo tiene `default` v1 y la UI especifica además `GET /groups/{groupId}/calculation-profile`.
+- [ ] Simulaciones de perfil en `GET /groups/{groupId}/settlement-suggestions?profileId=...` sin persistir cambios (`docs/api/Balances.md`). — Existe `GET .../settlement-suggestions` con la estrategia fija, sin el parámetro `profileId`.
+- [ ] Concurrencia: `If-Match`/transacciones para activar perfil y confirmar liquidaciones bajo carga concurrente. — La parte de liquidaciones ya está: confirmar exige `If-Match` y D1 revalida el balance en la misma escritura. Falta la de activar un perfil.
 
 ### Infraestructura y operación
 
 - [x] Tabla `calculation_profiles` en D1 con PK `(id, version)` y trigger que impide modificar una versión publicada. — Migración `0006`: triggers contra `UPDATE` y `DELETE`, y el perfil `default` v1. Falta publicar versiones nuevas con perfiles reales.
-- [ ] Monitoreo y alertas sobre fallos de recálculo, tiempos de `BalanceRecalculated` y uso de `POST /balances/recalculate`.
+- [ ] Monitoreo y alertas sobre fallos de recálculo, tiempos de `BalanceRecalculated` y uso de `POST /balances/recalculate`. — Hoy solo están activados los logs del Worker (`observability`), sin alertas. El punto necesita redefinirse: el balance se calcula en cada consulta (ADR-020) y `POST /balances/recalculate` está diferido, así que no hay un recálculo que monitorear.
 - [ ] `RoundingStrategy` como estrategia intercambiable, con `HalfEven` por defecto. — Viene de la Fase 1: hoy el redondeo `HALF_EVEN` está dentro de `Money` y del reparto por porcentajes.
 - [ ] `CurrencyConverter` con estrategia `HistoricRate` (tasa congelada por gasto). — Viene de la Fase 1: hoy `NewExpense` rechaza otra moneda que no sea la del grupo y `exchangeRate` es siempre `'1'`.
 - [ ] Multi-moneda: al menos dos monedas soportadas end-to-end (por ejemplo USD/COP) con tasa congelada por gasto verificada en pruebas.
@@ -52,8 +52,8 @@ Diferenciar el producto con cálculos extensibles y reproducibles: `CalculationE
 ### Pruebas
 
 - [ ] Golden tests por estrategia (split, balance, settlement, currency, rounding), compartidos entre backend y, si aplica, clientes (`docs/TestingGuide.md`).
-- [ ] Estrategias/versiones no admitidas se rechazan explícitamente.
-- [ ] Idempotencia de recálculos y comandos bajo estrategias nuevas.
+- [ ] Estrategias/versiones no admitidas se rechazan explícitamente. — Hoy un `split.type` desconocido se rechaza por la validación del gasto. Falta rechazar un perfil o una versión no publicados, que aún no existe cómo elegir.
+- [ ] Idempotencia de recálculos y comandos bajo estrategias nuevas. — El balance se calcula en cada consulta, así que es idempotente por construcción. Falta comprobarlo bajo estrategias nuevas, que no existen.
 
 ## Criterios de salida
 
