@@ -14,11 +14,11 @@ Diferenciar el producto con cálculos extensibles y reproducibles: `CalculationE
 
 ### Especificación previa (obligatoria antes de programar, según `docs/DevelopmentGuide.md`)
 
-- [ ] Documentar en `docs/Algorithms.md` el contrato completo (entradas, casos límite, pruebas doradas) de cada estrategia hoy solo nombrada. — Estado al 2026-12-21: el documento lo reconoce como "pendiente de especificar". `Custom` ya tiene reglas y un ejemplo numérico, las de liquidación una línea cada una, y las de balance y moneda solo el nombre:
+- [ ] Documentar en `docs/Algorithms.md` el contrato completo (entradas, casos límite, pruebas doradas) de cada estrategia hoy solo nombrada. — Estado al 2026-12-21: el documento lo reconoce como "pendiente de especificar". `Custom` quedó completo (historia #5), las de liquidación una línea cada una, y las de balance y moneda solo el nombre:
   - [ ] `BalanceStrategy`: `CashFlow`, `Historical`.
   - [ ] `CurrencyStrategy`: `DailyRate`, `ManualRate`, `AverageRate`.
   - [ ] `SettlementStrategy`: `Greedy`, `MinimumMoneyMoved`, `PriorityBased`, `RoundRobin` (hoy solo tienen descripción breve).
-  - [ ] Reparto `Custom` (ya especificado en `docs/Algorithms.md`, revisar antes de implementar).
+  - [x] Reparto `Custom` (especificado en `docs/Algorithms.md` § Custom Split: orden, casos límite y ejemplos con redondeo).
 - [ ] Si `ValidationStrategy` termina variando entre perfiles, añadir su nombre/versión al esquema de `calculationProfiles/{id}` en `docs/DatabaseSchema.md` (pendiente señalado en `docs/Algorithms.md`).
 - [ ] Actualizar `docs/domain/Balance.md` y `docs/domain/Currency.md` si las nuevas estrategias cambian invariantes o propiedades.
 
@@ -26,7 +26,7 @@ Diferenciar el producto con cálculos extensibles y reproducibles: `CalculationE
 
 - [ ] `CalculationEngine` como composición/registro de estrategias (no `if` dispersos), inyectado — nunca instanciado dentro de un caso de uso. — No existe. Hoy `BalanceStrategy` y `SettlementStrategy` son interfaces con una sola implementación (`Classic` y `MinimumTransactions`), inyectadas desde `compositionRoot.ts`. Los repartos (`Equal`, `ExactAmount`, `Percentage`, `Shares`) son clases sin interfaz común, elegidas con un `if` por `split.type` en `NewExpense`. La moneda y el redondeo no son estrategias.
 - [ ] `CalculationProfile` versionado e inmutable una vez publicado (`docs/BusinessRules.md`, `docs/Algorithms.md`). — A medias: la base ya lo garantiza (migración `0006`, con triggers) y cada grupo y cada gasto guardan su id y versión. En el dominio solo hay `CalculationProfileRef` y la constante `default` v1: falta la entidad, publicar versiones y validarlas.
-- [ ] Reparto `Custom`: fijos → porcentajes sobre base restante → residuo determinista. — Sin implementar. La API no lo acepta: `CUSTOM` no es un `split.type` válido.
+- [x] Reparto `Custom`: fijos → porcentajes sobre base restante → residuo determinista. — Hecho (historia #5): `POST`/`PATCH` de gastos aceptan `split.type = CUSTOM` con `amount` o `percentage` por participante, y la PWA lo ofrece como "Combinado". Sin migración.
 - [ ] Pruebas doradas por estrategia: mismas entradas producen siempre la misma salida, incluso tras publicar una estrategia nueva. — Hay valores fijos para `EqualSplitStrategy` (marcadas como doradas), `ClassicBalanceStrategy` y `MinimumTransactionsStrategy`. Faltan las de reparto por montos, porcentajes y partes, y las de las estrategias nuevas.
 - [ ] Prueba de reproducción histórica: activar un perfil nuevo en un grupo no altera el resultado de gastos ya creados (criterio de salida de Fase 2 en `docs/Roadmap.md`). — Sin hacer. Hay una base: una prueba comprueba que editar un gasto conserva su perfil, pero no existe cómo activar uno nuevo.
 

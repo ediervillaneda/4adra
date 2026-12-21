@@ -17,6 +17,7 @@ Ver `docs/Workflows.md`.
 ### Añadido
 - Pestaña de reglas (un engranaje) en el detalle del grupo: muestra el perfil de cálculo y, en español, cómo se reparte, cómo se sugieren los pagos y cómo se redondea. Queda oculta hasta que se pueda cambiar de perfil.
 - `GET /api/v1/groups/{groupId}/calculation-profile` (solo lectura, sin migración). No devuelve fecha de activación: hoy no se guarda.
+- Reparto "Combinado" (`split.type = CUSTOM`): cada participante trae un importe fijo (`amount`) o un porcentaje (`percentage`) del saldo que queda tras los fijos. Los fijos no pueden superar el total; con porcentajes suman 100 sobre ese saldo y el residuo va por `UserId` ascendente. `POST` y `PATCH` de gastos lo aceptan, y la PWA lo ofrece con un desplegable "Importe" / "%" por persona, aviso en vivo de lo que falta y la etiqueta "Importe fijo" en el detalle. Sin migración.
 
 ## [0.13.1] - 2026-12-21
 

@@ -42,6 +42,7 @@ El backend determina el perfil activo del grupo, conserva su versión en el gast
 - Pagador y participantes deben ser miembros activos (`422 MEMBER_NOT_ACTIVE`). Sin participantes o con alguno repetido, responde `400 INVALID_SPLIT`.
 - En `EXACT_AMOUNT` cada participante trae `amount`: positivo, con los decimales de la moneda, y la suma exactamente igual al total. Si no, `400 INVALID_SPLIT`. El tipo queda en el gasto (`split_type`); el perfil de cálculo sigue siendo la versión 1.
 - En `PERCENTAGE` cada participante trae `percentage`: mayor que cero, hasta dos decimales, y suman 100. Cada parte se redondea con HALF_EVEN a la unidad mínima y la diferencia se ajusta por `UserId` ascendente; la respuesta devuelve `percentage` y `amount`.
+- En `CUSTOM` (reparto combinado) cada participante trae `amount` (importe fijo, positivo y con los decimales de la moneda) o `percentage` (mayor que cero, hasta dos decimales), nunca ambos ni ninguno. Se descuentan primero los fijos y los porcentajes, que suman 100, se aplican al saldo con el mismo redondeo y ajuste por `UserId` ascendente que `PERCENTAGE`. Si los fijos superan el total, si no suman el total cuando no hay porcentajes, o si no queda saldo cuando los hay, responde `400 INVALID_SPLIT`. La respuesta devuelve `amount` en todos y `percentage` solo en quienes lo tienen. El perfil de cálculo sigue siendo la versión 1.
 - En `SHARES` cada participante trae `shares`, un entero JSON entre 1 y 9 007 199 254 740 991. Si falta o es inválido, responde `400 INVALID_SPLIT`. El importe proporcional se redondea con HALF_EVEN y se ajusta de a una unidad mínima por `UserId` ascendente, sin restar a importes de cero. La respuesta devuelve `shares` y `amount`.
 - **Idempotencia:** `Idempotency-Key` es obligatoria y única por usuario. Repetirla con el mismo contenido devuelve el gasto ya creado (`201`, sin crear otro); repetirla con otro contenido responde `409 IDEMPOTENCY_CONFLICT`.
 - Si el gasto se eliminó después de crearlo, repetir la creación con la misma `Idempotency-Key` y el mismo contenido devuelve `201` con el gasto en estado `DELETED`. La creación sí ocurrió y responder con un error podría llevar al cliente a registrarlo de nuevo. Un reintento de edición sobre ese gasto devuelve `404 EXPENSE_NOT_FOUND`.
@@ -55,7 +56,7 @@ El backend determina el perfil activo del grupo, conserva su versión en el gast
 | `EXACT_AMOUNT` | `userId`, `amount` | Los importes totalizan el gasto |
 | `PERCENTAGE` | `userId`, `percentage` | Los porcentajes totalizan 100 |
 | `SHARES` | `userId`, `shares` | Partes enteras, positivas y seguras; se distribuye proporcionalmente |
-| `CUSTOM` | Definido por perfil | Debe resolver total exacto y ser válido |
+| `CUSTOM` | `userId` y `amount` (importe fijo) **o** `percentage` (del saldo tras los fijos), nunca los dos | Los fijos no superan el total; con porcentajes, el saldo es mayor que cero y suman 100; sin porcentajes, los fijos suman el total |
 
 El pagador y cada participante deben ser miembros activos. Un gasto tiene un único pagador y monto positivo. Las tasas no se recalculan después de crear el gasto.
 
