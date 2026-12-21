@@ -14,6 +14,8 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.13.1] - 2026-12-21
+
 ### Añadido
 - "Reintentar" cuando falla la carga del detalle del grupo, el detalle de un gasto, editar un grupo, tu perfil, unirse con un enlace, los gastos eliminados y las invitaciones de Inicio.
 
