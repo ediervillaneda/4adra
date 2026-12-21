@@ -8,7 +8,7 @@ Resolver el flujo principal (grupo → gasto → balance → liquidación) con i
 
 ## Prerrequisitos
 
-- [ ] Fase 0 completa (`docs/checklists/Fase0-FundacionTecnica.md`), en particular: arquitectura por capas funcionando de punta a punta, integración en el runtime de Workers con D1 local operativa, CI en verde.
+- [x] Fase 0 completa (`docs/checklists/Fase0-FundacionTecnica.md`), en particular: arquitectura por capas funcionando de punta a punta, integración en el runtime de Workers con D1 local operativa, CI en verde.
 
 ## Checklist
 

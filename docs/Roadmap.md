@@ -15,8 +15,8 @@ Con la 0.9.0 el MVP quedó funcional de punta a punta y el proyecto está en **f
 
 | Fase | Estado | Resumen |
 |---|---|---|
-| 0. Fundación técnica | Casi completa (46 de 47 puntos) | Falta verificar en producción el login con Google desde la PWA. |
-| 1. MVP | Funcional; 67 de 80 puntos | Faltan la verificación manual con dos cuentas, los E2E (no hay staging), el adaptador de adjuntos en R2, los índices de `DatabaseSchema.md`, y dos piezas del dominio que el checklist aún lista aquí: el `CurrencyConverter` con tasa congelada y el redondeo `HalfEven` como estrategia explícita. |
+| 0. Fundación técnica | **Completa** (47 de 47 puntos) | El login con Google desde la PWA se verificó en producción el 2026-12-21. |
+| 1. MVP | Funcional; 68 de 80 puntos | Faltan la verificación manual con dos cuentas, los E2E (no hay staging), el adaptador de adjuntos en R2, los índices de `DatabaseSchema.md`, y dos piezas del dominio que el checklist aún lista aquí: el `CurrencyConverter` con tasa congelada y el redondeo `HalfEven` como estrategia explícita. |
 | 2. Motor configurable | Sin empezar (0 de 26) | Solo existen el perfil por defecto fijo, la estrategia `MinimumTransactions` y la idempotencia en parte de las mutaciones. |
 | 3. Colaboración | Sin empezar (0 de 23), con adelantos | Ya hay filtros y búsqueda, y categorías como catálogo fijo. |
 | 4. Reportes | Sin empezar (0 de 14), con un adelanto | El límite de solicitudes ya existe. |
@@ -46,7 +46,7 @@ Con la 0.9.0 el MVP quedó funcional de punta a punta y el proyecto está en **f
 
 **Salida:** backend y PWA pueden autenticarse en local; el pipeline ejecuta formato, tipos, pruebas, migraciones D1 e integración en el runtime de Workers.
 
-**Estado:** completa salvo verificar en producción el login con Google desde la interfaz.
+**Estado:** completa. El login con Google desde la PWA se verificó en producción el 2026-12-21.
 
 ## Fase 1 — MVP de gastos compartidos
 
