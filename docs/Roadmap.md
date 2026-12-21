@@ -17,7 +17,7 @@ Con la 0.9.0 el MVP quedó funcional de punta a punta. Las Fases 0 y 1 están co
 |---|---|---|
 | 0. Fundación técnica | **Completa** (47 de 47 puntos) | El login con Google desde la PWA se verificó en producción el 2026-12-21. |
 | 1. MVP | **Completa** (76 de 76 puntos) | Todo verificado a mano el 2026-12-21. El redondeo `HalfEven` como estrategia intercambiable pasó a la Fase 2. |
-| 2. Motor configurable | En curso (1 de 28) | Ya existe la tabla `calculation_profiles` con su inmutabilidad (migración `0006`), el perfil por defecto fijo y la estrategia `MinimumTransactions`. La historia #1 construyó la pestaña de reglas (un engranaje, oculta hasta la historia #3) y `GET /groups/{groupId}/calculation-profile` (solo lectura). Esta fase absorbe el `CurrencyConverter` de la Fase 1. |
+| 2. Motor configurable | En curso (2 de 28) | Hay cimientos: la tabla `calculation_profiles` inmutable, el perfil `default` v1 guardado en cada grupo y gasto, y las interfaces de balance y liquidación con una implementación cada una. Faltan el `CalculationEngine`, los perfiles, `Custom`, multi-moneda y las pantallas. Absorbe el `CurrencyConverter` y el `RoundingStrategy` de la Fase 1. La historia #1 construyó `GET /groups/{groupId}/calculation-profile` y la pestaña de reglas (un engranaje, oculta hasta la historia #3). |
 | 3. Colaboración | Sin empezar (0 de 24), con adelantos | Ya hay filtros y búsqueda, y categorías como catálogo fijo. |
 | 4. Reportes | Sin empezar (0 de 14), con un adelanto | El límite de solicitudes ya existe. |
 | 5. Avanzadas | Sin empezar (0 de 10) | — |
@@ -79,7 +79,12 @@ Con la 0.9.0 el MVP quedó funcional de punta a punta. Las Fases 0 y 1 están co
 
 **Criterios de salida:** activar un perfil nuevo no altera resultados históricos y toda estrategia publicada es determinista, pura y documentada.
 
-**Estado:** sin empezar. Hoy todo grupo nace con el perfil fijo `default` v1 (reparto igual, liquidación `MinimumTransactions`, redondeo `HalfEven`) y los gastos ya guardan su versión. Faltan perfiles por grupo, el reparto `Custom`, la conversión de moneda con tasa congelada y las demás estrategias.
+**Estado (revisado el 2026-12-21):** sin empezar, pero con cimientos.
+
+- **Ya existe:** la tabla `calculation_profiles` con su inmutabilidad (migración `0006`); cada grupo y cada gasto guardan el id y la versión de su perfil, hoy siempre `default` v1; `BalanceStrategy` y `SettlementStrategy` como interfaces inyectadas (`Classic` y `MinimumTransactions`); cuatro repartos (`Equal`, `ExactAmount`, `Percentage`, `Shares`); redondeo `HALF_EVEN` dentro de `Money`; idempotencia en gastos, liquidaciones y crear grupo; y `If-Match` al confirmar pagos.
+- **No existe:** el `CalculationEngine` ni un registro de estrategias (el reparto se elige con un `if` por `split.type`); la entidad `CalculationProfile` y su publicación; las rutas de perfiles, la simulación con `profileId` y las pantallas (están especificadas en `UISpecification.md`); el reparto `Custom`; multi-moneda con tasa congelada (hoy `NewExpense` solo admite la moneda del grupo y `exchangeRate` es siempre `1`); las estrategias de balance, moneda y liquidación adicionales; y las alertas.
+- **Antes de programar:** `Algorithms.md` reconoce que solo especifica en detalle la variante por defecto de cada estrategia. Esa especificación es el primer paso de la fase.
+- **A redefinir:** el punto de monitoreo habla de recálculo de balances, que no existe (el balance se calcula en cada consulta, ADR-020, y `POST /balances/recalculate` está diferido).
 
 ## Fase 3 — Colaboración y experiencia
 
