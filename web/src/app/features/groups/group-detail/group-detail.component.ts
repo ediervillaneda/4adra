@@ -7,6 +7,7 @@ import { MatTabsModule } from '@angular/material/tabs';
 import { ExpenseListComponent } from '../../expenses/expense-list/expense-list.component';
 import { DeletedExpensesComponent } from '../../expenses/deleted-expenses/deleted-expenses.component';
 import { SettlementListComponent } from '../../settlements/settlement-list.component';
+import { GroupRulesComponent } from '../group-rules/group-rules.component';
 import { BalanceListComponent } from '../../balances/balance-list/balance-list.component';
 import { MatDialog } from '@angular/material/dialog';
 import { InviteMemberComponent } from '../invite-member/invite-member.component';
@@ -57,6 +58,7 @@ type DetailState =
     DeletedExpensesComponent,
     BalanceListComponent,
     SettlementListComponent,
+    GroupRulesComponent,
   ],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
@@ -198,6 +200,11 @@ type DetailState =
                   </mat-list-item>
                 }
               </mat-list>
+            </mat-tab>
+            <mat-tab [label]="texts.rules.tabTitle">
+              <ng-template matTabContent>
+                <app-group-rules [group]="content.group" />
+              </ng-template>
             </mat-tab>
             @if (canWriteExpenses(content.group)) {
               <!-- Solo el icono: quien puede escribir gastos puede ver y restaurar los eliminados. -->

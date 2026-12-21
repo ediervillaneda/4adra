@@ -242,6 +242,7 @@ describe('GroupDetailComponent', () => {
       ['Balances', false],
       ['Pagos', false],
       ['Miembros', false],
+      ['Reglas', false],
       ['delete', false],
     ]);
     expect(element.textContent).toContain('Todavía no hay gastos');
@@ -254,7 +255,7 @@ describe('GroupDetailComponent', () => {
     ['READ_ONLY', 'ACTIVE', false],
     ['OWNER', 'ARCHIVED', false],
   ] as const)(
-    'shouldOfferTheDeletedExpensesTabNextToMembersFor%sInA%sGroup',
+    'shouldOfferTheDeletedExpensesTabAfterRulesFor%sInA%sGroup',
     async (role, status, offered) => {
       const element = await respondWithCasa(render(), role, status);
 
@@ -265,13 +266,52 @@ describe('GroupDetailComponent', () => {
 
       expect(deleted !== undefined).toBe(offered);
       if (offered) {
-        // Solo el icono, justo después de Miembros.
+        // Solo el icono, al final, justo después de Reglas.
         expect(deleted?.textContent?.trim()).toBe('delete');
         expect(tabs.indexOf(deleted as Element)).toBe(tabs.length - 1);
-        expect(tabs.at(-2)?.textContent?.trim()).toBe('Miembros');
+        expect(tabs.at(-2)?.textContent?.trim()).toBe('Reglas');
       }
     },
   );
+
+  it.each([
+    ['OWNER', 'ACTIVE'],
+    ['ADMINISTRATOR', 'ACTIVE'],
+    ['MEMBER', 'ACTIVE'],
+    ['READ_ONLY', 'ACTIVE'],
+    ['OWNER', 'ARCHIVED'],
+    ['READ_ONLY', 'ARCHIVED'],
+  ] as const)('shouldOfferARulesTabAfterMembersToA%sInA%sGroup', async (role, status) => {
+    const fixture = render();
+    const element = await respondWithCasa(fixture, role, status);
+
+    const labels = tabLabels(element).map(([label]) => label);
+    expect(labels[labels.indexOf('Miembros') + 1]).toBe(TEXTS.rules.tabTitle);
+
+    Array.from(element.querySelectorAll<HTMLElement>('[role="tab"]'))
+      .find((tab) => tab.textContent?.trim() === TEXTS.rules.tabTitle)
+      ?.click();
+    fixture.detectChanges();
+    http.expectOne('/api/v1/groups/grp_casa/calculation-profile').flush({
+      data: {
+        id: 'default',
+        version: 1,
+        name: 'Predeterminado',
+        splitStrategy: 'EQUAL',
+        balanceStrategy: 'CLASSIC',
+        settlementStrategy: 'MINIMUM_TRANSACTIONS',
+        currencyStrategy: 'HISTORIC_RATE',
+        roundingStrategy: 'HALF_EVEN',
+      },
+      ...META,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-testid="rules-profile"]')?.textContent?.trim()).toBe(
+      'Predeterminado · versión 1',
+    );
+  });
 
   it('shouldLoadTheDeletedExpensesOnlyWhenTheirTabIsOpened', async () => {
     const fixture = render();

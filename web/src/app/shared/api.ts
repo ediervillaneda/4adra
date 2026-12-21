@@ -208,6 +208,18 @@ export interface BalanceMember {
   balance: string;
 }
 
+/** Respuesta de GET /api/v1/groups/{groupId}/calculation-profile (schema CalculationProfile). */
+export interface CalculationProfile {
+  id: string;
+  version: number;
+  name: string;
+  splitStrategy: string;
+  balanceStrategy: string;
+  settlementStrategy: string;
+  currencyStrategy: string;
+  roundingStrategy: string;
+}
+
 /** Respuesta de GET /api/v1/groups/{groupId}/balances (schema Balances). */
 export interface GroupBalances {
   groupId: string;
