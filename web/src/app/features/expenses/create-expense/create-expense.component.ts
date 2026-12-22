@@ -41,9 +41,10 @@ interface ExpensePerson {
   photoUrl?: string | null;
 }
 
-/** Formulario compartido para registrar o editar un gasto. El backend calcula el reparto. */
 /** Reparto combinado: lo que escribe una persona es un importe fijo o un porcentaje. */
 type CustomKind = 'FIXED' | 'PERCENT';
+
+/** Formulario compartido para registrar o editar un gasto. El backend calcula el reparto. */
 
 @Component({
   selector: 'app-create-expense',
