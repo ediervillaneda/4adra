@@ -38,6 +38,8 @@ import { GetCurrentUserProfileUseCase } from '../application/user/GetCurrentUser
 import { UpdateCurrentUserProfileUseCase } from '../application/user/UpdateCurrentUserProfileUseCase';
 import { CreateGroupUseCase } from '../application/group/CreateGroupUseCase';
 import { ListMyGroupsUseCase } from '../application/group/ListMyGroupsUseCase';
+import { GetGroupCalculationProfileUseCase } from '../application/group/GetGroupCalculationProfileUseCase';
+import { D1CalculationProfileRepository } from '../infrastructure/d1/D1CalculationProfileRepository';
 import { GetGroupUseCase } from '../application/group/GetGroupUseCase';
 import { ListGroupMembersUseCase } from '../application/group/ListGroupMembersUseCase';
 import { ChangeMemberRoleUseCase } from '../application/group/ChangeMemberRoleUseCase';
@@ -111,6 +113,10 @@ export function composeApp(env: Env): Hono<AppEnv> {
     ),
     listMyGroupsUseCase: new ListMyGroupsUseCase(groupRepository),
     getGroupUseCase: new GetGroupUseCase(groupRepository),
+    getGroupCalculationProfileUseCase: new GetGroupCalculationProfileUseCase(
+      groupRepository,
+      new D1CalculationProfileRepository(env.DB),
+    ),
     listGroupMembersUseCase: new ListGroupMembersUseCase(groupRepository),
     changeMemberRoleUseCase: new ChangeMemberRoleUseCase(groupRepository, () => new Date()),
     removeMemberUseCase: new RemoveMemberUseCase(groupRepository, getGroupBalancesUseCase, now),

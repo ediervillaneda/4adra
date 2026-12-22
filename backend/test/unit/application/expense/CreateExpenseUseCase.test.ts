@@ -3,6 +3,9 @@ import { CreateExpenseUseCase } from '../../../../src/application/expense/Create
 import { NOW, invitationScenario, juan } from '../../../support/invitationScenario';
 import { InMemoryExpenseRepository } from '../../../support/InMemoryExpenseRepository';
 import { ana } from '../../../support/inviteLinkScenario';
+import { GetGroupBalancesUseCase } from '../../../../src/application/balance/GetGroupBalancesUseCase';
+import { ClassicBalanceStrategy } from '../../../../src/domain/balance/ClassicBalanceStrategy';
+import { InMemorySettlementRepository } from '../../../support/InMemorySettlementRepository';
 import { GroupId } from '../../../../src/domain/group/GroupId';
 
 const KEY = '5b76ec1c-1d89-455f-8dfc-f93d5c4b91f2';
@@ -132,6 +135,82 @@ describe('CreateExpenseUseCase', () => {
       }),
     ).rejects.toThrow(notMember);
     expect(expenses.stored).toEqual([]);
+  });
+
+  it('shouldRegisterACustomExpenseAndReflectItInTheBalances', async () => {
+    const { createExpense, expenses, scenario } = setUp();
+
+    const view = await createExpense.execute({
+      actor: juan,
+      groupId: 'grp_casa',
+      requestId: 'req_1',
+      idempotencyKey: KEY,
+      input: mercado({
+        amount: '200000',
+        split: {
+          type: 'CUSTOM',
+          participants: [
+            { userId: 'usr_ana', amount: '50000' },
+            { userId: 'usr_eva', percentage: '50' },
+            { userId: 'usr_juan', percentage: '50' },
+          ],
+        },
+      }),
+    });
+
+    expect(view.split).toEqual({
+      type: 'CUSTOM',
+      participants: [
+        { userId: 'usr_ana', amount: '50000' },
+        { userId: 'usr_eva', amount: '75000', percentage: '50' },
+        { userId: 'usr_juan', amount: '75000', percentage: '50' },
+      ],
+    });
+    // El balance se lee del mismo repositorio de gastos donde se registró el gasto.
+    const balances = new GetGroupBalancesUseCase(
+      scenario.groups,
+      expenses,
+      new ClassicBalanceStrategy(),
+      () => NOW,
+      new InMemorySettlementRepository(),
+    );
+    const { members } = await balances.execute({ actor: juan, groupId: 'grp_casa' });
+    expect(members.map(({ userId, balance }) => [userId, balance])).toEqual([
+      ['usr_ana', '-50000'],
+      ['usr_eva', '-75000'],
+      ['usr_juan', '125000'],
+    ]);
+  });
+
+  it('shouldTreatTheSameCustomRequestAsIdempotentAndADifferentOneAsAConflict', async () => {
+    const { createExpense, expenses } = setUp();
+    const custom = (fixedUser: string): Record<string, unknown> =>
+      mercado({
+        amount: '200000',
+        split: {
+          type: 'CUSTOM',
+          participants: ['usr_ana', 'usr_eva', 'usr_juan'].map((userId) =>
+            userId === fixedUser ? { userId, amount: '50000' } : { userId, percentage: '50' },
+          ),
+        },
+      });
+    const command = {
+      actor: juan,
+      groupId: 'grp_casa',
+      requestId: 'req_1',
+      idempotencyKey: KEY,
+      input: custom('usr_ana'),
+    };
+
+    const first = await createExpense.execute(command);
+    const retry = await createExpense.execute(command);
+
+    expect(retry).toEqual(first);
+    // Mismos participantes y mismo monto, pero el importe fijo es de otra persona.
+    await expect(createExpense.execute({ ...command, input: custom('usr_eva') })).rejects.toThrow(
+      expect.objectContaining({ code: 'IDEMPOTENCY_CONFLICT' }),
+    );
+    expect(expenses.stored.map((expense) => expense.id.toString())).toEqual(['exp_1']);
   });
 
   it('shouldReturnTheSameExpenseForARepeatedKeyAndRejectTheKeyWithAnotherBody', async () => {

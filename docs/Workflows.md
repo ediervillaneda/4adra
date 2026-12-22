@@ -6,7 +6,7 @@
 
 ## Objetivo
 
-Guía operativa de los workflows de GitHub Actions (`.github/workflows/`) y del flujo de ramas Git Flow (ADR-013, `docs/Decisions.md`). Cada sección incluye los comandos equivalentes para reproducir el paso en local, antes de empujar nada a GitHub.
+Guía operativa de los workflows de GitHub Actions (`.github/workflows/`), del CI local de Forgejo con SonarQube (`.forgejo/workflows/`, ADR-025) y del flujo de ramas Git Flow (ADR-013, `docs/Decisions.md`). Cada sección incluye los comandos equivalentes para reproducir el paso en local, antes de empujar nada.
 
 ## Modelo de ramas
 
@@ -113,6 +113,25 @@ npm audit --omit=dev --audit-level=high
 npm run build              # web/dist/web/browser (assets del Worker)
 ```
 
+### `ci.yml` (Forgejo) — CI local con SonarQube
+
+Vive en `.forgejo/workflows/ci.yml` y solo corre en el Forgejo de casa (`origin` = `git.vn-casa.lan`; `github` es el espejo en GitHub). Si existe `.forgejo/workflows/`, Forgejo **ignora `.github/workflows/`**: `ci.yml` reemplaza allí a `backend.yml` y `web.yml` (mismos pasos, en un solo job) y añade el análisis. `deploy-cloudflare.yml`, `release.yml` y `main-pr-source.yml` son solo de GitHub. **Si cambias los pasos de `backend.yml` o `web.yml`, repite el cambio en `ci.yml`.**
+
+- **Dispara en:** `pull_request` y `push` a `main` y `develop`. Un PR genera un run (sin Sonar) y su fusión en `develop` genera otro (con Sonar): verás dos runs por cambio.
+- **Runner:** etiqueta `node24` (imagen `node:24`, igual que los `.nvmrc`), en el PC del autor como contenedor Docker. Si está apagado, los jobs quedan en cola.
+- **Pasos:** formato, lint y tipos del backend; unitarias con cobertura (umbrales del proyecto); migraciones D1, integración y contrato; lint y pruebas con cobertura de la web; auditoría de dependencias; builds de la PWA y del Worker (`--dry-run`); SonarQube.
+- **SonarQube Community** analiza **una sola rama** y no analiza PR, así que el paso corre solo en push a `develop`, con `sonar.qualitygate.wait=true`: si el quality gate falla, falla el job. Sonar etiqueta esa rama como `main` (su nombre por defecto), aunque el código analizado sea el de `develop`. Configuración en `sonar-project.properties` (`backend/src` y `web/src`).
+- **Cobertura hacia Sonar:** los umbrales de Vitest no cambian. El workflow pide el reporte `lcov` por línea de comandos y antepone `backend/` o `web/` a las rutas (`SF:src/...`) para que Sonar las encuentre desde la raíz. Rutas: `backend/coverage/lcov.info` y `web/coverage/web/lcov.info`.
+
+```bash
+# Reproducir el CI en local (desde backend/ y web/, Node 24):
+cd backend && npm ci && npm run format:check && npm run lint && npm run typecheck
+npx vitest run --coverage && npm run db:migrate:local && npm run test:integration && npm run test:contract
+cd ../web && npm ci && npm run lint && npm test     # en web/ no uses `npx vitest`: pasa por el builder de Angular
+```
+
+No lances dos ejecuciones sobre la misma carpeta: chocan en `coverage/` y dan fallos falsos de cobertura. Para probar el pipeline sin esperar al runner, ejecuta los mismos comandos en `node:24` sobre una copia limpia.
+
 ### `main-pr-source.yml` — Rama de origen
 
 Dispara en los `pull_request` hacia `main`. Falla si la rama del PR no es `release/*` ni `hotfix/*`, así que solo entran a producción versiones y hotfixes (Git Flow). No hace checkout ni usa secrets.
@@ -151,6 +170,7 @@ Revertir: `npx wrangler rollback` (ver `docs/Deployment.md`).
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | `deploy-cloudflare.yml` | Cargado. Token con plantilla "Edit Cloudflare Workers" + D1 Edit, limitado a la cuenta y a la zona `edier.me` (`docs/Deployment.md`) |
 | `CLOUDFLARE_ACCOUNT_ID` | `deploy-cloudflare.yml` | Cargado |
+| `SONAR_TOKEN` | `ci.yml` (Forgejo) | Secreto del repo en Forgejo, no de GitHub. Token de análisis de SonarQube; nunca va en el repo |
 
 
 ## Protección de ramas
@@ -176,4 +196,4 @@ Ningún workflow abre ni mergea PRs. `release.yml` declara `contents: write` par
 
 ## Documentos relacionados
 
-`docs/Decisions.md` (ADR-013), `docs/DevelopmentGuide.md` (sección "Modelo de ramas"), `docs/Deployment.md`, `docs/checklists/Fase0-FundacionTecnica.md`.
+`docs/Decisions.md` (ADR-013 y ADR-025), `docs/DevelopmentGuide.md` (sección "Modelo de ramas"), `docs/Deployment.md`, `docs/checklists/Fase0-FundacionTecnica.md`.

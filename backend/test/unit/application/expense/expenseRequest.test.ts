@@ -32,4 +32,14 @@ describe('fingerprintOf', () => {
 
     expect(new Set([withoutTime, morning, evening]).size).toBe(3);
   });
+
+  it('shouldGiveTheSameFingerprintRegardlessOfParticipantOrder', () => {
+    const participants = (ids: string[]): Record<string, unknown> => ({
+      split: { type: 'EQUAL', participants: ids.map((userId) => ({ userId })) },
+    });
+
+    expect(fingerprintOf(expenseWith(participants(['user-a', 'user-b', 'user-c'])))).toBe(
+      fingerprintOf(expenseWith(participants(['user-c', 'user-a', 'user-b']))),
+    );
+  });
 });

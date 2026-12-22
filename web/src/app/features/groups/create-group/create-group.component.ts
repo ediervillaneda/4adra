@@ -1,4 +1,4 @@
-import { ChangeDetectionStrategy, Component, effect, inject, signal } from '@angular/core';
+import { ChangeDetectionStrategy, Component, effect, inject, OnInit, signal } from '@angular/core';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -79,7 +79,7 @@ type GroupField = 'name' | 'description' | 'defaultCurrency';
     }
   `,
 })
-export class CreateGroupComponent {
+export class CreateGroupComponent implements OnInit {
   private readonly groups = inject(GroupsService);
   private readonly router = inject(Router);
   private readonly dialog = inject(MatDialog);
@@ -98,7 +98,6 @@ export class CreateGroupComponent {
   });
 
   constructor() {
-    void this.currentProfile.load();
     // Preselecciona la moneda del perfil mientras el usuario no haya elegido otra.
     effect(() => {
       const preferred = this.currentProfile.profile()?.preferredCurrency;
@@ -107,6 +106,10 @@ export class CreateGroupComponent {
         currency.setValue(preferred);
       }
     });
+  }
+
+  ngOnInit(): void {
+    void this.currentProfile.load();
   }
 
   /** Paso opcional: invitar a la gente del grupo recién creado. */

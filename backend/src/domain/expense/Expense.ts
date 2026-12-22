@@ -7,7 +7,7 @@ import { ExpenseId } from './ExpenseId';
 import { NewExpense } from './NewExpense';
 
 export type ExpenseStatus = 'ACTIVE' | 'DELETED';
-export type SplitType = 'EQUAL' | 'EXACT_AMOUNT' | 'PERCENTAGE' | 'SHARES';
+export type SplitType = 'EQUAL' | 'EXACT_AMOUNT' | 'PERCENTAGE' | 'SHARES' | 'CUSTOM';
 
 export interface ExpenseProps {
   id: ExpenseId;
@@ -174,11 +174,14 @@ function expenseFields(
         ? 'PERCENTAGE'
         : data.weightedShares
           ? 'SHARES'
-          : 'EQUAL',
+          : data.customShares
+            ? 'CUSTOM'
+            : 'EQUAL',
     shares:
       data.exactShares ??
       data.percentageShares ??
       data.weightedShares ??
+      data.customShares ??
       new EqualSplitStrategy().split(data.amount, data.participants),
   };
 }

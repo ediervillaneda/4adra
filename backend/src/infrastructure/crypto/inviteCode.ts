@@ -7,7 +7,7 @@ export function generateInviteCode(): string {
   return btoa(String.fromCharCode(...bytes))
     .replace(/\+/g, '-')
     .replace(/\//g, '_')
-    .replace(/=+$/, '');
+    .replace(/={1,2}$/, '');
 }
 
 /** Hash SHA-256 del código en hexadecimal: lo único que se guarda en D1. */

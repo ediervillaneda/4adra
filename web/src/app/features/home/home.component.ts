@@ -3,9 +3,10 @@ import { LoadStateComponent } from '../../shared/load-state.component';
 import {
   ChangeDetectionStrategy,
   Component,
-  PendingTasks,
   computed,
   inject,
+  OnInit,
+  PendingTasks,
   signal,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -39,6 +40,14 @@ import { TEXTS } from '../../shared/texts';
     <h1>{{ greeting() }}</h1>
     @if (invitationsLoadFailed()) {
       <p class="answer-error" role="alert">{{ texts.home.invitationsLoadError }}</p>
+      <button
+        mat-stroked-button
+        type="button"
+        data-testid="retry-invitations"
+        (click)="retryInvitations()"
+      >
+        {{ texts.settlements.retry }}
+      </button>
     }
     @if (invitations().length > 0) {
       <section data-testid="invitations-section">
@@ -192,7 +201,7 @@ import { TEXTS } from '../../shared/texts';
     }
   `,
 })
-export class HomeComponent {
+export class HomeComponent implements OnInit {
   private readonly session = inject(AuthService).session;
   private readonly currentProfile = inject(CurrentProfileStore);
   private readonly groupsService = inject(GroupsService);
@@ -224,7 +233,7 @@ export class HomeComponent {
     return TEXTS.home.greeting(name.trim().split(/\s+/)[0]);
   });
 
-  constructor() {
+  ngOnInit(): void {
     void this.currentProfile.load();
     void this.loadGroups();
     // PendingTasks: whenStable (y la app) esperan a que lleguen las invitaciones.
@@ -267,6 +276,11 @@ export class HomeComponent {
     if (answer === 'accept') {
       await this.loadGroups();
     }
+  }
+
+  protected retryInvitations(): void {
+    this.invitationsLoadFailed.set(false);
+    void this.pendingTasks.run(() => this.loadInvitations());
   }
 
   private async loadInvitations(): Promise<void> {

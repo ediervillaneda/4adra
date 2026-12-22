@@ -95,3 +95,5 @@ Ejecutar contra `npm run dev` antes de publicar una versión, y la prueba de hum
 Usar fábricas de datos legibles (`aGroup`, `anExpense`, `aMember`) y valores explícitos; nunca datos personales reales. Congelar reloj, generador de IDs y tipo de cambio mediante inyección de dependencias.
 
 El pipeline ejecuta formato, lint, tipos, unitarias, migraciones D1 en limpio, integración en el runtime de Workers, pruebas de contrato y análisis de cobertura. Un cambio no se integra si falla una prueba, reduce los mínimos o altera una prueba dorada sin decisión y revisión explícitas.
+
+En el Forgejo de casa el mismo pipeline (`.forgejo/workflows/ci.yml`) añade SonarQube sobre `develop`: lee la cobertura en `lcov` y aplica su quality gate (ADR-025). Los umbrales de Vitest no cambian por eso, y una regla de Sonar no se cumple relajándolos. En `web/` las pruebas se ejecutan con `npm test` (o `ng test`); `npx vitest` directo no pasa por el builder de Angular y falla.

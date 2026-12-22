@@ -273,6 +273,24 @@ describe('GroupDetailComponent', () => {
     },
   );
 
+  it.each([
+    ['OWNER', 'ACTIVE'],
+    ['READ_ONLY', 'ARCHIVED'],
+  ] as const)(
+    // Se mostrará cuando se pueda cambiar de perfil (historia #3 de la Fase 2).
+    'shouldNotOfferTheRulesTabWhileThereIsNothingToChangeFor%sInA%sGroup',
+    async (role, status) => {
+      const element = await respondWithCasa(render(), role, status);
+
+      const tabs = Array.from(element.querySelectorAll('[role="tab"]'));
+
+      expect(tabs.some((tab) => tab.getAttribute('aria-label') === TEXTS.rules.tabTitle)).toBe(
+        false,
+      );
+      http.expectNone('/api/v1/groups/grp_casa/calculation-profile');
+    },
+  );
+
   it('shouldLoadTheDeletedExpensesOnlyWhenTheirTabIsOpened', async () => {
     const fixture = render();
     await respondWithCasa(fixture, 'OWNER');
@@ -834,5 +852,27 @@ describe('GroupDetailComponent', () => {
     element.querySelector<HTMLAnchorElement>('[data-testid="invite-link"]')!.click();
 
     expect(openedDialogs).toEqual([{ groupId: 'grp_casa' }]);
+  });
+
+  it('shouldReloadTheGroupWhenRetryIsPressedAfterAFailure', async () => {
+    const fixture = render();
+    const failure = { error: { code: 'INTERNAL_ERROR', message: 'Error interno.' }, ...META };
+    http
+      .expectOne('/api/v1/groups/grp_casa')
+      .flush(failure, { status: 500, statusText: 'Internal Server Error' });
+    http
+      .match('/api/v1/groups/grp_casa/members')
+      .forEach((request) =>
+        request.flush(failure, { status: 500, statusText: 'Internal Server Error' }),
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('[data-testid="retry"]')!.click();
+    await respondWithCasa(fixture);
+
+    expect(element.querySelector('[data-testid="retry"]')).toBeNull();
+    expect(element.querySelector('[data-testid="member-item"]')).not.toBeNull();
   });
 });

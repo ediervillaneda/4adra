@@ -14,6 +14,25 @@ Ver `docs/Workflows.md`.
 
 ## [Sin publicar]
 
+## [0.14.0] - 2026-12-21
+
+### Añadido
+- Pestaña de reglas (un engranaje) en el detalle del grupo: muestra el perfil de cálculo y, en español, cómo se reparte, cómo se sugieren los pagos y cómo se redondea. Queda oculta hasta que se pueda cambiar de perfil.
+- `GET /api/v1/groups/{groupId}/calculation-profile` (solo lectura, sin migración). No devuelve fecha de activación: hoy no se guarda.
+- Reparto "Combinado" (`split.type = CUSTOM`): cada participante trae un importe fijo (`amount`) o un porcentaje (`percentage`) del saldo que queda tras los fijos. Los fijos no pueden superar el total; con porcentajes suman 100 sobre ese saldo y el residuo va por `UserId` ascendente. `POST` y `PATCH` de gastos lo aceptan, y la PWA lo ofrece con un desplegable "Importe" / "%" por persona, aviso en vivo de lo que falta y la etiqueta "Importe fijo" en el detalle. Sin migración.
+- "Reintentar" cuando falla la carga del detalle del grupo, el detalle de un gasto, editar un grupo, tu perfil, unirse con un enlace, los gastos eliminados y las invitaciones de Inicio.
+
+### Cambiado
+- Las cargas iniciales de Inicio, Perfil, Crear grupo, Gasto, Detalle del gasto y la barra de la app pasan del constructor a `ngOnInit`. No cambia lo que ves.
+- Validación del correo (backend y "Invitar") en tiempo lineal. Acepta y rechaza exactamente los mismos correos.
+- Los recortes de ceros en porcentajes y montos y del relleno del código de invitación ya no usan expresiones regulares con retroceso.
+
+### Corregido
+- El orden de ids en la huella de idempotencia, en la revisión de balances y en las personas que ya no están en el grupo usa un comparador explícito, sin depender del locale. El orden resultante es el mismo de antes.
+
+### Documentación
+- CI local en Forgejo con análisis de SonarQube (ADR-025, `docs/Workflows.md`) y reglas de calidad estática en `docs/CodingStandards.md`.
+
 ## [0.13.0] - 2026-12-13
 
 ### Añadido

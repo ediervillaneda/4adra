@@ -70,6 +70,16 @@ Usar errores específicos de dominio; convertirlos a HTTP únicamente en Present
 
 Toda funcionalidad requiere pruebas unitarias y el dominio mantiene 100 % de cobertura. La integración corre en el runtime de Workers con D1 local (`npm run test:integration`). Nombrar pruebas por comportamiento, por ejemplo `shouldRejectSplitWhenAmountsDoNotMatchExpenseTotal`.
 
+## Calidad estática (SonarQube)
+
+SonarQube analiza `develop` en cada push (ADR-025) y el quality gate debe quedar en verde. Reglas que salieron de ahí y se aplican siempre:
+
+- **Ordenar ids o textos:** `sort()` con comparador explícito, `(left, right) => (left < right ? -1 : Number(left > right))`. Ordena por unidades UTF-16, igual que el orden por defecto, y no depende del locale. En backend y dominio no se usa `localeCompare`: el orden de los residuales por `UserId` y las huellas de idempotencia deben ser reproducibles.
+- **Componentes Angular:** el constructor solo inyecta, se suscribe (`takeUntilDestroyed`) y declara `effect`. Las cargas iniciales (`load()`, `refreshSession()`) van en `ngOnInit`, envueltas en `PendingTasks.run`.
+- **Expresiones regulares:** sin cuantificadores que retrocedan de forma superlineal (por ejemplo `[^\s@]+\.[^\s@]+`). Si la regla es de dominio, se comprueba por partes y una prueba compara el resultado con el patrón original (ver `Email.ts`).
+- **Pruebas:** cada prueba lleva al menos un `expect` propio; `expectOne` o `verify` por sí solos no cuentan.
+- **Falsos positivos:** se marcan en SonarQube con su explicación. No se ocultan en el código, ni se relajan umbrales de cobertura, reglas de ESLint o exclusiones de `sonar-project.properties` para que algo pase.
+
 ## Formato y revisión
 
 Automatizar formato/lint (`Prettier`/`ESLint`, Angular lint). No deshabilitar reglas sin justificación local. Antes de revisión: compilar, ejecutar pruebas pertinentes, revisar permisos y confirmar que no hay secretos, archivos generados o cambios ajenos. Commits en imperativo y con alcance: `feat(expenses): validate percentage split totals`.

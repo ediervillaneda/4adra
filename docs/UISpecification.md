@@ -136,7 +136,7 @@ Convención de columnas: **Estados** asume siempre `Loading/Content/Empty/Error`
 |---|---|---|---|---|
 | Mis grupos (lista) | `Empty` = sin grupos todavía | `GET /groups` | Usuario autenticado | Ver grupos, ir a Crear grupo |
 | Crear grupo | — | `POST /groups` | Usuario autenticado (queda Owner) | Nombre, moneda base, perfil de cálculo |
-| Detalle de grupo | — | `GET /groups/{groupId}` | Miembro activo | Navega a Gastos/Balances/Liquidaciones/Miembros |
+| Detalle de grupo | — | `GET /groups/{groupId}` | Miembro activo | Navega a Gastos/Balances/Liquidaciones/Miembros/Reglas |
 | Editar grupo (`/grupos/:groupId/editar`) | Member/ReadOnly: "No tienes permiso para editar este grupo." sin formulario | `PATCH /groups/{groupId}` | Owner, Administrator | Editar nombre y descripción; la moneda base solo se muestra (la imagen llega con R2) |
 | Archivar grupo (confirmación en el detalle) | Si queda saldo, muestra el motivo y el diálogo sigue abierto | `POST /groups/{groupId}/archive` | Owner | Confirmar archivado (irreversible desde la app); el grupo pasa a "Archivados" en Inicio y su detalle queda de solo lectura |
 | Miembros del grupo | `Empty` improbable (siempre ≥1) | `GET /groups/{groupId}/members` | Miembro activo | Ver roles; invitar (Owner/Administrator); cambiar rol (Owner); remover (Owner; Administrator solo a Member/ReadOnly) |
@@ -154,7 +154,7 @@ Convención de columnas: **Estados** asume siempre `Loading/Content/Empty/Error`
 |---|---|---|---|---|
 | Lista de gastos | `Empty` = grupo sin gastos; filtros por categoría/pagador/fecha | `GET /groups/{groupId}/expenses` | Miembro activo | Ver, filtrar, ir a Crear/Detalle |
 | Detalle de gasto | — | `GET /groups/{groupId}/expenses/{expenseId}` | Miembro activo | Editar y eliminar según el rol y el estado del grupo |
-| Crear gasto | Validación de reparto en vivo (suma exacta) antes de enviar | `POST /groups/{groupId}/expenses` | Miembro activo | Título, monto, moneda, pagador, tipo de reparto (`Equal/ExactAmount/Percentage/Shares`; `Custom` solo desde Fase 2) |
+| Crear gasto | Validación de reparto en vivo (suma exacta) antes de enviar | `POST /groups/{groupId}/expenses` | Miembro activo | Título, monto, moneda, pagador, tipo de reparto (`Equal/ExactAmount/Percentage/Shares/Custom`; `Custom` se llama "Combinado") |
 | Editar gasto | igual que Crear | `PATCH /groups/{groupId}/expenses/{expenseId}` | Owner, Administrador y Miembro de un grupo activo | Formulario completo precargado, con control de versión al guardar |
 | Eliminar gasto (confirmación) | — | `DELETE /groups/{groupId}/expenses/{expenseId}` | Owner, Administrador y Miembro de un grupo activo | El diálogo explica que el gasto sale de la lista y deja de contar en los balances. Cancelar no envía una solicitud. Confirmar vuelve al grupo si el borrado tiene éxito. Si cambió la versión, el diálogo muestra «Este gasto cambió. Vuelve a abrirlo para ver lo nuevo.» |
 | Gastos eliminados | Lista vacía, error de carga o error de restauración por fila | `GET /groups/{groupId}/expenses?status=DELETED`, `POST /groups/{groupId}/expenses/{expenseId}/restore` | Owner, Administrador y Miembro de un grupo activo | Restaurar sin confirmación. La fila sale de la lista y el usuario permanece en la pantalla |
@@ -180,9 +180,13 @@ El historial se recarga al registrar un pago y cuando la API rechaza una confirm
 
 | Pantalla | Estados particulares | Datos | Rol mínimo | Acciones principales |
 |---|---|---|---|---|
-| Perfil de cálculo del grupo | — | `GET /groups/{groupId}/calculation-profile`, `GET /calculation-profiles` | Miembro activo (ver) / Owner, Administrator (activar) | Ver perfil activo, activar uno nuevo |
+| Perfil de cálculo del grupo | Cargando, error con "Reintentar" | `GET /groups/{groupId}/calculation-profile`, `GET /calculation-profiles` | Miembro activo (ver) / Owner, Administrator (activar) | Ver perfil activo, activar uno nuevo |
+
+**Pestaña de reglas (Fase 2, historia #1) — construida pero oculta.** Es un engranaje (`settings`), sin texto, igual que la papelera; su nombre accesible es "Reglas". Hoy no se muestra (interruptor `rulesTabVisible` en el detalle del grupo): todos los grupos tienen el mismo perfil y no hay nada que cambiar. Se mostrará con la historia #3 (activar un perfil). Cuando se muestre, irá en el detalle del grupo después de "Miembros" y antes de la papelera, y la ven todos los miembros, también en un grupo archivado. Muestra el nombre y la versión del perfil y tres reglas en español llano: cómo se reparte (por defecto en partes iguales; cada gasto puede usar otro reparto), cómo se sugieren los pagos (con las menos transferencias posibles) y cómo se redondea (al par más cercano). Es de solo lectura; activar otro perfil llega con la historia #3. Carga al abrir la pestaña y, si falla, muestra el error con "Reintentar".
 | Simular perfil (comparar estrategias) | No persiste nada | `GET .../settlement-suggestions?profileId=...` | Owner, Administrator | Comparar resultado sin aplicar |
-| Reparto Custom (paso adicional en Crear/Editar gasto) | — | mismo endpoint de gastos, `split.type = CUSTOM` | Cualquier Member | Combinar importes fijos + porcentajes + residuo |
+| Reparto Custom ("Combinado", opción en Crear/Editar gasto) | Cálculo en vivo; error si no cuadra | mismo endpoint de gastos, `split.type = CUSTOM` | Cualquier Member | Combinar importes fijos + porcentajes + residuo |
+
+**Reparto "Combinado" (Fase 2, historia #5).** Es una opción más de "Cómo se reparte". Cada persona marcada tiene un desplegable "Importe" / "%" (por defecto "Importe") y un campo del tipo elegido; cambiar el desplegable vacía el campo. El aviso en vivo descuenta primero los importes fijos: "Faltan $ X por repartir" o "Sobran $ X" mientras los fijos no cuadran, y con porcentajes pasa a "Faltan N % por repartir", "Sobran N %" o "Reparto completo"; si los fijos ya suman el total, "No queda nada por repartir con porcentajes". En el detalle del gasto, quien tiene un importe fijo lleva la etiqueta "Importe fijo" y quien tiene porcentaje, su porcentaje. Editar un gasto combinado carga el tipo y el valor de cada persona.
 
 ### Fase 3 — Colaboración y experiencia
 

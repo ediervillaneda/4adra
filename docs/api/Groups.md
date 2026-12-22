@@ -95,7 +95,9 @@ PUT /api/v1/groups/{groupId}/calculation-profile
 { "calculationProfileId": "min-transactions-v2" }
 ```
 
-La lectura devuelve perfil, versión y fecha de activación. Owner o Administrator pueden activar un perfil publicado y permitido. La activación afecta gastos futuros; no altera el perfil/resultado almacenado en gastos previos. Perfiles no publicados, inexistentes o incompatibles retornan `422`.
+**Implementado (Fase 2, historia #1).** `GET` responde `200` con el perfil activo del grupo: `id`, `name`, `version` y sus cinco estrategias (`splitStrategy`, `balanceStrategy`, `settlementStrategy`, `currencyStrategy` y `roundingStrategy`), tal como las guarda `calculation_profiles`. Lo puede leer cualquier miembro activo, con cualquier rol y también si el grupo está archivado. Un grupo inexistente o del que no se es miembro devuelve `404 GROUP_NOT_FOUND`. Es de solo lectura, sin migración. **No devuelve fecha de activación:** hoy no se guarda, y guardarla exigiría una migración; se añadirá cuando la historia #3 permita cambiar de perfil. `PUT` sigue pendiente (historia #3).
+
+Especificado para el `PUT`: Owner o Administrator pueden activar un perfil publicado y permitido. La activación afecta gastos futuros; no altera el perfil/resultado almacenado en gastos previos. Perfiles no publicados, inexistentes o incompatibles retornan `422`.
 
 ## Errores
 

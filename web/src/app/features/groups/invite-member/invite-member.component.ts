@@ -26,7 +26,18 @@ import { ToastService } from '../../../shared/toast.service';
 import { TEXTS } from '../../../shared/texts';
 import { SHEET_STYLES } from '../../../shared/sheet';
 
-const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const EMAIL_SHAPE = /^[^\s@]+@[^\s@]+$/;
+
+/** `local@dominio` con un punto en medio del dominio; por partes, para un costo lineal. */
+function isEmail(value: string): boolean {
+  return (
+    EMAIL_SHAPE.test(value) &&
+    value
+      .slice(value.indexOf('@') + 1)
+      .slice(1, -1)
+      .includes('.')
+  );
+}
 
 function searchable(text: string): string {
   return text
@@ -250,7 +261,7 @@ export class InviteMemberComponent {
   /** Enter o coma sobre un correo completo lo agrega; otro texto se queda para seguir buscando. */
   protected addTyped(event: MatChipInputEvent): void {
     const email = event.value.trim();
-    if (EMAIL.test(email)) {
+    if (isEmail(email)) {
       this.add({ displayName: email, email });
       event.chipInput.clear();
       this.form.controls.email.setValue('');
@@ -274,13 +285,13 @@ export class InviteMemberComponent {
     const typed = this.form.controls.email.value;
     const text = typeof typed === 'string' ? typed.trim() : '';
     // Un correo escrito sin pulsar Enter también cuenta.
-    if (EMAIL.test(text)) {
+    if (isEmail(text)) {
       this.add({ displayName: text, email: text });
       this.form.controls.email.setValue('');
     }
     this.message.set(null);
     this.copyFailed.set(false);
-    if (this.selected().length === 0 || (text !== '' && !EMAIL.test(text))) {
+    if (this.selected().length === 0 || (text !== '' && !isEmail(text))) {
       this.nobody.set(true);
       return;
     }

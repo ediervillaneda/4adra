@@ -69,13 +69,18 @@ describe('JoinGroupComponent', () => {
 
   it('joinPageShouldEncodeCodeInApiUrl', async () => {
     const fixture = render('../../groups/G/members/invite-link?');
-    http
-      .expectOne('/api/v1/invite-links/..%2F..%2Fgroups%2FG%2Fmembers%2Finvite-link%3F')
-      .flush(
-        { error: { code: 'INVITE_LINK_NOT_FOUND', message: 'x' }, ...META },
-        { status: 404, statusText: 'Not Found' },
-      );
+    const request = http.expectOne(
+      '/api/v1/invite-links/..%2F..%2Fgroups%2FG%2Fmembers%2Finvite-link%3F',
+    );
+    request.flush(
+      { error: { code: 'INVITE_LINK_NOT_FOUND', message: 'x' }, ...META },
+      { status: 404, statusText: 'Not Found' },
+    );
     await fixture.whenStable();
+
+    expect(request.request.url).toBe(
+      '/api/v1/invite-links/..%2F..%2Fgroups%2FG%2Fmembers%2Finvite-link%3F',
+    );
   });
 
   it.each([
@@ -100,4 +105,28 @@ describe('JoinGroupComponent', () => {
       expect(element.querySelector('[data-testid="join-group"]')).toBeNull();
     },
   );
+
+  it('joinPageShouldReloadTheLinkWhenRetryIsPressed', async () => {
+    const fixture = render();
+    http
+      .expectOne('/api/v1/invite-links/codigo-1')
+      .flush(
+        { error: { code: 'INTERNAL_ERROR', message: 'x' }, ...META },
+        { status: 500, statusText: 'Error' },
+      );
+    await fixture.whenStable();
+    fixture.detectChanges();
+    const element = fixture.nativeElement as HTMLElement;
+
+    element.querySelector<HTMLButtonElement>('[data-testid="retry"]')!.click();
+    http.expectOne('/api/v1/invite-links/codigo-1').flush({
+      data: { groupId: 'grp_casa', groupName: 'Casa', expiresAt: '2026-11-20T12:00:00.000Z' },
+      ...META,
+    });
+    await fixture.whenStable();
+    fixture.detectChanges();
+
+    expect(element.querySelector('[data-testid="retry"]')).toBeNull();
+    expect(element.textContent).toContain('Casa');
+  });
 });

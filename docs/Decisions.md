@@ -423,6 +423,15 @@ Además, el "modo prueba" de Google no sirve como control de acceso:
 
 **Consecuencias:** precisa la regla "el cliente no calcula". Un error ahí solo mostraría un aviso equivocado.
 
+## ADR-025 — CI local en Forgejo con análisis de SonarQube
+
+**Fecha:** 2026-12-21  
+**Estado:** Accepted
+
+**Decisión:** además de GitHub, el repo se espeja en el Forgejo de casa, donde `.forgejo/workflows/ci.yml` ejecuta en un runner propio los mismos pasos que `backend.yml` y `web.yml` y añade SonarQube Community sobre `develop`. El quality gate falla el job (`sonar.qualitygate.wait=true`). Los workflows de deploy y release siguen siendo solo de GitHub.
+
+**Consecuencias:** Forgejo ignora `.github/workflows/` cuando existe `.forgejo/workflows/`, así que los pasos de CI viven duplicados y hay que mantenerlos a la par. La edición Community analiza una sola rama y no analiza PR, por lo que Sonar solo corre en push a `develop` y su resultado llega después de fusionar. Si el runner está apagado, los jobs quedan en cola. Las reglas que esto impone al código están en `CodingStandards.md` ("Calidad estática"), y la operación en `Workflows.md`.
+
 ## Cómo añadir una decisión
 
 Copiar el formato ADR, usar el siguiente identificador, enlazar documentos afectados y describir riesgos/alternativas consideradas. No usar este registro para tareas pequeñas de implementación ni para notas temporales.

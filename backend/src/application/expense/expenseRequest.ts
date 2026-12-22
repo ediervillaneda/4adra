@@ -24,7 +24,9 @@ export function fingerprintOf(data: NewExpense): string {
     expenseDate: data.expenseDate.toISOString(),
     // Solo con hora, para no cambiar la huella de los pedidos que no la traen.
     expenseTime: data.expenseTime ?? undefined,
-    participants: data.participants.map((userId) => userId.toString()).sort(),
+    participants: data.participants
+      .map((userId) => userId.toString())
+      .sort((left, right) => (left < right ? -1 : Number(left > right))),
     // Solo en montos exactos, para no cambiar la huella de los repartos en partes iguales.
     exactShares: data.exactShares?.map(({ userId, amount }) => [
       userId.toString(),
@@ -35,6 +37,12 @@ export function fingerprintOf(data: NewExpense): string {
       percentage?.toString(),
     ]),
     shares: data.weightedShares?.map(({ userId, shares }) => [userId.toString(), shares]),
+    // Importe y porcentaje de cada persona: quién tiene el fijo y quién el porcentaje cuenta.
+    customShares: data.customShares?.map(({ userId, amount, percentage }) => [
+      userId.toString(),
+      amount.toString(),
+      percentage?.toString(),
+    ]),
   });
 }
 

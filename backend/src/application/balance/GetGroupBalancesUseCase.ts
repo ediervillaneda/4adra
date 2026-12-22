@@ -124,6 +124,6 @@ export function balanceRevision({ expenses, settlements }: GroupBalanceSnapshot)
     confirmedSettlements: settlements
       .filter(({ status }) => status === 'CONFIRMED')
       .map(({ id }) => id)
-      .sort(),
+      .sort((left, right) => (left < right ? -1 : Number(left > right))),
   };
 }

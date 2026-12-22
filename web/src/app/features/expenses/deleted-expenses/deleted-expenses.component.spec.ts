@@ -139,4 +139,19 @@ describe('DeletedExpensesComponent', () => {
     // Ya no es una pantalla aparte: no hay enlace de regreso al grupo.
     expect(screen.querySelector('a')).toBeNull();
   });
+
+  it('shouldReloadTheDeletedExpensesWhenRetryIsPressed', async () => {
+    const { fixture, http, screen } = setup();
+    http.expectOne(`${PATH}?status=DELETED`).flush({}, { status: 500, statusText: 'Error' });
+    http.expectOne('/api/v1/groups/grp_casa/members').flush({ data: [] });
+    await fixture.whenStable();
+
+    screen.querySelector<HTMLButtonElement>('[data-testid="retry"]')!.click();
+    http.expectOne(`${PATH}?status=DELETED`).flush({ data: [EXPENSE] });
+    http.expectOne('/api/v1/groups/grp_casa/members').flush({ data: [] });
+    await fixture.whenStable();
+
+    expect(screen.querySelector('[data-testid="retry"]')).toBeNull();
+    expect(screen.querySelector('button')?.getAttribute('aria-label')).toBe('Restaurar Mercado');
+  });
 });

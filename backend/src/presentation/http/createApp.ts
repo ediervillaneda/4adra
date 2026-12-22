@@ -21,6 +21,7 @@ import { authRoutesRateLimit, RateLimiters, userRateLimit } from './middleware/r
 import { createGetMeHandler, createPatchMeHandler } from './users/meController';
 import {
   createGetGroupHandler,
+  createGetGroupCalculationProfileHandler,
   createGetGroupMembersHandler,
   createGetGroupsHandler,
   createDeleteMemberHandler,
@@ -45,6 +46,7 @@ import { RestoreExpenseUseCase } from '../../application/expense/RestoreExpenseU
 import { UpdateExpenseUseCase } from '../../application/expense/UpdateExpenseUseCase';
 import { CreateExpenseUseCase } from '../../application/expense/CreateExpenseUseCase';
 import { ListExpensesUseCase } from '../../application/expense/ListExpensesUseCase';
+import { GetGroupCalculationProfileUseCase } from '../../application/group/GetGroupCalculationProfileUseCase';
 import { GetGroupUseCase } from '../../application/group/GetGroupUseCase';
 import { ListInviteContactsUseCase } from '../../application/invitation/ListInviteContactsUseCase';
 import { ListGroupMembersUseCase } from '../../application/group/ListGroupMembersUseCase';
@@ -92,6 +94,7 @@ export interface AppDependencies {
   createGroupUseCase: CreateGroupUseCase;
   listMyGroupsUseCase: ListMyGroupsUseCase;
   getGroupUseCase: GetGroupUseCase;
+  getGroupCalculationProfileUseCase: GetGroupCalculationProfileUseCase;
   listGroupMembersUseCase: ListGroupMembersUseCase;
   listInviteContactsUseCase: ListInviteContactsUseCase;
   changeMemberRoleUseCase: ChangeMemberRoleUseCase;
@@ -151,6 +154,10 @@ export function createApp(dependencies: AppDependencies): Hono<AppEnv> {
   app.get('/v1/groups', createGetGroupsHandler(dependencies.listMyGroupsUseCase));
   app.get('/v1/groups/:groupId', createGetGroupHandler(dependencies.getGroupUseCase));
   app.patch('/v1/groups/:groupId', createPatchGroupHandler(dependencies.updateGroupUseCase));
+  app.get(
+    '/v1/groups/:groupId/calculation-profile',
+    createGetGroupCalculationProfileHandler(dependencies.getGroupCalculationProfileUseCase),
+  );
   app.get(
     '/v1/groups/:groupId/members',
     createGetGroupMembersHandler(dependencies.listGroupMembersUseCase),

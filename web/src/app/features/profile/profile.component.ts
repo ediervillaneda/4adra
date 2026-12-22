@@ -1,4 +1,11 @@
-import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@angular/core';
+import {
+  ChangeDetectionStrategy,
+  Component,
+  computed,
+  inject,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { RouterLink } from '@angular/router';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -20,6 +27,7 @@ import {
 } from '../../shared/api';
 import { ToastService } from '../../shared/toast.service';
 import { TEXTS } from '../../shared/texts';
+import { LoadStateComponent } from '../../shared/load-state.component';
 
 type ProfileField = keyof ProfileChanges;
 type LoadState = 'loading' | 'content' | 'error';
@@ -30,6 +38,7 @@ const ALL_TIME_ZONES: readonly string[] = Intl.supportedValuesOf('timeZone');
 @Component({
   selector: 'app-profile',
   imports: [
+    LoadStateComponent,
     ReactiveFormsModule,
     RouterLink,
     MatAutocompleteModule,
@@ -43,7 +52,7 @@ const ALL_TIME_ZONES: readonly string[] = Intl.supportedValuesOf('timeZone');
   templateUrl: './profile.component.html',
   styleUrl: './profile.component.scss',
 })
-export class ProfileComponent {
+export class ProfileComponent implements OnInit {
   private readonly profiles = inject(ProfileService);
   private readonly auth = inject(AuthService);
   private readonly toast = inject(ToastService);
@@ -80,7 +89,7 @@ export class ProfileComponent {
     );
   });
 
-  constructor() {
+  ngOnInit(): void {
     void this.load();
   }
 
@@ -129,6 +138,11 @@ export class ProfileComponent {
 
   protected signOut(): void {
     void this.auth.signOut();
+  }
+
+  protected retry(): void {
+    this.state.set('loading');
+    void this.load();
   }
 
   private async load(): Promise<void> {

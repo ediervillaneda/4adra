@@ -5,6 +5,7 @@ import {
   effect,
   inject,
   Injector,
+  OnInit,
   PendingTasks,
 } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
@@ -37,7 +38,7 @@ const WIDE_LAYOUT = '(min-width: 840px)';
   templateUrl: './app-shell.component.html',
   styleUrl: './app-shell.component.scss',
 })
-export class AppShellComponent {
+export class AppShellComponent implements OnInit {
   private readonly router = inject(Router);
   private readonly auth = inject(AuthService);
   private readonly session = this.auth.session;
@@ -96,10 +97,6 @@ export class AppShellComponent {
   });
 
   constructor() {
-    // Las rutas públicas no tienen guard: el shell resuelve la sesión al arrancar.
-    if (this.session().status === 'loading') {
-      void this.auth.refreshSession();
-    }
     effect(() => {
       // Al volver la conexión, reintenta consultar la sesión que no se pudo verificar.
       if (this.onlineStatus.isOnline() && this.session().status === 'unavailable') {
@@ -113,6 +110,13 @@ export class AppShellComponent {
         this.currentProfile.clear();
       }
     });
+  }
+
+  ngOnInit(): void {
+    // Las rutas públicas no tienen guard: el shell resuelve la sesión al arrancar.
+    if (this.session().status === 'loading') {
+      void this.auth.refreshSession();
+    }
   }
 
   /** La navegación solo tiene sentido con sesión y fuera del login. */

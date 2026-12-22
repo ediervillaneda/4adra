@@ -1,9 +1,10 @@
 import {
   ChangeDetectionStrategy,
   Component,
-  PendingTasks,
   computed,
   inject,
+  OnInit,
+  PendingTasks,
   signal,
 } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
@@ -18,6 +19,7 @@ import { GroupNotFoundError, GroupsService } from '../../../core/groups/groups.s
 import { Expense, GroupMember } from '../../../shared/api';
 import { formatExpenseDateTime, formatMoney } from '../../../shared/money-format';
 import { TEXTS } from '../../../shared/texts';
+import { LoadStateComponent } from '../../../shared/load-state.component';
 import { confirmDeleteExpense } from '../confirm-delete-expense';
 import { CategoriesService } from '../../../core/categories/categories.service';
 import { SHEET_STYLES } from '../../../shared/sheet';
@@ -36,6 +38,8 @@ interface ExpenseDetail {
     amount: string;
     percentage: string | null;
     shares: string | null;
+    /** Solo en un reparto combinado: la parte es un importe fijo, no un porcentaje del saldo. */
+    fixed: boolean;
   }[];
 }
 
@@ -51,7 +55,7 @@ export type ExpenseDetailResult = 'deleted';
 /** Detalle de un gasto (historia #4 de la pieza 3): quién pagó y cuánto le toca a cada uno. */
 @Component({
   selector: 'app-expense-detail',
-  imports: [RouterLink, MatButtonModule, MatIconModule],
+  imports: [LoadStateComponent, RouterLink, MatButtonModule, MatIconModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     @let current = state();
@@ -126,6 +130,11 @@ export type ExpenseDetailResult = 'deleted';
                 @if (share.shares; as shares) {
                   <span class="label" data-testid="share-count">{{ shares }}</span>
                 }
+                @if (share.fixed) {
+                  <span class="label" data-testid="share-fixed">{{
+                    texts.expenses.fixedShare
+                  }}</span>
+                }
               </span>
               <span data-testid="share-amount">{{ share.amount }}</span>
             </div>
@@ -158,7 +167,7 @@ export type ExpenseDetailResult = 'deleted';
         }
       }
       @case ('error') {
-        <p data-testid="detail-error" role="alert">{{ texts.errors.generic }}</p>
+        <app-load-state data-testid="detail-error" [failed]="true" (retry)="retry()" />
       }
     }
   `,
@@ -191,7 +200,7 @@ export type ExpenseDetailResult = 'deleted';
   ],
   host: { '[class.in-dialog]': 'dialogRef !== null' },
 })
-export class ExpenseDetailComponent {
+export class ExpenseDetailComponent implements OnInit {
   private readonly dialog = inject(MatDialog);
   private readonly router = inject(Router);
   private readonly destroyRef = inject(DestroyRef);
@@ -220,7 +229,7 @@ export class ExpenseDetailComponent {
       : undefined;
   });
 
-  constructor() {
+  ngOnInit(): void {
     void this.categoriesService.load();
     // PendingTasks: whenStable (app y pruebas) espera a que llegue el gasto.
     void this.pendingTasks.run(() => this.load());
@@ -243,6 +252,11 @@ export class ExpenseDetailComponent {
           void this.pendingTasks.run(() => this.router.navigate(['/grupos', this.groupId]));
         }
       });
+  }
+
+  protected retry(): void {
+    this.state.set({ status: 'loading' });
+    void this.pendingTasks.run(() => this.load());
   }
 
   private async load(): Promise<void> {
@@ -301,6 +315,7 @@ function toDetail(expense: Expense, members: GroupMember[]): ExpenseDetail {
         amount: formatMoney(amount, expense.currency),
         percentage: percentage ? TEXTS.expenses.percent(percentage) : null,
         shares: shares === undefined ? null : TEXTS.expenses.shareCount(shares),
+        fixed: expense.split.type === 'CUSTOM' && !percentage,
       })),
   };
 }

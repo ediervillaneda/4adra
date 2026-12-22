@@ -117,6 +117,14 @@ El deploy real a Cloudflare (`deploy-cloudflare.yml`) solo se dispara por push a
 - No incluir secretos, archivos generados, cambios de dependencias no justificados ni refactors ajenos.
 - Registrar decisiones de arquitectura relevantes en `Decisions.md`.
 
+## CI local (Forgejo y SonarQube)
+
+El repo tiene dos remotos: `origin` (Forgejo de casa, `git.vn-casa.lan`) y `github`. Las ramas y los PR se abren hacia `develop` en el remoto que corresponda; el CI de Forgejo está descrito en `Workflows.md` y la decisión en ADR-025.
+
+- **Antes de abrir un PR**, reproduce el CI en local (comandos en `Workflows.md`, sección `ci.yml`). Los umbrales de cobertura deben seguir cumpliéndose.
+- **Tokens:** `SONAR_TOKEN` y `FORGEJO_TOKEN` son personales y nunca van en el repo ni en commits. Para uso local pueden ir en variables de entorno (por ejemplo en `env` de la configuración de usuario de Claude Code, fuera del repositorio). El token de Forgejo para la API debe tener alcance mínimo (`repository`, lectura y escritura) y ser distinto del que usa la automatización de infraestructura.
+- **Consultar Sonar:** `GET /api/issues/search?componentKeys=4adra&resolved=false` con el token como usuario. El proyecto es `4adra` y se analiza solo `develop`, tras fusionar un PR.
+
 ## Depuración
 
 Reproducir primero en local (`npm run dev` + D1 local, o una prueba de integración) con datos mínimos. Usar `requestId`, logs estructurados y audit logs sin exponer PII. No corregir un problema financiero editando balances directamente: identificar el gasto, split, liquidación o estrategia que produce el resultado y aplicar una operación auditada.

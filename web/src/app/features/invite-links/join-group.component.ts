@@ -7,6 +7,7 @@ import {
 } from '../../core/invite-links/invite-links.service';
 import { InviteLinkPreview } from '../../shared/api';
 import { TEXTS } from '../../shared/texts';
+import { LoadStateComponent } from '../../shared/load-state.component';
 
 type JoinState =
   | { status: 'loading' }
@@ -17,7 +18,7 @@ type JoinState =
 /** Página del enlace de invitación: a qué grupo te invitan y "Unirme" (historia #5 de la pieza 2). */
 @Component({
   selector: 'app-join-group',
-  imports: [MatButtonModule],
+  imports: [LoadStateComponent, MatButtonModule],
   changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
     <section class="join">
@@ -44,7 +45,7 @@ type JoinState =
         }
         @case ('error') {
           <!-- El código de referencia lo muestra el banner global (authErrorInterceptor). -->
-          <p>{{ texts.errors.generic }}</p>
+          <app-load-state [failed]="true" (retry)="retry()" />
         }
       }
     </section>
@@ -73,6 +74,11 @@ export class JoinGroupComponent {
   protected readonly joining = signal(false);
 
   constructor() {
+    void this.pendingTasks.run(() => this.load());
+  }
+
+  protected retry(): void {
+    this.state.set({ status: 'loading' });
     void this.pendingTasks.run(() => this.load());
   }
 

@@ -77,11 +77,27 @@ Ejemplos, con importes en orden ascendente de `UserId`:
 
 ### Custom Split
 
-> Disponible desde Roadmap Fase 2 (motor configurable), no en el MVP de Fase 1.
+> Disponible desde Roadmap Fase 2 (motor configurable), no en el MVP de Fase 1. En la PWA se llama "Combinado".
 
-Combina reglas válidas (porcentajes, fijos y residuo). Resolver primero importes fijos, luego porcentajes sobre la base definida por el perfil y finalmente asignar residuo; rechazar totales negativos o inconsistentes.
+Combina importes fijos y porcentajes. Cada participante trae **o** un importe fijo (`amount`) **o** un porcentaje (`percentage`), nunca los dos ni ninguno. Con el perfil `default` v1 la base de los porcentajes es el saldo que queda tras los fijos.
 
-Ejemplo: gasto de 200.00 con un importe fijo de 50.00 para un participante y el saldo restante (150.00) repartido 50/50 entre los otros dos produce 50.00, 75.00 y 75.00.
+Pasos, en este orden:
+
+1. **Fijos.** Cada `amount` es positivo y tiene los decimales de la moneda. `F` es la suma de los fijos. Si `F` supera el total, se rechaza con `INVALID_SPLIT`.
+2. **Saldo.** `S = total - F`.
+3. **Sin porcentajes.** `S` debe ser exactamente cero (los fijos suman el total). Es equivalente a `EXACT_AMOUNT`, pero el tipo queda en `CUSTOM`.
+4. **Con porcentajes.** `S` debe ser mayor que cero. Los porcentajes son mayores que cero, de hasta dos decimales, y suman 100. Cada parte es `S * porcentaje / 100`, redondeada con HALF_EVEN a la unidad mínima; la diferencia se ajusta de a una unidad por `UserId` ascendente, sin dejar partes negativas (el mismo cálculo de Percentage Split, aplicado a `S`).
+5. **Resultado.** Las partes, ordenadas por `UserId` ascendente, suman exactamente el total.
+
+Se guarda como `PERCENTAGE`: el porcentaje queda solo en quienes lo tienen y su ausencia marca la parte como fija. No cambia el perfil de cálculo (`default` v1).
+
+Ejemplos (importes en orden ascendente de `UserId`):
+
+- COP 200.000 con un fijo de 50.000 para A y 50 % para B y 50 % para C → 50.000, 75.000 y 75.000.
+- COP 101 con un fijo de 1 para A y 33,33 %, 33,33 % y 33,34 % para B, C y D → 1, 34, 33 y 33. El saldo es 100, cada parte redondea a 33 y el residuo de una unidad va a B.
+- COP 100 solo con fijos de 40 y 60 → 40 y 60. Con fijos de 40 y 50 se rechaza: no suman el total.
+
+Se rechaza con `INVALID_SPLIT`: un fijo o un porcentaje que no es positivo, un participante con ambos datos o con ninguno, participantes repetidos, fijos que superan el total, fijos que no suman el total cuando no hay porcentajes, saldo cero cuando hay porcentajes y porcentajes que no suman 100.
 
 ## Moneda
 
@@ -107,7 +123,7 @@ La estrategia se selecciona desde el perfil del grupo. Toda estrategia debe decl
 
 `docs/DatabaseSchema.md` persiste en `calculationProfiles/{id}` los nombres de las estrategias `split`, `settlement`, `rounding`, `currency` y `balance` de cada versión publicada; si `ValidationStrategy` llega a variar entre perfiles, su identificador y versión deben añadirse ahí para mantener la misma trazabilidad histórica que el resto del motor.
 
-**Pendiente de especificar:** este documento define en detalle únicamente la variante por defecto de cada estrategia (`Equal`/`ExactAmount`/`Percentage`/`Shares`/`Custom` para split, `Classic` para balance —ver `docs/domain/Balance.md`—, `MinimumTransactions` para settlement, `HistoricRate` para moneda y `HalfEven` para redondeo). `CashFlow` y `Historical` (balance) y `DailyRate`, `ManualRate` y `AverageRate` (moneda) solo están nombradas, sin contrato (entradas, casos límite, pruebas doradas). Las settlement alternas (`Greedy`, `MinimumMoneyMoved`, `PriorityBased`, `RoundRobin`, en "Otras estrategias") tienen una descripción breve pero tampoco un contrato completo como `MinimumTransactions`. Conforme a `DevelopmentGuide.md`, ninguna debe implementarse sin definirse aquí primero.
+**Pendiente de especificar:** este documento define en detalle únicamente la variante por defecto de cada estrategia (`Equal`/`ExactAmount`/`Percentage`/`Shares`/`Custom` para split, esta última con la base de los porcentajes fija en el saldo tras los fijos, `Classic` para balance —ver `docs/domain/Balance.md`—, `MinimumTransactions` para settlement, `HistoricRate` para moneda y `HalfEven` para redondeo). `CashFlow` y `Historical` (balance) y `DailyRate`, `ManualRate` y `AverageRate` (moneda) solo están nombradas, sin contrato (entradas, casos límite, pruebas doradas). Las settlement alternas (`Greedy`, `MinimumMoneyMoved`, `PriorityBased`, `RoundRobin`, en "Otras estrategias") tienen una descripción breve pero tampoco un contrato completo como `MinimumTransactions`. Conforme a `DevelopmentGuide.md`, ninguna debe implementarse sin definirse aquí primero.
 
 ## Optimización de liquidaciones
 

@@ -38,7 +38,7 @@ La eliminación comprueba la versión del gasto activo y lo excluye de los balan
 
 Todo gasto requiere grupo, pagador, moneda, monto positivo, fecha y tipo de división. No se aceptan montos cero o negativos, monedas inexistentes ni grupos inexistentes.
 
-Tipos: `Equal`, `ExactAmount`, `Percentage`, `Shares`, `Custom`. El MVP (Roadmap Fase 1) habilita `Equal`, `ExactAmount`, `Percentage` y `Shares`; `Custom` se habilita en Fase 2 junto con el motor de perfiles configurable.
+Tipos: `Equal`, `ExactAmount`, `Percentage`, `Shares`, `Custom`. El MVP (Roadmap Fase 1) habilita `Equal`, `ExactAmount`, `Percentage` y `Shares`; `Custom` (en la PWA, "Combinado") se habilitó en la Fase 2: cada participante trae un importe fijo o un porcentaje del saldo que queda tras los fijos (ver `docs/Algorithms.md` § Custom Split).
 
 - Igual: todos aportan lo mismo.
 - Monto exacto: la suma coincide con el gasto.
