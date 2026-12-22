@@ -33,7 +33,7 @@ import { CategoriesService } from '../../../core/categories/categories.service';
 import { ToastService } from '../../../shared/toast.service';
 import { SHEET_STYLES } from '../../../shared/sheet';
 import { formatMoney } from '../../../shared/money-format';
-import { percentRemainder, splitRemainder } from '../../../shared/split-remainder';
+import { percentRemainder, SplitRemainder, splitRemainder } from '../../../shared/split-remainder';
 
 interface ExpensePerson {
   userId: string;
@@ -41,7 +41,11 @@ interface ExpensePerson {
   photoUrl?: string | null;
 }
 
+/** Reparto combinado: lo que escribe una persona es un importe fijo o un porcentaje. */
+type CustomKind = 'FIXED' | 'PERCENT';
+
 /** Formulario compartido para registrar o editar un gasto. El backend calcula el reparto. */
+
 @Component({
   selector: 'app-create-expense',
   imports: [
@@ -121,6 +125,7 @@ interface ExpensePerson {
             <option value="EXACT_AMOUNT">{{ texts.expenses.splitExact }}</option>
             <option value="PERCENTAGE">{{ texts.expenses.splitPercentage }}</option>
             <option value="SHARES">{{ texts.expenses.splitShares }}</option>
+            <option value="CUSTOM">{{ texts.expenses.splitCustom }}</option>
           </select>
           @for (member of loaded.members; track member.userId) {
             <div class="participant">
@@ -144,13 +149,24 @@ interface ExpensePerson {
                   }
                 </span>
               </mat-checkbox>
+              @if (form.controls.splitType.value === 'CUSTOM' && isParticipant(member.userId)) {
+                <select
+                  class="kind"
+                  [attr.aria-label]="texts.expenses.customKind(member.displayName)"
+                  [value]="kindOf(member.userId)"
+                  (change)="setKind(member.userId, $any($event.target).value)"
+                >
+                  <option value="FIXED">{{ texts.expenses.customFixed }}</option>
+                  <option value="PERCENT">{{ texts.expenses.customPercent }}</option>
+                </select>
+              }
               @if (needsValue() && isParticipant(member.userId)) {
                 <input
                   class="exact"
                   [attr.inputmode]="
                     form.controls.splitType.value === 'SHARES' ? 'numeric' : 'decimal'
                   "
-                  [attr.aria-label]="inputLabel(member.displayName)"
+                  [attr.aria-label]="inputLabel(member.userId, member.displayName)"
                   [value]="valueOf(member.userId)"
                   (input)="setValue(member.userId, $any($event.target).value)"
                 />
@@ -357,6 +373,9 @@ export class CreateExpenseComponent implements OnInit {
     exactAmounts: new FormControl<Record<string, string>>({}, { nonNullable: true }),
     percentages: new FormControl<Record<string, string>>({}, { nonNullable: true }),
     shareCounts: new FormControl<Record<string, string>>({}, { nonNullable: true }),
+    /** Reparto combinado: lo escrito y si cada persona tiene un importe fijo o un porcentaje. */
+    customValues: new FormControl<Record<string, string>>({}, { nonNullable: true }),
+    customKinds: new FormControl<Record<string, CustomKind>>({}, { nonNullable: true }),
   });
 
   /**
@@ -371,8 +390,16 @@ export class CreateExpenseComponent implements OnInit {
     });
     // El "ya no es miembro" puede ser por el pagador: al cambiarlo, el rechazo deja de aplicar.
     // Lo mismo si cambia el total, cómo se reparte o algún monto.
-    const { paidBy, amount, splitType, exactAmounts, percentages, shareCounts } =
-      this.form.controls;
+    const {
+      paidBy,
+      amount,
+      splitType,
+      exactAmounts,
+      percentages,
+      shareCounts,
+      customValues,
+      customKinds,
+    } = this.form.controls;
     merge(
       paidBy.valueChanges,
       amount.valueChanges,
@@ -380,6 +407,8 @@ export class CreateExpenseComponent implements OnInit {
       exactAmounts.valueChanges,
       percentages.valueChanges,
       shareCounts.valueChanges,
+      customValues.valueChanges,
+      customKinds.valueChanges,
       this.form.controls.participants.valueChanges,
     )
       .pipe(takeUntilDestroyed())
@@ -473,6 +502,22 @@ export class CreateExpenseComponent implements OnInit {
       shareCounts: Object.fromEntries(
         participants.map(({ userId, shares }) => [userId, shares?.toString() ?? '']),
       ),
+      // En un gasto combinado, quien trae porcentaje lo tiene por porcentaje y el resto, fijo.
+      customKinds:
+        type === 'CUSTOM'
+          ? Object.fromEntries(
+              participants.map(({ userId, percentage }) => [
+                userId,
+                percentage ? 'PERCENT' : 'FIXED',
+              ]),
+            )
+          : {},
+      customValues:
+        type === 'CUSTOM'
+          ? Object.fromEntries(
+              participants.map(({ userId, amount, percentage }) => [userId, percentage ?? amount]),
+            )
+          : {},
     });
   }
 
@@ -533,8 +578,12 @@ export class CreateExpenseComponent implements OnInit {
     return this.form.controls.splitType.value !== 'EQUAL';
   }
 
-  protected inputLabel(name: string): string {
+  protected inputLabel(userId: string, name: string): string {
     switch (this.form.controls.splitType.value) {
+      case 'CUSTOM':
+        return this.kindOf(userId) === 'PERCENT'
+          ? TEXTS.expenses.percentageOf(name)
+          : TEXTS.expenses.amountOf(name);
       case 'SHARES':
         return TEXTS.expenses.sharesOf(name);
       case 'PERCENTAGE':
@@ -542,6 +591,18 @@ export class CreateExpenseComponent implements OnInit {
       default:
         return TEXTS.expenses.amountOf(name);
     }
+  }
+
+  /** En el reparto combinado cada persona tiene un importe fijo salvo que se elija un porcentaje. */
+  protected kindOf(userId: string): CustomKind {
+    return this.form.controls.customKinds.value[userId] ?? 'FIXED';
+  }
+
+  /** Cambiar de tipo vacía el valor: un importe escrito no se vuelve un porcentaje. */
+  protected setKind(userId: string, kind: CustomKind): void {
+    const { customKinds, customValues } = this.form.controls;
+    customKinds.setValue({ ...customKinds.value, [userId]: kind });
+    customValues.setValue({ ...customValues.value, [userId]: '' });
   }
 
   protected valueOf(userId: string): string {
@@ -555,8 +616,10 @@ export class CreateExpenseComponent implements OnInit {
 
   /** Cada tipo guarda lo suyo: cambiar de tipo no convierte un monto en porcentaje. */
   private valuesControl(): FormControl<Record<string, string>> {
-    const { splitType, percentages, exactAmounts, shareCounts } = this.form.controls;
+    const { splitType, percentages, exactAmounts, shareCounts, customValues } = this.form.controls;
     switch (splitType.value) {
+      case 'CUSTOM':
+        return customValues;
       case 'SHARES':
         return shareCounts;
       case 'PERCENTAGE':
@@ -572,14 +635,47 @@ export class CreateExpenseComponent implements OnInit {
     if (splitType.value === 'EQUAL' || splitType.value === 'SHARES') {
       return null;
     }
+    if (splitType.value === 'CUSTOM') {
+      return this.customRemainder(group);
+    }
     const percentage = splitType.value === 'PERCENTAGE';
     const parts = this.form.controls.participants.value.map((userId) => this.valueOf(userId));
     const remainder = percentage
       ? percentRemainder(parts)
       : splitRemainder(this.form.controls.amount.value, parts, group.defaultCurrency);
-    if (remainder === null) {
+    return remainder && this.describeRemainder(remainder, percentage, group);
+  }
+
+  /** Reparto combinado: primero los importes fijos y, con lo que queda, los porcentajes. */
+  private customRemainder(group: GroupSummary): string | null {
+    const people = this.form.controls.participants.value;
+    const valuesOf = (kind: CustomKind): string[] =>
+      people.filter((userId) => this.kindOf(userId) === kind).map((userId) => this.valueOf(userId));
+    const percentages = valuesOf('PERCENT');
+    const afterFixed = splitRemainder(
+      this.form.controls.amount.value,
+      valuesOf('FIXED'),
+      group.defaultCurrency,
+    );
+    if (afterFixed === null) {
       return null;
     }
+    if (percentages.length === 0 || afterFixed.kind === 'over') {
+      return this.describeRemainder(afterFixed, false, group);
+    }
+    // Sin diferencia, los fijos ya son el total y los porcentajes no tienen nada que repartir.
+    if (afterFixed.kind !== 'missing') {
+      return TEXTS.expenses.customNothingLeft;
+    }
+    const remainder = percentRemainder(percentages);
+    return remainder && this.describeRemainder(remainder, true, group);
+  }
+
+  private describeRemainder(
+    remainder: SplitRemainder,
+    percentage: boolean,
+    group: GroupSummary,
+  ): string {
     const texts = TEXTS.expenses;
     switch (remainder.kind) {
       case 'complete':
@@ -658,6 +754,10 @@ export class CreateExpenseComponent implements OnInit {
                   return { userId, percentage: toApiAmount(this.valueOf(userId)) };
                 case 'SHARES':
                   return { userId, shares: toApiShares(this.valueOf(userId)) };
+                case 'CUSTOM':
+                  return this.kindOf(userId) === 'PERCENT'
+                    ? { userId, percentage: toApiAmount(this.valueOf(userId)) }
+                    : { userId, amount: toApiAmount(this.valueOf(userId)) };
               }
             }),
         },

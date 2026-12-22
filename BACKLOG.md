@@ -22,7 +22,7 @@ Decisiones caras (tomadas el 2026-12-21):
 2. [ ] Como miembro, quiero ver en el detalle de un gasto con qué reglas se calculó, para confiar en que no cambiará después. Requires: #1
 3. [ ] Como Owner o Administrator, quiero ver los perfiles de cálculo disponibles y activar uno para mi grupo, para elegir cómo se calcula de ahora en adelante, sin tocar los gastos ya registrados. Requires: #1
 4. [ ] Como Owner o Administrator, quiero simular otro perfil y ver cómo cambiarían los pagos sugeridos sin aplicarlo, para decidir con datos. Requires: #3
-5. [ ] Como miembro, quiero repartir un gasto combinando importes fijos y porcentajes, con el resto repartido entre los demás, para casos como "50.000 fijos y lo demás mitad y mitad".
+5. [x] Como miembro, quiero repartir un gasto combinando importes fijos y porcentajes, con el resto repartido entre los demás, para casos como "50.000 fijos y lo demás mitad y mitad".
 6. [ ] Como miembro, quiero registrar un gasto en otra moneda con la tasa de cambio que escribo, para anotar lo que pagué en un viaje.
 7. [ ] Como miembro, quiero que cada gasto conserve la tasa con la que se registró y verla en su detalle, para que un cambio de tasa nunca mueva mis deudas pasadas. Requires: #6
 8. [ ] Como miembro, quiero ver el balance del grupo convertido a su moneda cuando hay gastos en varias monedas, para saber cuánto debo. Requires: #6

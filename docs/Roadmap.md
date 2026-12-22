@@ -71,7 +71,7 @@ Con la 0.9.0 el MVP quedó funcional de punta a punta. Las Fases 0 y 1 están co
 **Objetivo:** diferenciar el producto con cálculos extensibles y reproducibles.
 
 - `CalculationEngine`, registro de estrategias y `CalculationProfile` versionado.
-- Reparto `Custom` (combinación de importes fijos, porcentajes y residuo), no incluido en el MVP de Fase 1.
+- Reparto `Custom` (combinación de importes fijos, porcentajes y residuo), no incluido en el MVP de Fase 1. Hecho en la Fase 2 (historia #5), con la base de los porcentajes fija en el saldo tras los fijos.
 - Perfiles por grupo, conservación de versión en gastos y pruebas doradas históricas.
 - Redondeo determinista, manejo de residuales y múltiples monedas con tasa congelada.
 - Estrategias adicionales de liquidación, además de `MinimumTransactions` (que ya es la predeterminada desde la Fase 1): `PriorityBased` y extensiones aprobadas.
@@ -82,7 +82,7 @@ Con la 0.9.0 el MVP quedó funcional de punta a punta. Las Fases 0 y 1 están co
 **Estado (revisado el 2026-12-21):** sin empezar, pero con cimientos.
 
 - **Ya existe:** la tabla `calculation_profiles` con su inmutabilidad (migración `0006`); cada grupo y cada gasto guardan el id y la versión de su perfil, hoy siempre `default` v1; `BalanceStrategy` y `SettlementStrategy` como interfaces inyectadas (`Classic` y `MinimumTransactions`); cuatro repartos (`Equal`, `ExactAmount`, `Percentage`, `Shares`); redondeo `HALF_EVEN` dentro de `Money`; idempotencia en gastos, liquidaciones y crear grupo; y `If-Match` al confirmar pagos.
-- **No existe:** el `CalculationEngine` ni un registro de estrategias (el reparto se elige con un `if` por `split.type`); la entidad `CalculationProfile` y su publicación; las rutas de perfiles, la simulación con `profileId` y las pantallas (están especificadas en `UISpecification.md`); el reparto `Custom`; multi-moneda con tasa congelada (hoy `NewExpense` solo admite la moneda del grupo y `exchangeRate` es siempre `1`); las estrategias de balance, moneda y liquidación adicionales; y las alertas.
+- **No existe:** el `CalculationEngine` ni un registro de estrategias (el reparto se elige con un `if` por `split.type`); la entidad `CalculationProfile` y su publicación; las rutas de perfiles, la simulación con `profileId` y las pantallas (están especificadas en `UISpecification.md`); multi-moneda con tasa congelada (hoy `NewExpense` solo admite la moneda del grupo y `exchangeRate` es siempre `1`); las estrategias de balance, moneda y liquidación adicionales; y las alertas.
 - **Antes de programar:** `Algorithms.md` reconoce que solo especifica en detalle la variante por defecto de cada estrategia. Esa especificación es el primer paso de la fase.
 - **A redefinir:** el punto de monitoreo habla de recálculo de balances, que no existe (el balance se calcula en cada consulta, ADR-020, y `POST /balances/recalculate` está diferido).
 

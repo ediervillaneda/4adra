@@ -36,10 +36,13 @@ function toExpenseValidationError(error: unknown, request: NewExpenseRequest): u
     if (request.split.type === 'SHARES') {
       return new ExpenseValidationError({ participants: TEXTS.expenses.invalidSharesSplit });
     }
+    const invalidMessages = {
+      PERCENTAGE: TEXTS.expenses.invalidPercentageSplit,
+      CUSTOM: TEXTS.expenses.invalidCustomSplit,
+    };
     const message =
-      request.split.type === 'PERCENTAGE'
-        ? TEXTS.expenses.invalidPercentageSplit
-        : TEXTS.expenses.invalidSplit;
+      invalidMessages[request.split.type as keyof typeof invalidMessages] ??
+      TEXTS.expenses.invalidSplit;
     return new ExpenseValidationError({ participants: message });
   }
   if (body?.error?.code === 'INVALID_AMOUNT') {

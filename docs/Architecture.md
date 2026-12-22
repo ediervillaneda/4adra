@@ -89,7 +89,7 @@ El dominio depende de interfaces (`ExpenseRepository`, `GroupRepository`, `Membe
 
 ## Estrategias y motor de cálculo
 
-Los repartos usan `SplitStrategy`: `EqualSplitStrategy`, `PercentageSplitStrategy`, `ExactAmountStrategy`, `SharesStrategy` y `CustomStrategy`.
+Los repartos usan `SplitStrategy`: `EqualSplitStrategy`, `PercentageSplitStrategy`, `ExactAmountStrategy`, `SharesStrategy` y `CustomStrategy` (hoy `CustomSplitStrategy`).
 
 El motor de cálculo desacoplado puede elegir estrategias de liquidación por perfil: `Greedy`, `MinimumTransactions`, `MinimumMoneyMoved`, `PriorityBased`, `RoundRobin` o una extensión registrada. Cada grupo referencia un perfil versionado; cada gasto conserva la versión usada, para reproducción histórica.
 

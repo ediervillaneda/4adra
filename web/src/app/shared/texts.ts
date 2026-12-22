@@ -303,6 +303,11 @@ export const TEXTS = {
     splitExact: 'Por montos exactos',
     splitPercentage: 'Por porcentajes',
     splitShares: 'Por partes',
+    splitCustom: 'Combinado',
+    customKind: (name: string) => `Tipo de reparto de ${name}`,
+    customFixed: 'Importe',
+    fixedShare: 'Importe fijo',
+    customPercent: '%',
     sharesOf: (name: string) => `Partes de ${name}`,
     shareCount: (shares: number) => (shares === 1 ? '1 parte' : `${shares} partes`),
     invalidSharesSplit: 'Cada persona marcada necesita un número entero de partes mayor que cero.',
@@ -316,6 +321,9 @@ export const TEXTS = {
     over: (amount: string) => `Sobran ${amount}`,
     splitComplete: 'Reparto completo',
     splitIncomplete: 'Falta el monto de alguien marcado',
+    invalidCustomSplit:
+      'Cada persona marcada necesita un importe fijo o un porcentaje mayor que cero. Los importes fijos no pueden superar el total y los porcentajes suman 100 sobre lo que queda.',
+    customNothingLeft: 'No queda nada por repartir con porcentajes',
     splitIncompletePercentage: 'Falta el porcentaje de alguien marcado',
     invalidSplit:
       'Cada persona marcada necesita un monto mayor que cero y la suma debe ser el total. Escribe los montos sin puntos de miles.',

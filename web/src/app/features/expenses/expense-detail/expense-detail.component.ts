@@ -38,6 +38,8 @@ interface ExpenseDetail {
     amount: string;
     percentage: string | null;
     shares: string | null;
+    /** Solo en un reparto combinado: la parte es un importe fijo, no un porcentaje del saldo. */
+    fixed: boolean;
   }[];
 }
 
@@ -127,6 +129,11 @@ export type ExpenseDetailResult = 'deleted';
                 }
                 @if (share.shares; as shares) {
                   <span class="label" data-testid="share-count">{{ shares }}</span>
+                }
+                @if (share.fixed) {
+                  <span class="label" data-testid="share-fixed">{{
+                    texts.expenses.fixedShare
+                  }}</span>
                 }
               </span>
               <span data-testid="share-amount">{{ share.amount }}</span>
@@ -308,6 +315,7 @@ function toDetail(expense: Expense, members: GroupMember[]): ExpenseDetail {
         amount: formatMoney(amount, expense.currency),
         percentage: percentage ? TEXTS.expenses.percent(percentage) : null,
         shares: shares === undefined ? null : TEXTS.expenses.shareCount(shares),
+        fixed: expense.split.type === 'CUSTOM' && !percentage,
       })),
   };
 }
